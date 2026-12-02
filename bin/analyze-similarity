@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Despacha a analise de similaridade estrutural para o analisador correto.
+
+Resolve o diretorio de bibliotecas do toolkit sem depender de caminho absoluto:
+
+- `ACTOOLKIT_LIB` quando definido;
+- layout instalado `<prefix>/bin/analyze-similarity` -> `<prefix>/lib/agent-code-toolkit`;
+- layout de repositorio `<repo>/bin/analyze-similarity` -> `<repo>/packages`.
+
+`--lang py` (padrao) usa o pacote Python via `uv`; `--lang ts` usa o pacote
+Node.js via `node`. Os demais argumentos sao repassados intactos.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve()
+VALID_LANGS: tuple[str, ...] = ("py", "ts")
+DEFAULT_LANG = "py"
+
+
+def _resolve_lib() -> Path:
+    override = os.environ.get("ACTOOLKIT_LIB")
+    if override:
+        return Path(override).expanduser()
+    prefix = SCRIPT.parent.parent
+    installed = prefix / "lib" / "agent-code-toolkit"
+    if (installed / "similarity-python").is_dir():
+        return installed
+    repo = prefix / "packages"
+    if (repo / "similarity-python").is_dir():
+        return repo
+    return installed
+
+
+LIB = _resolve_lib()
+PY_TOOL = LIB / "similarity-python"
+TS_TOOL = LIB / "similarity-typescript"
+
+
+@dataclass(frozen=True, slots=True)
+class LauncherSpec:
+    lang: str
+    tool_dir: Path
+    marker: Path
+    runtime_bin: str
+    runtime_hint: str
+    package_hint: str
+    example: str
+
+    def command(self, runtime_path: str, args: list[str]) -> list[str]:
+        if self.lang == "ts":
+            return [runtime_path, str(self.tool_dir / "src" / "cli.ts"), *args]
+        return [runtime_path, "run", "--project", str(self.tool_dir), "ast-similarity", *args]
+
+
+def _spec(lang: str) -> LauncherSpec:
+    if lang == "ts":
+        return LauncherSpec(
+            lang="ts",
+            tool_dir=TS_TOOL,
+            marker=TS_TOOL / "src" / "cli.ts",
+            runtime_bin="node",
+            runtime_hint=(
+                "instale Node.js 22.18 ou superior (brew install node no macOS, "
+                "nvm no Ubuntu) e reexecute analyze-similarity --lang ts"
+            ),
+            package_hint="reinstale o toolkit com `install/install.sh install --profile minimal`",
+            example="--lang ts --target <repo> --output-dir <repo>/.report/ts-similarity",
+        )
+    return LauncherSpec(
+        lang="py",
+        tool_dir=PY_TOOL,
+        marker=PY_TOOL / "pyproject.toml",
+        runtime_bin="uv",
+        runtime_hint=(
+            "instale uv (https://docs.astral.sh/uv/) e inclua ~/.local/bin no PATH, "
+            "depois reexecute analyze-similarity"
+        ),
+        package_hint="reinstale o toolkit com `install/install.sh install --profile minimal`",
+        example="--target <repo> --output-dir <repo>/.report/similarity",
+    )
+
+
+def _extract_lang(args: list[str]) -> tuple[str | None, list[str]]:
+    lang = DEFAULT_LANG
+    rest: list[str] = []
+    index = 0
+    while index < len(args):
+        current = args[index]
+        if current == "--lang":
+            if index + 1 >= len(args):
+                return None, rest
+            lang = args[index + 1]
+            index += 2
+            continue
+        if current.startswith("--lang="):
+            lang = current.split("=", 1)[1]
+            index += 1
+            continue
+        rest.append(current)
+        index += 1
+    return lang, rest
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    lang, forwarded = _extract_lang(args)
+    if lang is None:
+        print("ERRO: --lang foi informado sem valor.", file=sys.stderr)
+        print(
+            f"Próximo passo: informe uma das linguagens suportadas ({', '.join(VALID_LANGS)}), "
+            "por exemplo --lang ts, e reexecute analyze-similarity.",
+            file=sys.stderr,
+        )
+        return 2
+    if lang not in VALID_LANGS:
+        print(f"ERRO: linguagem nao suportada em --lang: {lang}.", file=sys.stderr)
+        print(
+            "Próximo passo: use --lang py (Python, padrao) ou --lang ts (TypeScript e TSX).",
+            file=sys.stderr,
+        )
+        return 2
+
+    spec = _spec(lang)
+    if not spec.tool_dir.is_dir() or not spec.marker.is_file():
+        print(f"ERRO: pacote do analisador ausente em {spec.tool_dir}.", file=sys.stderr)
+        print(f"Próximo passo: {spec.package_hint} e reexecute analyze-similarity.", file=sys.stderr)
+        return 1
+
+    runtime_path = shutil.which(spec.runtime_bin)
+    if runtime_path is None:
+        print(f"ERRO: executavel '{spec.runtime_bin}' nao encontrado no PATH.", file=sys.stderr)
+        print(f"Próximo passo: {spec.runtime_hint}.", file=sys.stderr)
+        return 1
+
+    try:
+        completed = subprocess.run(spec.command(runtime_path, forwarded), check=False)
+    except OSError as exc:
+        print(
+            f"ERRO: falha ao executar o analisador ({type(exc).__name__}: {exc}).",
+            file=sys.stderr,
+        )
+        print(
+            f"Próximo passo: verifique as permissoes de '{spec.runtime_bin}' e reexecute a analise.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if completed.returncode != 0:
+        print(f"ERRO: o analisador encerrou com codigo {completed.returncode}.", file=sys.stderr)
+        print(
+            f"Próximo passo: revise os parametros informados (ex.: {spec.example}).",
+            file=sys.stderr,
+        )
+    return completed.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

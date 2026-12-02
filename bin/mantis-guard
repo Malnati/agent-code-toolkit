@@ -1,0 +1,12 @@
+#!/bin/sh
+# Guardrail MANTIS fail-closed (PreToolUse/PostToolUse) para Python e TypeScript.
+set -eu
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for candidate in "$SCRIPT_DIR/../lib/agent-code-toolkit/mantis-guard" "$SCRIPT_DIR/../packages/mantis-guard"; do
+    if [ -f "$candidate/hook/mantis_repo_guard.py" ]; then
+        exec python3 -B "$candidate/hook/mantis_repo_guard.py" "$@"
+    fi
+done
+echo "ERRO: pacote mantis-guard nao encontrado a partir de $SCRIPT_DIR." >&2
+echo "Proximo passo: reinstale o toolkit com install/install.sh install --profile minimal." >&2
+exit 1

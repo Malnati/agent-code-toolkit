@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Testes deterministicos do toolkit (sem rede por padrao)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+RENDER = REPO / "install" / "render_config.py"
+GUARD = REPO / "packages" / "mantis-guard" / "hook" / "mantis_repo_guard.py"
+INIT = REPO / "packages" / "mantis-guard" / "scripts" / "mantis_init_repo.py"
+ENGINES = ("claude", "codex", "opencode", "cursor", "copilot", "gemini")
+
+
+def run_render(
+    home: Path, engine: str, mode: str, *extra: str
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(RENDER),
+            "--engine",
+            engine,
+            "--mode",
+            mode,
+            "--prefix",
+            str(home / "prefix"),
+            "--home",
+            str(home),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    result: dict[str, bytes] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and ".bak." not in path.name:
+            result[path.relative_to(root).as_posix()] = path.read_bytes()
+    return result
+
+
+def config_files(home: Path) -> list[Path]:
+    return [
+        home / ".claude" / "settings.json",
+        home / ".claude" / "CLAUDE.md",
+        home / ".codex" / "hooks.json",
+        home / ".codex" / "AGENTS.md",
+        home / ".config" / "opencode" / "opencode.json",
+        home / ".config" / "opencode" / "AGENTS.md",
+        home / ".cursor" / "hooks.json",
+        home / ".cursor" / "rules" / "agent-code-toolkit.mdc",
+        home / ".copilot" / "hooks" / "mantis-guard.json",
+        home / ".copilot" / "copilot-instructions.md",
+        home / ".gemini" / "config" / "plugins" / "mantis-guard" / "hooks.json",
+        home / ".gemini" / "config" / "plugins" / "mantis-guard" / "plugin.json",
+        home / ".gemini" / "GEMINI.md",
+    ]
+
+
+class ToolkitTests(unittest.TestCase):
+    def test_inventory_rebuild_without_other_clones(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout = Path(tmp) / "toolkit"
+            shutil.copytree(
+                REPO,
+                checkout,
+                ignore=shutil.ignore_patterns(
+                    ".git", ".venv", "node_modules", ".report", "__pycache__"
+                ),
+            )
+            manifest = checkout / "manifest" / "inventory.json"
+            before = manifest.read_bytes()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(checkout / "scripts" / "build-inventory.py"),
+                ],
+                env={**os.environ, "HOME": tmp},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(manifest.read_bytes(), before)
+
+    def test_installed_only_still_rejects_modified_file(self) -> None:
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = Path(tmp)
+            target = prefix / "bin" / "code-check"
+            target.parent.mkdir()
+            target.write_bytes(b"original\n")
+            manifest = prefix / "inventory.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "files": [
+                            {
+                                "path": "bin/code-check",
+                                "sha256": hashlib.sha256(
+                                    target.read_bytes()
+                                ).hexdigest(),
+                            }
+                        ]
+                    }
+                )
+            )
+            command = [
+                sys.executable,
+                "-B",
+                str(REPO / "install" / "verify.py"),
+                "--prefix",
+                tmp,
+                "--manifest",
+                str(manifest),
+                "--installed-only",
+            ]
+            self.assertEqual(
+                subprocess.run(command, capture_output=True, check=False).returncode, 0
+            )
+            target.write_bytes(b"modified\n")
+            result = subprocess.run(
+                command, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            target.unlink()
+            self.assertEqual(
+                subprocess.run(command, capture_output=True, check=False).returncode, 1
+            )
+
+    def test_optional_mcp_remains_user_configured(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            config = home / ".claude.json"
+            optional = {"command": "user-mcp", "args": ["--stdio"]}
+            config.write_text(json.dumps({"mcpServers": {"user-mcp": optional}}))
+            for extra in ((), (), ("--uninstall",)):
+                result = run_render(home, "claude", "mcp", *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                servers = json.loads(config.read_text())["mcpServers"]
+                self.assertEqual(servers["user-mcp"], optional)
+                self.assertEqual(
+                    set(servers),
+                    {"user-mcp"} if extra else {"user-mcp", "ast-grep", "serena"},
+                )
+
+    def test_render_mantis_is_idempotent(self) -> None:
+        for engine in ENGINES:
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                first = run_render(home, engine, "mantis")
+                self.assertEqual(first.returncode, 0, first.stderr)
+                after_first = snapshot(home)
+                second = run_render(home, engine, "mantis")
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertEqual(
+                    after_first, snapshot(home), f"{engine}: render nao e idempotente"
+                )
+
+    def test_render_mcp_is_idempotent(self) -> None:
+        for engine in ENGINES:
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                first = run_render(home, engine, "mcp")
+                self.assertEqual(first.returncode, 0, first.stderr)
+                after_first = snapshot(home)
+                second = run_render(home, engine, "mcp")
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertEqual(
+                    after_first, snapshot(home), f"{engine}: MCP nao e idempotente"
+                )
+                if engine != "codex":
+                    for path in home.rglob("*.json"):
+                        json.loads(path.read_text(encoding="utf-8"))
+
+    def test_rules_block_single_and_removed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for engine in ENGINES:
+                run_render(home, engine, "mantis")
+            for path in config_files(home):
+                if path.suffix != ".md" and path.suffix != ".mdc":
+                    continue
+                text = path.read_text(encoding="utf-8")
+                self.assertLessEqual(
+                    text.count("BEGIN agent-code-toolkit"), 1, str(path)
+                )
+                self.assertLessEqual(text.count("END agent-code-toolkit"), 1, str(path))
+            for engine in ENGINES:
+                removed = run_render(home, engine, "mantis", "--uninstall")
+                self.assertEqual(removed.returncode, 0, removed.stderr)
+            for path in config_files(home):
+                if path.suffix in {".md", ".mdc"} and path.exists():
+                    self.assertNotIn(
+                        "BEGIN agent-code-toolkit", path.read_text(encoding="utf-8")
+                    )
+
+    def test_mcp_toml_single_table(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertEqual(run_render(home, "codex", "mcp").returncode, 0)
+            self.assertEqual(run_render(home, "codex", "mcp").returncode, 0)
+            text = (home / ".codex" / "config.toml").read_text(encoding="utf-8")
+            self.assertEqual(text.count("[mcp_servers.ast-grep]"), 1)
+            self.assertEqual(text.count("[mcp_servers.serena]"), 1)
+            self.assertEqual(text.count("# BEGIN agent-code-toolkit"), 1)
+            self.assertEqual(
+                run_render(home, "codex", "mcp", "--uninstall").returncode, 0
+            )
+            text = (home / ".codex" / "config.toml").read_text(encoding="utf-8")
+            self.assertNotIn("[mcp_servers.ast-grep]", text)
+
+    def test_uninstall_on_clean_home_creates_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for engine in ENGINES:
+                for mode in ("mantis", "mcp"):
+                    result = run_render(home, engine, mode, "--uninstall")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                snapshot(home), {}, "uninstall nao deve criar configuracao"
+            )
+
+    def test_dry_run_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            for engine in ENGINES:
+                for mode in ("mantis", "mcp"):
+                    result = run_render(home, engine, mode, "--dry-run")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(snapshot(home), {}, "dry-run nao deve escrever arquivo")
+
+    def test_invalid_json_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            settings = home / ".claude" / "settings.json"
+            settings.parent.mkdir(parents=True)
+            settings.write_text("{ not json", encoding="utf-8")
+            result = run_render(home, "claude", "mantis")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Proximo passo:", result.stderr)
+            self.assertEqual(settings.read_text(encoding="utf-8"), "{ not json")
+
+    def test_mantis_init_typescript(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "repo"
+            target.mkdir()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(INIT),
+                    str(target),
+                    "--template",
+                    "typescript",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for rel in (
+                ".ls-lint.yml",
+                "package.json",
+                "eslint.config.mjs",
+                ".prettierrc.json",
+                "tsconfig.json",
+                "sgconfig.yml",
+                "src/modules/_template.ts",
+                "tests/test_example.ts",
+            ):
+                self.assertTrue((target / rel).is_file(), rel)
+            marker = target / "tests" / "test_example.ts"
+            before = marker.read_bytes()
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(INIT),
+                    str(target),
+                    "--template",
+                    "typescript",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                before, marker.read_bytes(), "init nao deve sobrescrever sem --force"
+            )
+
+    def test_guard_blocks_invalid_python_name(self) -> None:
+        if shutil.which("ls-lint") is None:
+            self.skipTest("ls-lint ausente no PATH")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".git").mkdir()
+            (root / ".ls-lint.yml").write_text(
+                "ls:\n  src:\n    .py: snake_case\n", encoding="utf-8"
+            )
+            payload = json.dumps(
+                {
+                    "tool_name": "write",
+                    "tool_input": {"file_path": "src/BadName.py", "content": "x = 1\n"},
+                }
+            )
+            bad = subprocess.run(
+                [sys.executable, "-B", str(GUARD), "--phase", "pre"],
+                input=payload,
+                capture_output=True,
+                text=True,
+                cwd=root,
+                check=False,
+            )
+            self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
+            self.assertIn("ximo passo:", bad.stderr)
+            good_payload = json.dumps(
+                {
+                    "tool_name": "write",
+                    "tool_input": {
+                        "file_path": "src/good_name.py",
+                        "content": "x = 1\n",
+                    },
+                }
+            )
+            good = subprocess.run(
+                [sys.executable, "-B", str(GUARD), "--phase", "pre"],
+                input=good_payload,
+                capture_output=True,
+                text=True,
+                cwd=root,
+                check=False,
+            )
+            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+
+    @unittest.skipUnless(os.environ.get("RUN_SIMILARITY") == "1", "RUN_SIMILARITY != 1")
+    def test_similarity_python_fixture(self) -> None:
+        fixture = REPO / "tests" / "fixtures" / "similarity"
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [
+                    "uv",
+                    "run",
+                    "--project",
+                    str(REPO / "packages" / "similarity-python"),
+                    "ast-similarity",
+                    "--target",
+                    str(fixture),
+                    "--output-dir",
+                    tmp,
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("high_similarity", " ".join(os.listdir(tmp)))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

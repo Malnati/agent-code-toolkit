@@ -1,0 +1,5 @@
+#!/bin/sh
+# Shim: analise de similaridade estrutural para TypeScript/TSX.
+set -eu
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec python3 -B "$SCRIPT_DIR/analyze-similarity" --lang ts "$@"

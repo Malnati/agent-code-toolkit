@@ -1,0 +1,15 @@
+id: no-explicit-any-cast
+language: TypeScript
+severity: error
+message: "Proibido `as any`; use um tipo preciso ou `unknown` com validacao."
+rule:
+  pattern: $EXPR as any
+---
+id: no-console-log-in-modules
+language: TypeScript
+severity: error
+message: "Evite console.log() em modulos de dominio; use um logger injetavel."
+files:
+  - "src/modules/**/*.ts"
+rule:
+  pattern: console.log($$$ARGS)

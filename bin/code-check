@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Executa a bateria MANTIS de validacao (naming, lint, formato, AST) num alvo.
+
+Cada ferramenta so entra quando o repositorio alvo declara a configuracao
+correspondente; ferramenta configurada mas ausente no PATH conta como falha com
+`Proximo passo:`. Sem configuracao, a etapa e ignorada em vez de reprovar.
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+TIMEOUT_SECONDS = 300
+
+PRETTIER_CONFIG_NAMES = (
+    ".prettierrc",
+    ".prettierrc.json",
+    ".prettierrc.json5",
+    ".prettierrc.yml",
+    ".prettierrc.yaml",
+    ".prettierrc.js",
+    ".prettierrc.cjs",
+    ".prettierrc.mjs",
+    "prettier.config.js",
+    "prettier.config.cjs",
+    "prettier.config.mjs",
+)
+ESLINT_CONFIG_NAMES = (
+    "eslint.config.js",
+    "eslint.config.mjs",
+    "eslint.config.cjs",
+    "eslint.config.ts",
+    ".eslintrc",
+    ".eslintrc.json",
+    ".eslintrc.js",
+    ".eslintrc.cjs",
+    ".eslintrc.yml",
+    ".eslintrc.yaml",
+)
+
+
+def _package_json_has_key(root: Path, key: str) -> bool:
+    import json
+
+    package = root / "package.json"
+    if not package.is_file():
+        return False
+    try:
+        data = json.loads(package.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and key in data
+
+
+def _has_any(root: Path, names: tuple[str, ...]) -> bool:
+    return any((root / name).is_file() for name in names)
+
+
+def _collect(root: Path) -> list[tuple[str, list[str]]]:
+    checks: list[tuple[str, list[str]]] = []
+    if (root / ".ls-lint.yml").is_file():
+        checks.append(("ls-lint", ["ls-lint"]))
+    if (root / "pyproject.toml").is_file() or (root / "ruff.toml").is_file():
+        checks.append(("ruff", ["ruff", "check", "."]))
+    if (root / "pyproject.toml").is_file() and "[tool.basedpyright]" in (
+        root / "pyproject.toml"
+    ).read_text(encoding="utf-8", errors="ignore"):
+        checks.append(("basedpyright", ["basedpyright"]))
+    if _has_any(root, PRETTIER_CONFIG_NAMES) or _package_json_has_key(root, "prettier"):
+        checks.append(("prettier", ["prettier", "--check", "."]))
+    if _has_any(root, ESLINT_CONFIG_NAMES) or _package_json_has_key(root, "eslintConfig"):
+        checks.append(("eslint", ["eslint", "."]))
+    if (root / "sgconfig.yml").is_file():
+        checks.append(("ast-grep", ["ast-grep", "scan"]))
+    return checks
+
+
+def _run(label: str, cmd: list[str], root: Path) -> tuple[bool, str]:
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"tempo limite excedido ({TIMEOUT_SECONDS}s)"
+    except OSError as exc:
+        return False, f"falha ao executar: {exc}"
+    detail = (proc.stdout + "\n" + proc.stderr).strip()
+    return proc.returncode == 0, detail
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Bateria MANTIS de validacao.")
+    parser.add_argument("target", nargs="?", default=".", help="Raiz do repositorio alvo.")
+    parser.add_argument("--verbose", action="store_true", help="Mostra a saida completa.")
+    args = parser.parse_args(argv)
+
+    root = Path(args.target).expanduser().resolve()
+    if not root.is_dir():
+        print(f"ERRO: diretorio alvo ausente: {root}", file=sys.stderr)
+        print("Proximo passo: informe um repositorio existente ou o diretorio atual.", file=sys.stderr)
+        return 2
+
+    checks = _collect(root)
+    if not checks:
+        print(f"code-check: nada a validar em {root} (sem configuracao MANTIS detectada).")
+        print("Proximo passo: rode `mantis-init` para criar a configuracao base.")
+        return 0
+
+    failures: list[str] = []
+    for label, cmd in checks:
+        if shutil.which(cmd[0]) is None:
+            failures.append(label)
+            print(f"FALHA {label}: binario '{cmd[0]}' ausente no PATH.")
+            continue
+        ok, detail = _run(label, cmd, root)
+        if ok:
+            print(f"OK    {label}")
+        else:
+            failures.append(label)
+            print(f"FALHA {label}")
+            if detail:
+                lines = detail.splitlines()
+                for line in lines[:12] if not args.verbose else lines:
+                    print(f"  {line}")
+
+    if failures:
+        print(
+            f"code-check: FAIL ({len(failures)} de {len(checks)} etapa(s)): {', '.join(failures)}"
+        )
+        print("Proximo passo: corrija as etapas listadas e reexecute `code-check`.")
+        return 1
+
+    print(f"code-check: PASS ({len(checks)} etapa(s))")
+    print("Proximo passo: nada a corrigir; a validacao MANTIS passou.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

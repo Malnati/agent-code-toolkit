@@ -1,0 +1,31 @@
+import { spawnSync } from "node:child_process";
+
+const MANTIS_BIN = "__MANTIS_BIN__";
+
+/**
+ * Guardrail MANTIS para OpenCode.
+ *
+ * Executa o guard fail-closed antes de ferramentas de escrita/shell. O guard
+ * so age em repositorios opt-in com `.ls-lint.yml`; fora deles retorna 0.
+ */
+export const MantisGuardPlugin = async ({ directory }) => ({
+  "tool.execute.before": async (input, output) => {
+    const payload = JSON.stringify({
+      tool_name: input?.tool ?? "",
+      tool_input: output?.args ?? {},
+      cwd: directory,
+    });
+    const result = spawnSync("python3", ["-B", MANTIS_BIN, "--phase", "pre"], {
+      input: payload,
+      encoding: "utf8",
+      timeout: 15000,
+      cwd: directory,
+    });
+    if (result.error) {
+      throw new Error(`guardrail MANTIS indisponivel: ${result.error.message}`);
+    }
+    if (result.status === 2) {
+      throw new Error((result.stderr || "bloqueado pelo guardrail MANTIS").trim());
+    }
+  },
+});

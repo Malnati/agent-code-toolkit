@@ -1,0 +1,43 @@
+ls:
+  .dir: kebab-case | snake_case
+
+  skills/*:
+    .dir: kebab-case
+    .md: regex:^(SKILL|README)$
+
+  reference/docs:
+    .dir: kebab-case
+    .md: regex:^([a-z0-9]+(-[a-z0-9]+)*|README)$
+
+  reference/scripts:
+    .py: snake_case
+    .sh: kebab-case
+
+  workspace/kb:
+    .dir: kebab-case
+    .md: regex:^([a-z0-9]+(-[a-z0-9]+)*|README)$
+
+  src/core:
+    .dir: snake_case
+    .py: snake_case
+
+  src/modules/*:
+    .dir: snake_case
+    .py: regex:^([a-z0-9_]+_(service|schema|repository|router)|_template|__init__)$
+
+  tests/*:
+    .dir: snake_case
+    .py: regex:^(test_[a-z0-9_]+|conftest|__init__)$
+
+ignore:
+  - .git
+  - .venv
+  - .rules
+  - .serena
+  - .mypy_cache
+  - .ruff_cache
+  - .pytest_cache
+  - __pycache__
+  - node_modules
+  - workspace/learnings.jsonl
+  - workspace/.mantis_state.json
