@@ -1,0 +1,24 @@
+ls:
+  src/modules:
+    .dir: snake_case
+    .ts: regex:^([a-z0-9_]+_(service|schema|repository|router)|_template|index)$
+
+  tests:
+    .dir: snake_case
+    .ts: regex:^(test_[a-z0-9_]+|index)$
+
+  scripts:
+    .ts: kebab-case | snake_case
+    .sh: kebab-case | snake_case
+
+  skills/*:
+    .md: regex:^(SKILL|README)$
+
+ignore:
+  - .git
+  - node_modules
+  - dist
+  - coverage
+  - .report
+  - .rules
+  - .serena

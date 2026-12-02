@@ -1,0 +1,28 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["snapshots"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",
+    "I",
+    "TID",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"hooks/mantis_repo_guard.py" = ["E501"]
+"hooks/auto-delivery-stop.py" = ["E501", "I001"]
+"bin/*" = ["E501", "I001"]
+"scripts/*" = ["E501", "I001", "F541"]
+"tests/*" = ["E501", "I001", "F401"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.basedpyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+reportMissingTypeStubs = false
+include = ["hooks/mantis_repo_guard.py", "scripts/mantis_init_repo.py"]
+exclude = ["snapshots", "**/__pycache__"]

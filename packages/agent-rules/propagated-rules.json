@@ -1,0 +1,61 @@
+{
+  "comment": "Registro das regras permanentes replicadas nos artefatos de cada motor. Dados, nao codigo: o propagador le esta lista. Cada entrada: id, marcador de delimitacao (idempotencia), secao replicada e arquivo de alvos.",
+  "rules": [
+    {
+      "id": "closure",
+      "marker": "orca-governance-change-closure",
+      "section": "rules/governance-change-closure.section.md",
+      "targets": "rules/closure-rule-targets.json",
+      "canonical": "rules/governance-change-closure.md"
+    },
+    {
+      "id": "delivery",
+      "marker": "orca-agent-delivery-obligation",
+      "section": "rules/agent-delivery-obligation.section.md",
+      "targets": "rules/delivery-rule-targets.json",
+      "canonical": "rules/agent-delivery-obligation.md"
+    },
+    {
+      "id": "preflight",
+      "marker": "orca-agent-preflight-readiness",
+      "section": "rules/agent-preflight-readiness.section.md",
+      "targets": "rules/preflight-rule-targets.json",
+      "canonical": "rules/agent-preflight-readiness.md"
+    },
+    {
+      "id": "astgrep",
+      "marker": "orca-ast-grep-mcp-mandatory",
+      "section": "rules/ast-grep-mcp-mandatory.section.md",
+      "targets": "rules/astgrep-rule-targets.json",
+      "canonical": "rules/ast-grep-mcp-mandatory.md"
+    },
+    {
+      "id": "similarity",
+      "marker": "orca-structural-similarity-analysis",
+      "section": "rules/structural-similarity-analysis.section.md",
+      "targets": "rules/similarity-rule-targets.json",
+      "canonical": "rules/structural-similarity-analysis.md"
+    },
+    {
+      "id": "tssimilarity",
+      "marker": "orca-ts-ast-similarity",
+      "section": "rules/ts-ast-similarity.section.md",
+      "targets": "rules/ts-ast-similarity-targets.json",
+      "canonical": "rules/ts-ast-similarity.md"
+    },
+    {
+      "id": "genui",
+      "marker": "orca-genui-standards",
+      "section": "rules/genui-standards.section.md",
+      "targets": "rules/genui-rule-targets.json",
+      "canonical": "rules/genui-standards.md"
+    },
+    {
+      "id": "human_intervention",
+      "marker": "orca-human-intervention-scripts-tdd",
+      "section": "rules/human-intervention-scripts-and-tdd.section.md",
+      "targets": "rules/human-intervention-rule-targets.json",
+      "canonical": "rules/human-intervention-scripts-and-tdd.md"
+    }
+  ]
+}

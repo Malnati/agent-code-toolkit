@@ -1,0 +1,15 @@
+{
+  "comment": "Alvos de propagacao da regra Generative UI (A2UI v1.0 e MCP-UI) nos seis motores (Claude, Antigravity via Gemini, Cursor, OpenCode, GitHub Copilot e compatibilidade passiva Codex/AGENTS.md). Dados, nao codigo: lido por scripts/propagate_closure_rule.py.",
+  "writable": [
+    "~/.codex/rules/orca-multi-engine-orchestration.rules.md",
+    "~/.cursor/rules/orca-multi-engine-orchestration.mdc",
+    "~/.gemini/GEMINI.md",
+    "~/.claude/skills/orca-multi-engine-orchestration/SKILL.md",
+    "~/.copilot/copilot-instructions.md"
+  ],
+  "protected": [
+    "~/.claude/CLAUDE.md",
+    "~/.codex/AGENTS.md",
+    "~/.config/opencode/AGENTS.md"
+  ]
+}

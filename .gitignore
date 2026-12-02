@@ -1,0 +1,16 @@
+# Runtime and generated state
+.report/
+*.log
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+dist/
+coverage/
+
+# Installer state and backups
+.install-state/
+*.bak.*
+
+# OS noise
+.DS_Store

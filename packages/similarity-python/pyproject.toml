@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ast-similarity"
+version = "0.1.0"
+description = "Deterministic AST structural similarity analyzer for Python and TypeScript."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "tree-sitter>=0.23.0,<1.0.0",
+    "tree-sitter-python>=0.23.0,<1.0.0",
+    "tree-sitter-typescript>=0.23.0,<1.0.0",
+]
+
+[project.scripts]
+ast-similarity = "ast_similarity.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ast_similarity"]

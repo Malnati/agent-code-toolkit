@@ -1,0 +1,24 @@
+{
+  "name": "ts-ast-similarity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deterministic structural similarity analyzer for TypeScript and TSX built on the TypeScript Compiler API.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "ts-ast-similarity": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=./tests/concise-reporter.ts tests/ts-ast-similarity.test.ts",
+    "typecheck": "tsc --noEmit",
+    "start": "node src/cli.ts"
+  },
+  "dependencies": {
+    "typescript": "5.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2"
+  }
+}

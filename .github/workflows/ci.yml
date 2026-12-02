@@ -1,0 +1,90 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.6.16"
+
+      - name: Install pinned ruff
+        run: uv tool install "ruff==0.17.6"
+
+      - name: Install pinned ls-lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="2.3.2"
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) asset="ls-lint-linux-amd64"; sha="571e382a0908fd22393869fd0dff575e6f17a6130211930fc43b37a1e0630068" ;;
+            Linux-aarch64) asset="ls-lint-linux-arm64"; sha="b8466eb60200b3bc4d92a3f0710c9adcdc8b9fff5941347b6a2f4ae837ca2015" ;;
+            Darwin-arm64) asset="ls-lint-darwin-arm64"; sha="8ab48bd06886bb0b293d166f3f6cde17f3a5e07b6039bbb935c4e50a07cec727" ;;
+            Darwin-x86_64) asset="ls-lint-darwin-amd64"; sha="170ba593d732c015942b415101258cdcabf236ab2e569d498e1855823b8247ba" ;;
+            *) echo "plataforma sem asset: $(uname -s)-$(uname -m)"; exit 1 ;;
+          esac
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$RUNNER_TEMP/$asset" \
+            "https://github.com/loeffel-io/ls-lint/releases/download/v$version/$asset"
+          echo "$sha  $RUNNER_TEMP/$asset" | shasum -a 256 -c - 2>/dev/null || \
+            echo "$sha  $RUNNER_TEMP/$asset" | sha256sum -c -
+          install -m 0755 "$RUNNER_TEMP/$asset" "$HOME/.local/bin/ls-lint"
+
+      - name: Install pinned ast-grep
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="0.51.3"
+          case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) target="x86_64-unknown-linux-gnu"; sha="22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47" ;;
+            Linux-aarch64) target="aarch64-unknown-linux-gnu"; sha="5b44fd68e78744934b359b07badce347d4197ed50b341d50f1f99d056ecedb08" ;;
+            Darwin-arm64) target="aarch64-apple-darwin"; sha="7954eab1e2803d1485f263377be7f359db6d3915312b5d773cd575eb009330b1" ;;
+            Darwin-x86_64) target="x86_64-apple-darwin"; sha="af04ed50179e51316a0139b8bb39502a3841d6c8e9fd9a4bac40987a8c7c3acd" ;;
+            *) echo "plataforma sem asset"; exit 1 ;;
+          esac
+          curl -fsSL -o "$RUNNER_TEMP/ast-grep.zip" \
+            "https://github.com/ast-grep/ast-grep/releases/download/$version/app-$target.zip"
+          echo "$sha  $RUNNER_TEMP/ast-grep.zip" | shasum -a 256 -c - 2>/dev/null || \
+            echo "$sha  $RUNNER_TEMP/ast-grep.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/ast-grep"
+          unzip -q "$RUNNER_TEMP/ast-grep.zip" -d "$RUNNER_TEMP/ast-grep"
+          binary="$(find "$RUNNER_TEMP/ast-grep" -type f -name ast-grep | head -n 1)"
+          install -m 0755 "$binary" "$HOME/.local/bin/ast-grep"
+
+      - name: Export PATH
+        shell: bash
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run test suite
+        env:
+          RUN_SIMILARITY: "1"
+        run: sh tests/run.sh
+
+      - name: Dry-run installer
+        run: |
+          sh install/install.sh check --profile minimal
+          sh install/install.sh install --profile minimal --dry-run --yes --prefix "$RUNNER_TEMP/prefix"

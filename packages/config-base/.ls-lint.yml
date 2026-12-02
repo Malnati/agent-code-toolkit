@@ -1,0 +1,54 @@
+ls:
+  hooks:
+    .py: kebab-case | snake_case
+
+  scripts:
+    .py: snake_case
+    .sh: kebab-case | snake_case
+    .json: kebab-case
+
+  bin:
+    .py: kebab-case
+    .json: kebab-case
+
+  tests:
+    .py: regex:^(test_[a-z0-9_]+|support)$
+    .sh: kebab-case
+
+  rules:
+    .md: regex:^[a-z0-9]+(-[a-z0-9]+)*(\.section)?$
+    .json: kebab-case
+
+  templates/mantis-python/skills/*:
+    .dir: kebab-case
+    .md: regex:^(SKILL|README)$
+
+  templates/mantis-python/src/modules/*:
+    .dir: snake_case
+    .py: regex:^([a-z0-9_]+_(service|schema|repository|router)|_template|__init__)$
+
+  templates/mantis-python/tests/*:
+    .dir: snake_case
+    .py: regex:^(test_[a-z0-9_]+|conftest|__init__)$
+
+ignore:
+  - .git
+  - .cursor
+  - .rules
+  - .serena
+  - .report
+  - snapshots
+  - agents
+  - docs
+  - tools/ts-ast-similarity/node_modules
+  - tools/ast-similarity/.venv
+  - tools/ast-similarity/.pytest_cache
+  - tools/ast-similarity/__pycache__
+  - tools/ast-similarity/src/ast_similarity/__pycache__
+  - tools/ast-similarity/tests/__pycache__
+  - __pycache__
+  - hooks/__pycache__
+  - scripts/__pycache__
+  - bin/__pycache__
+  - tests/__pycache__
+  - .ruff_cache

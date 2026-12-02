@@ -1,0 +1,25 @@
+id: no-os-path-import
+language: python
+severity: error
+message: "Proibido importar os.path; use pathlib.Path."
+rule:
+  any:
+    - pattern: import os.path
+    - pattern: from os import path
+    - pattern: from os.path import $$$
+---
+id: no-wildcard-import
+language: python
+severity: error
+message: "Proibido wildcard import (barrel re-export); importe simbolos explicitos."
+rule:
+  pattern: from $MOD import *
+---
+id: no-raw-print-in-modules
+language: python
+severity: error
+message: "Evite print() em modulos de dominio; use o modulo logging."
+files:
+  - "src/modules/**/*.py"
+rule:
+  pattern: print($$$)
