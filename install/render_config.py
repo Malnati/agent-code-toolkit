@@ -123,7 +123,11 @@ def _is_managed(value: Any, prefix: Path) -> bool:
     # Accept the previous Python wrapper only to migrate existing installs.
     if tokens[:2] == ["python3", "-B"]:
         tokens = tokens[2:]
-    return bool(tokens and tokens[0] == str(prefix / "bin" / "mantis-guard"))
+    return bool(
+        tokens
+        and Path(tokens[0]).is_absolute()
+        and Path(tokens[0]).resolve() == (prefix / "bin" / "mantis-guard").resolve()
+    )
 
 
 def _strip_managed(items: list[Any], prefix: Path) -> list[Any]:

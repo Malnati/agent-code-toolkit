@@ -138,6 +138,29 @@ class ToolkitTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(list(home.rglob("*")), [])
 
+    def test_managed_hook_prefix_with_symlink_alias(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            home = root / "alias"
+            home.symlink_to(real, target_is_directory=True)
+            path = home / ".codex/hooks.json"
+            path.parent.mkdir()
+            external = {"command": f"{home}/prefix/bin/user-hook codex"}
+            managed = {
+                "command": f"python3 -B {home}/prefix/bin/mantis-guard --phase pre"
+            }
+            path.write_text(
+                json.dumps({"hooks": {"PreToolUse": [{"hooks": [external, managed]}]}})
+            )
+            result = run_render(home, "codex", "mantis", "--uninstall")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(path.read_text())["hooks"]["PreToolUse"],
+                [{"hooks": [external]}],
+            )
+
     def test_codex_mcp_preserves_user_servers_and_rejects_invalid_toml(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
