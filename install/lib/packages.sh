@@ -23,7 +23,7 @@ install_packages() {
 }
 
 install_bins() {
-    mkdir -p "$PREFIX/bin"
+    run_or_dry mkdir -p "$PREFIX/bin"
     for bin in $TOOLKIT_BINS; do
         src="$REPO_ROOT/bin/$bin"
         require_file "$src" "restaure bin/$bin no repositorio e reexecute o instalador"
@@ -38,7 +38,7 @@ install_bins() {
 }
 
 install_share() {
-    mkdir -p "$TOOLKIT_SHARE" "$TOOLKIT_STATE"
+    run_or_dry mkdir -p "$TOOLKIT_SHARE" "$TOOLKIT_STATE"
     for item in README.md LICENSE THIRD_PARTY_NOTICES.md manifest install scripts; do
         src="$REPO_ROOT/$item"
         [ -e "$src" ] || continue

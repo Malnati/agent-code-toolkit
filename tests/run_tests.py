@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -70,6 +71,188 @@ def config_files(home: Path) -> list[Path]:
 
 
 class ToolkitTests(unittest.TestCase):
+    def test_external_hooks_survive_install_reinstall_and_uninstall(self) -> None:
+        for engine, rel, event, grouped in (
+            ("codex", ".codex/hooks.json", "PreToolUse", True),
+            ("claude", ".claude/settings.json", "PreToolUse", True),
+            ("cursor", ".cursor/hooks.json", "preToolUse", False),
+        ):
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                path = home / rel
+                path.parent.mkdir(parents=True)
+                external = {
+                    "type": "command",
+                    "command": f"{home}/prefix/bin/user-hook codex",
+                }
+                managed = {
+                    "type": "command",
+                    "command": f"python3 -B {home}/prefix/bin/mantis-guard --phase pre",
+                }
+                group = {
+                    "matcher": "Write",
+                    "hooks": [external, managed],
+                    "timeout": 77,
+                }
+                path.write_text(
+                    json.dumps(
+                        {"hooks": {event: [group] if grouped else [external, managed]}}
+                    )
+                )
+                path.chmod(0o600)
+                for extra in ((), (), ("--uninstall",)):
+                    result = run_render(home, engine, "mantis", *extra)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    entries = json.loads(path.read_text())["hooks"][event]
+                    hooks = (
+                        [h for g in entries for h in g["hooks"]] if grouped else entries
+                    )
+                    self.assertEqual(hooks.count(external), 1)
+                    self.assertEqual(len(hooks), 1 if extra else 2)
+                    if grouped:
+                        self.assertEqual(entries[0], {**group, "hooks": [external]})
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_complete_install_dry_run_creates_no_files_or_directories(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            result = subprocess.run(
+                [
+                    "sh",
+                    str(REPO / "install/install.sh"),
+                    "install",
+                    "--profile",
+                    "full",
+                    "--agents",
+                    "codex",
+                    "--prefix",
+                    str(home / "prefix"),
+                    "--dry-run",
+                    "--yes",
+                ],
+                env={**os.environ, "HOME": str(home)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(list(home.rglob("*")), [])
+
+    def test_managed_hook_prefix_with_symlink_alias(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real = root / "real"
+            real.mkdir()
+            home = root / "alias"
+            home.symlink_to(real, target_is_directory=True)
+            path = home / ".codex/hooks.json"
+            path.parent.mkdir()
+            external = {"command": f"{home}/prefix/bin/user-hook codex"}
+            managed = {
+                "command": f"python3 -B {home}/prefix/bin/mantis-guard --phase pre"
+            }
+            path.write_text(
+                json.dumps({"hooks": {"PreToolUse": [{"hooks": [external, managed]}]}})
+            )
+            result = run_render(home, "codex", "mantis", "--uninstall")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                json.loads(path.read_text())["hooks"]["PreToolUse"],
+                [{"hooks": [external]}],
+            )
+
+    def test_codex_mcp_preserves_user_servers_and_rejects_invalid_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            path = home / ".codex/config.toml"
+            path.parent.mkdir()
+            original = '[mcp_servers.ast-grep]\ncommand = "existing-ast"\n[mcp_servers.code-graph]\ncommand = "existing-graph"\n'
+            path.write_text(original)
+            for extra in ((), (), ("--uninstall",)):
+                result = run_render(home, "codex", "mcp", *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                servers = tomllib.loads(path.read_text())["mcp_servers"]
+                self.assertEqual(servers["ast-grep"]["command"], "existing-ast")
+                self.assertEqual(servers["code-graph"]["command"], "existing-graph")
+                self.assertEqual("serena" in servers, not bool(extra))
+            path.write_text("[invalid TOML")
+            result = run_render(home, "codex", "mcp")
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(path.read_text(), "[invalid TOML")
+
+    def test_codex_mcp_preserves_optional_server_inside_markers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertEqual(run_render(home, "codex", "mcp").returncode, 0)
+            path = home / ".codex/config.toml"
+            memory = '[mcp_servers.user-memory]\nurl = "https://example.com/mcp"\n'
+            path.write_text(
+                path.read_text().replace(
+                    "# END agent-code-toolkit", memory + "# END agent-code-toolkit"
+                )
+            )
+            for extra in ((), (), ("--uninstall",)):
+                result = run_render(home, "codex", "mcp", *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    tomllib.loads(path.read_text())["mcp_servers"]["user-memory"][
+                        "url"
+                    ],
+                    "https://example.com/mcp",
+                )
+
+    def test_complete_install_rejects_invalid_config_before_copying(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            path = home / ".codex/config.toml"
+            path.parent.mkdir()
+            path.write_text("[invalid TOML")
+            before = list(home.rglob("*"))
+            result = subprocess.run(
+                [
+                    "sh",
+                    str(REPO / "install/install.sh"),
+                    "install",
+                    "--profile",
+                    "full",
+                    "--agents",
+                    "codex",
+                    "--prefix",
+                    str(home / "prefix"),
+                    "--yes",
+                ],
+                env={**os.environ, "HOME": str(home)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(list(home.rglob("*")), before)
+            self.assertEqual(path.read_text(), "[invalid TOML")
+
+    def test_generated_mantis_command_executes_shell_launcher(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            prefix = home / "prefix"
+            shutil.copytree(REPO / "bin", prefix / "bin")
+            shutil.copytree(
+                REPO / "packages/mantis-guard",
+                prefix / "lib/agent-code-toolkit/mantis-guard",
+            )
+            self.assertEqual(run_render(home, "codex", "mantis").returncode, 0)
+            data = json.loads((home / ".codex/hooks.json").read_text())
+            command = data["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            result = subprocess.run(
+                command,
+                shell=True,
+                cwd=home,
+                input="{}",
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_inventory_rebuild_without_other_clones(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             checkout = Path(tmp) / "toolkit"
