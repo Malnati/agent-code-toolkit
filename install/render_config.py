@@ -7,7 +7,7 @@ Modos:
 - ``mcp``: registra/remova os servidores MCP ast-grep e serena. MCPs adicionais sao configurados pelo usuario.
 
 Toda escrita e atomica, com backup datado, e apenas entradas gerenciadas pelo
-prefixo do toolkit sao removidas antes de recriar. Arquivo JSON invalido falha
+comando exato do MANTIS sao removidas antes de recriar. JSON/TOML invalido falha
 fechado em vez de ser sobrescrito. ``--dry-run`` imprime o plano sem escrever.
 """
 from __future__ import annotations
@@ -17,7 +17,9 @@ import json
 import os
 import shlex
 import shutil
+import stat
 import sys
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -36,8 +38,9 @@ RULES_BODY = """<!-- BEGIN agent-code-toolkit -->
   bloqueia nomes fora do padrao antes da gravacao quando `.ls-lint.yml` existe.
 - Python: `ruff check` e `basedpyright`; TypeScript: `prettier --check` e `eslint`
   quando o projeto declara a configuracao correspondente.
-- Busca estrutural: use o servidor MCP `ast-grep`; nao use busca textual para
-  localizar definicoes, chamadas, imports ou assinaturas.
+- Busca estrutural: priorize os MCPs `ast-grep` e `code-graph` para codigo.
+  Para documentos, logs, configuracoes sem suporte ou MCP indisponivel, use
+  leitura/busca textual delimitada e declare a limitacao do indice ou ferramenta.
 - Memoria entre sessoes e MCPs adicionais sao escolhas explicitas do usuario.
 <!-- END agent-code-toolkit -->"""
 
@@ -62,7 +65,7 @@ def _die(message: str, next_step: str) -> int:
 def _backup(path: Path) -> None:
     if not path.is_file():
         return
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     backup = path.with_name(f"{path.name}.bak.{stamp}")
     shutil.copy2(path, backup)
     _log(f"backup: {backup}")
@@ -77,6 +80,10 @@ def _write_text(path: Path, text: str, dry_run: bool) -> None:
         return
     _backup(path)
     tmp = path.with_name(f".{path.name}.tmp")
+    mode = stat.S_IMODE(path.stat().st_mode) if path.is_file() else 0o600
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    os.fchmod(fd, mode)
+    os.close(fd)
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(path)
 
@@ -100,16 +107,35 @@ def _write_json(path: Path, data: dict[str, Any], dry_run: bool) -> None:
 def _guard_command(prefix: Path, phase: str, fmt: str) -> str:
     guard = prefix / "bin" / "mantis-guard"
     suffix = "" if fmt == "stderr" else f" --format {fmt}"
-    return f"python3 -B {shlex.quote(str(guard))} --phase {phase}{suffix}"
+    return f"{shlex.quote(str(guard))} --phase {phase}{suffix}"
 
 
 def _is_managed(value: Any, prefix: Path) -> bool:
-    text = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
-    return str(prefix) in text or "agent-code-toolkit" in text
+    if not isinstance(value, dict):
+        return False
+    command = value.get("command", value.get("bash"))
+    if not isinstance(command, str):
+        return False
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        return False
+    # Accept the previous Python wrapper only to migrate existing installs.
+    if tokens[:2] == ["python3", "-B"]:
+        tokens = tokens[2:]
+    return bool(tokens and tokens[0] == str(prefix / "bin" / "mantis-guard"))
 
 
 def _strip_managed(items: list[Any], prefix: Path) -> list[Any]:
-    return [item for item in items if not _is_managed(item, prefix)]
+    kept = []
+    for item in items:
+        if isinstance(item, dict) and isinstance(item.get("hooks"), list):
+            remaining = [hook for hook in item["hooks"] if not _is_managed(hook, prefix)]
+            if remaining or not item["hooks"]:
+                kept.append({**item, "hooks": remaining})
+        elif not _is_managed(item, prefix):
+            kept.append(item)
+    return kept
 
 
 def _upsert_text_block(path: Path, body: str, dry_run: bool) -> None:
@@ -476,17 +502,28 @@ def _mcp_codex(
     if uninstall and not path.is_file():
         return [path]
     current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    tomllib.loads(current)
     lines = current.splitlines()
     filtered: list[str] = []
     inside = False
+    managed_section = False
     for line in lines:
         if line.strip() == TOML_BEGIN:
             inside = True
+            managed_section = False
             continue
         if line.strip() == TOML_END:
             inside = False
             continue
-        if not inside:
+        # Other installers may insert a table before our END comment. Preserve
+        # those tables instead of treating marker placement as ownership.
+        if inside and line.lstrip().startswith("["):
+            header = line.strip().strip("[]").replace('"', "").replace("'", "")
+            managed_section = any(
+                header == f"mcp_servers.{name}" or header.startswith(f"mcp_servers.{name}.")
+                for name in ("ast-grep", "serena")
+            )
+        if not inside or not managed_section:
             filtered.append(line)
     outside = "\n".join(filtered)
     if not uninstall:
@@ -512,6 +549,7 @@ def _mcp_codex(
                 filtered.append("")
             filtered.extend([TOML_BEGIN, *blocks, TOML_END])
     text = "\n".join(filtered).rstrip("\n") + "\n"
+    tomllib.loads(text)
     _write_text(path, text, dry_run)
     return [path]
 
@@ -589,7 +627,7 @@ def main(argv: list[str] | None = None) -> int:
             args.dry_run,
         )
     except ValueError as exc:
-        return _die(str(exc), "corrija o arquivo JSON manualmente e reexecute o instalador")
+        return _die(str(exc), "corrija o arquivo JSON/TOML manualmente e reexecute o instalador")
     except OSError as exc:
         return _die(
             f"falha de escrita: {exc}",

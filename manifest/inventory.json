@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 86,
-  "total_bytes": 288328,
+  "total_bytes": 290089,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -799,8 +799,8 @@
     },
     {
       "path": "install/install.sh",
-      "sha256": "0e29fd2f705410bbe97daae6710dafd10dd8191e7acf2096c8b3724a2c41b5e8",
-      "bytes": 7250,
+      "sha256": "ef0071705c6a990675e11c7cf69631e628c09df09bdfa30177cbb724f69b97f5",
+      "bytes": 7411,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/install.sh",
@@ -832,8 +832,8 @@
     },
     {
       "path": "install/lib/packages.sh",
-      "sha256": "67093eea7814b9b376083e7ed47f1cba8090a8ef031205633e99edb887993646",
-      "bytes": 2377,
+      "sha256": "8da150af4fd6538c0780032c861f9e36598a53098ce00e249b6a2646be1fc2f2",
+      "bytes": 2399,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/packages.sh",
@@ -865,8 +865,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "0fb8d9c6b263cbcc86fa7976fffd35b5419f657789bd99d7baf0c385579793ab",
-      "bytes": 22070,
+      "sha256": "e3918965008eb379def54eca920c2eafc751a699f99c24d55d8c8eaae6e5a116",
+      "bytes": 23648,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",

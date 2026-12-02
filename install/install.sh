@@ -161,6 +161,11 @@ cmd_install() {
         log "cancelado pelo usuario"
         return 0
     fi
+    # Validate selected configurations before copying files or wiring memory.
+    saved_dry_run=$DRY_RUN
+    DRY_RUN=1
+    render_all
+    DRY_RUN=$saved_dry_run
     install_packages
     install_bins
     install_share
