@@ -1,0 +1,5 @@
+*
+!gate.py
+!server.py
+!vendor/
+!vendor/**

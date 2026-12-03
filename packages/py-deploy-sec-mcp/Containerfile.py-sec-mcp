@@ -1,0 +1,19 @@
+ARG PYTHON_BASE
+FROM ${PYTHON_BASE} AS install
+COPY vendor/ /tmp/vendor/
+RUN cd /tmp/vendor && sha256sum --strict --check SHA256SUMS \
+    && python -m venv /opt/scanners \
+    && /opt/scanners/bin/pip install --no-index --only-binary=:all: --require-hashes \
+       --find-links=/tmp/vendor/wheels -r requirements.lock \
+    && for binary in opengrep gitleaks trivy syft pyrefly; do \
+         grep -E "^[[:xdigit:]]{64} [ *]bin/${binary}$" SHA256SUMS >/dev/null || exit 1; \
+         install -m 0755 "bin/$binary" "/opt/scanners/bin/$binary" || exit 1; \
+       done
+
+FROM ${PYTHON_BASE}
+COPY --from=install /opt/scanners /opt/scanners
+COPY gate.py server.py /opt/py-deploy-sec-mcp/
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
+WORKDIR /opt/py-deploy-sec-mcp
+USER 65532:65532
+ENTRYPOINT ["/opt/scanners/bin/python", "-B", "/opt/py-deploy-sec-mcp/server.py"]
