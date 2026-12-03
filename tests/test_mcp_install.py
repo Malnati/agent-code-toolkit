@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+from argparse import Namespace
 import os
 import shutil
 import subprocess
@@ -9,6 +11,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install/install.sh"
@@ -148,6 +151,106 @@ install_share
         self.assertFalse(any((self.home / rel).exists() for rel in USER_FILES))
         self.assert_success(self.register("uninstall", "--yes"))
 
+    def test_dependency_plan_binds_scope_and_does_not_write(self):
+        first = self.register("install", "--dry-run", "--json")
+        self.assert_success(first)
+        plan = json.loads(first.stdout)
+        self.assertRegex(plan["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(plan, json.loads(self.register("install", "--dry-run", "--json").stdout))
+        self.assertNotEqual(plan["sha256"], json.loads(self.register(
+            "install", "--dry-run", "--json", "--scope", "user").stdout)["sha256"])
+        self.assertNotEqual(plan["sha256"], json.loads(self.cli(
+            "install", "--dry-run", "--json", "--agents", "cursor", "--servers", "ast-grep").stdout)["sha256"])
+        self.assertFalse(self.prefix.exists())
+        self.assertFalse((self.repo / ".mcp.json").exists())
+        self.assert_refused(self.register("install", "--dry-run", "--approve-deps", plan["sha256"]), "incompatíveis")
+        self.assert_refused(self.register("uninstall", "--yes", "--approve-deps", plan["sha256"]), "incompatíveis")
+
+    def test_dependency_approval_rejects_invalid_or_stale_digest_without_writes(self):
+        digest = json.loads(self.register("install", "--dry-run", "--json").stdout)["sha256"]
+        for supplied in ("not-a-digest", "a" * 64):
+            self.assert_refused(self.register("install", "--yes", "--approve-deps", supplied), "SHA-256")
+        self.assert_refused(self.register("install", "--scope", "user", "--yes",
+                                          "--approve-deps", digest), "SHA-256")
+        self.assert_refused(self.register("install", "--approve-deps", digest), "--yes")
+        self.assertFalse(self.prefix.exists())
+        self.assertFalse((self.repo / ".mcp.json").exists())
+
+    def test_approval_calls_provision_before_registration_and_never_on_conflict(self):
+        from install import mcp_install
+        opts = ["--agents", "cursor", "--servers", "ast-grep", "--prefix", str(self.prefix),
+                "--repo", str(self.repo)]
+        goal = self.repo / ".cursor/mcp.json"
+        digest = json.loads(self.cli("install", *opts[:4], "--dry-run", "--json").stdout)["sha256"]
+        with patch.object(mcp_install, "provision_dependencies") as provision:
+            link = self.repo / ".cursor"
+            link.mkdir()
+            goal.write_text("{not valid JSON}")
+            with self.assertRaises(mcp_install.Refusal):
+                mcp_install.cli(["install", *opts, "--yes", "--approve-deps", digest])
+            provision.assert_not_called()
+            goal.unlink()
+            provision.side_effect = mcp_install.Refusal("Falha controlada. Próximo passo: reponha a dependência.")
+            with self.assertRaises(mcp_install.Refusal):
+                mcp_install.cli(["install", *opts, "--yes", "--approve-deps", digest])
+            self.assertFalse(goal.exists())
+            provision.side_effect = lambda *_args: self.assertFalse(goal.exists())
+            self.assertEqual(mcp_install.cli(["install", *opts, "--yes", "--approve-deps", digest]), 0)
+            self.assertTrue(goal.exists())
+            self.assertEqual(provision.call_count, 2)
+
+    def test_interactive_approval_requires_the_exact_hash(self):
+        from install import mcp_install
+        plan = {"sha256": "a" * 64, "dependencies": [{"server": "fixture"}]}
+        ns = Namespace(dry_run=False, yes=False, approve_deps=None, deps_dir=None)
+        with patch.object(mcp_install, "provision_dependencies") as apply, patch("sys.stderr"):
+            for answer in ("", "incorrect"):
+                with patch("builtins.input", return_value=answer), self.assertRaises(mcp_install.Refusal):
+                    mcp_install.review_dependencies(ns, plan, self.prefix)
+            apply.assert_not_called()
+            with patch("builtins.input", return_value=plan["sha256"]):
+                mcp_install.review_dependencies(ns, plan, self.prefix)
+            apply.assert_called_once_with(self.prefix, plan["dependencies"], None)
+
+    def test_local_acquisition_checks_hash_without_network(self):
+        from install import mcp_dependencies as deps
+        local = self.root / "local"
+        local.mkdir()
+        payload = local / "source.tar.gz"
+        target = self.root / "download"
+        item = {"name": payload.name, "sha256": hashlib.sha256(b"expected").hexdigest()}
+        with patch.object(deps, "run_step") as command:
+            with self.assertRaises(deps.DependencyError):
+                deps.fetch(item, target, local, {})
+            payload.write_bytes(b"bad")
+            with self.assertRaisesRegex(deps.DependencyError, "SHA-256"):
+                deps.fetch(item, target, local, {})
+            payload.write_bytes(b"expected")
+            deps.fetch(item, target, local, {})
+            self.assertEqual(target.read_bytes(), b"expected")
+            command.assert_not_called()
+
+    def test_gate_pulls_only_a_missing_approved_digest_on_rootless_runtime(self):
+        from install import mcp_dependencies as deps
+        image = "registry.example/scanners@sha256:" + "a" * 64
+        ok, absent, broken = Mock(returncode=0, stdout="true"), Mock(returncode=1), Mock(returncode=125)
+        with patch.object(deps.shutil, "which", return_value="/bin/podman"), patch.object(deps, "run_step") as run:
+            for responses, allow in (([Mock(returncode=0, stdout="false")], True),
+                                     ([ok, broken], True), ([ok, absent], False)):
+                run.reset_mock()
+                run.side_effect = responses
+                with self.assertRaises(deps.DependencyError):
+                    deps.image_ready(image, allow_pull=allow)
+                self.assertFalse(any("pull" in c.args[0] for c in run.call_args_list))
+            run.reset_mock()
+            run.side_effect = [ok, absent, ok, ok]
+            deps.image_ready(image, allow_pull=True)
+            self.assertEqual(run.call_args_list[2].args[0], ["/bin/podman", "pull", "--tls-verify=true", image])
+            run.reset_mock()
+            run.side_effect = [ok, ok]
+            deps.image_ready(image, allow_pull=True)
+            self.assertEqual(run.call_count, 2)
+
     def test_user_lifecycle_and_preservation(self):
         claude = self.home / ".claude.json"
         claude.write_text('{"mcpServers":{"manual":{"command":"preserve"}},"projects":{}}')
@@ -216,6 +319,7 @@ install_share
         shared = self.prefix / "share/agent-code-toolkit/install"
         shared.mkdir(parents=True)
         shutil.copyfile(INSTALL.parent / "mcp_install.py", shared / "mcp_install.py")
+        shutil.copyfile(INSTALL.parent / "mcp_dependencies.py", shared / "mcp_dependencies.py")
         profile = self.home / "profile.json"
         data = {"image": "registry.test/scan@sha256:" + "a" * 64}
         for key in ("release", "policy", "databases", "artifacts"):

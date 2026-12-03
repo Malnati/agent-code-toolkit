@@ -11,7 +11,7 @@ Package managers and upstream distributions retain their own license notices.
 | Node.js type definitions | https://github.com/DefinitelyTyped/DefinitelyTyped | MIT |
 | ast-grep | https://github.com/ast-grep/ast-grep | MIT |
 | ast-grep-mcp | https://github.com/ast-grep/ast-grep-mcp | MIT |
-| serena | https://github.com/oraios/serena | MIT |
+| serena | https://github.com/oraios/serena | GPL-3.0-or-later |
 | ls-lint | https://github.com/loeffel-io/ls-lint | MIT |
 | ruff | https://github.com/astral-sh/ruff | MIT |
 | basedpyright | https://github.com/DetachHead/basedpyright | MIT and upstream notices |

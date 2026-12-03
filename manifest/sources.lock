@@ -35,9 +35,10 @@
     {
       "name": "serena",
       "commit": "46f5dca7a0847be965bee988b4efa3ca14cedb3b",
-      "mode": "pin",
+      "mode": "pin+hash",
       "url": "https://github.com/oraios/serena",
-      "license": "MIT"
+      "archive_sha256": "eb7e745767631ce1c56d5cbf2b50a8caa029d3361a3696cb9f208e8a24b05918",
+      "license": "GPL-3.0-or-later"
     },
     {
       "name": "ls-lint",

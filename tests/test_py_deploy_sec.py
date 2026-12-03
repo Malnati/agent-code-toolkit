@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/py-deploy-sec-mcp"))
-from gate import Gate, Plan, Runner, checked_path, findings, validate_snapshot
+from gate import Gate, Plan, Runner, SECRETS, checked_path, findings, validate_snapshot
 from launch import invocation
 
 
@@ -99,6 +99,20 @@ class SecurityContract(unittest.TestCase):
                 raise subprocess.TimeoutExpired([], 1)
             runner.launch = fails
             self.assertEqual(runner.run("gitleaks", [])["status"], "ERROR")
+
+    def test_gitleaks_silences_only_banner_and_fails_closed_on_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for code, diagnostic, expected in ((0, b"", "PASS"), (17, b"", "FAIL"),
+                                               (0, b"scanner diagnostic", "ERROR"), (5, b"", "ERROR")):
+                def launch(args, **kw):
+                    self.assertIn("--no-banner", args)
+                    kw["stderr"].write(diagnostic)
+                    Path(args[-1]).write_text(json.dumps([{"RuleID": "fixture"}] if code == 17 else []))
+                    return code
+                plan = Plan("lab", ".", "requirements.txt", "deploy", False, False, False, False)
+                gate = Gate(plan, Runner(root, launch))
+                self.assertEqual(gate.engines(SECRETS)[0]["status"], expected)
 
     def test_dependency_coverage(self):
         good = {"SchemaVersion": 2, "Results": [{"Type": "pip", "Packages": [{"Name": "x"}],

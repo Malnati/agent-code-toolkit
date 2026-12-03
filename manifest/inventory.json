@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 129,
-  "total_bytes": 522287,
+  "file_count": 130,
+  "total_bytes": 543072,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -38,9 +38,10 @@
     {
       "name": "serena",
       "commit": "46f5dca7a0847be965bee988b4efa3ca14cedb3b",
-      "mode": "pin",
+      "mode": "pin+hash",
       "url": "https://github.com/oraios/serena",
-      "license": "MIT"
+      "archive_sha256": "eb7e745767631ce1c56d5cbf2b50a8caa029d3361a3696cb9f208e8a24b05918",
+      "license": "GPL-3.0-or-later"
     },
     {
       "name": "ls-lint",
@@ -601,8 +602,8 @@
     },
     {
       "path": "packages/py-deploy-sec-mcp/gate.py",
-      "sha256": "5f6bd48f30341816b5e39336c7ab0b6242ae45974dc96d15bc60edc15e320856",
-      "bytes": 19622,
+      "sha256": "1a86d2d4a1fbc0e5021f23280052d9805204f0db509940d6949c617da5452539",
+      "bytes": 19637,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/py-deploy-sec-mcp/gate.py",
@@ -1249,9 +1250,20 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/mcp_dependencies.py",
+      "sha256": "64957721877978132c511e9c3ad23eab5269d900901beb5ed31a1933c2f7ff3b",
+      "bytes": 14161,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/mcp_dependencies.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/mcp_install.py",
-      "sha256": "e98f53d192b017249a6fa1eda93acb0e52b4b67d999a0af181eccceef5fe2aea",
-      "bytes": 30110,
+      "sha256": "406f298d899baa3ae4cf049bf75810b3f239f61922b2f4356ff207a2435818dc",
+      "bytes": 34455,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/mcp_install.py",
@@ -1272,8 +1284,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "321fa9e2a19cebb333ace429f9ca726f79dda1bc8ca72043cab5425c5022cb27",
-      "bytes": 23735,
+      "sha256": "8e86eda77936b2ce943912f3935e8126bc9611538fbea04480c5f83b1610852a",
+      "bytes": 23165,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1283,8 +1295,8 @@
     },
     {
       "path": "install/verify.py",
-      "sha256": "e2deb3780f4529d8820df91ecaf84ce218bbb05c8a163479e5797a89fac7b5be",
-      "bytes": 4600,
+      "sha256": "b842521ac28d389153cf9465443df15d2dd0e619d1746cd59fa16999d10b05af",
+      "bytes": 4627,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/verify.py",
@@ -1349,8 +1361,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "18c460fd337f9e2fb9a82846496e0cfe7a4dcc2f308fb4a39e6d38926596767f",
-      "bytes": 3282,
+      "sha256": "6d771d152abfd8ceb3fd92c6cd0e79705bc625676307f3d307a759d3747608d1",
+      "bytes": 5014,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -1371,8 +1383,8 @@
     },
     {
       "path": "docs/mcp-validation.md",
-      "sha256": "ae53ff946161ef0251f8e73602a6aec01c3b47e27bd8766b6f8981a7a729dc4f",
-      "bytes": 2104,
+      "sha256": "04d45babcde085a8a8ab1b574679e2ccd392c90ac1dcf0582b4c09b47d365d26",
+      "bytes": 2947,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/mcp-validation.md",
@@ -1382,8 +1394,8 @@
     },
     {
       "path": "docs/pinning.md",
-      "sha256": "232e175f07fd8ce7e576f4fb88bb299712015af3e08466a4162cada41f7b6378",
-      "bytes": 1458,
+      "sha256": "23515fffea803c8c38159b99f096f6e1c787af63625705cfe6454f71c4b345ce",
+      "bytes": 1567,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/pinning.md",
@@ -1459,8 +1471,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "1ab2b3d745d705033381bcad67a6b7295b2dfae51f6f50add91961e945d966d9",
-      "bytes": 1125,
+      "sha256": "92cfea05997d006cdf3af1b5259292181c39ade0a65163047f40bf4e22b09d2d",
+      "bytes": 1138,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "THIRD_PARTY_NOTICES.md",
@@ -1470,8 +1482,8 @@
     },
     {
       "path": "manifest/sources.lock",
-      "sha256": "12ea65bdd31af253983b9ab5a675830b099aca1c3cecb4c310767e842c170fd2",
-      "bytes": 2294,
+      "sha256": "ed6ccda7cf8d7840ca2cbb0011e7c3beb9fdc912e30031009d8031e34e8e7f16",
+      "bytes": 2404,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "manifest/sources.lock",
