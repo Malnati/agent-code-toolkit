@@ -101,3 +101,8 @@ sh install/verify.sh
 
 CI roda a mesma bateria em `ubuntu-latest` e `macos-latest`, com similaridade
 Python habilitada (`RUN_SIMILARITY=1`).
+
+## Gate offline de releases TypeScript
+
+[Servidor MCP dedicado e integração com CI](docs/ts-deploy-sec-mcp.md):
+triagem por stdio, scanners em Podman isolado e decisão de promoção separada.

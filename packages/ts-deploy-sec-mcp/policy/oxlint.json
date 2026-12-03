@@ -1,0 +1,7 @@
+{
+  "plugins": ["typescript", "oxc"],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ts-deploy-sec-mcp": {
+      "command": "/absolute/path/ts-deploy-sec-mcp/run-isolated",
+      "args": []
+    }
+  }
+}

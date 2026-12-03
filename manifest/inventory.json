@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 104,
-  "total_bytes": 375524,
+  "file_count": 126,
+  "total_bytes": 464423,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -886,6 +886,237 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/ts-deploy-sec-mcp/Containerfile.ts-sec-mcp",
+      "sha256": "969774f3d34a01753a3b63d7ec47eb42278808ca87ebdb208c1459e8878c0476",
+      "bytes": 1179,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/Containerfile.ts-sec-mcp",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/mcp_servers.example.json",
+      "sha256": "2fbc865421cccda3d32dd916f5df2ffeface30cfaeacf59491c4abc5c438705c",
+      "bytes": 142,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/mcp_servers.example.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/package-lock.json",
+      "sha256": "f961cca108ac20197bdaf7eabd728e604ce75636a01c92888311035f7cfa2b4b",
+      "bytes": 44467,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/package-lock.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/package.json",
+      "sha256": "3dc48d32e402c459beb5318f5bba83c885eb7f5b36033039e1f327d5efba7200",
+      "bytes": 342,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/package.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/checkov.yaml",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "bytes": 3,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/checkov.yaml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/empty.ignore",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/empty.ignore",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/eslint.security.config.mjs",
+      "sha256": "665c68ae3da6c46e9135d85807f06bb96a54f53cd2bd243e913731c9687d3ad9",
+      "bytes": 1178,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/eslint.security.config.mjs",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/gitleaks.toml",
+      "sha256": "27630a96d6c55755cc37620f3933d5cab94b1eb78a726a32e11212972525d76e",
+      "bytes": 27,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/gitleaks.toml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/osv.toml",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/osv.toml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/oxlint.json",
+      "sha256": "a6305b4d57af730f49a05db703b241bf2a33d33b89ec9f3fd6a237c2c26f3963",
+      "bytes": 151,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/oxlint.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/policy/trivy.yaml",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "bytes": 3,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/policy/trivy.yaml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/release.example.json",
+      "sha256": "3e55566ad077a04d170b5aca6613cc8e8d59152e9c414c6c5f0aef87a5049cbf",
+      "bytes": 398,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/release.example.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/run-isolated",
+      "sha256": "15d498b81ea5ffb5a0512d9240a9c0e4982cbb5549f546584f5defadba0631c1",
+      "bytes": 1664,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/run-isolated",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/src/gate.ts",
+      "sha256": "3dcb5ace0ae6b3aa2db35c2a491d13fb39722805717153b7548c47a52b1b2794",
+      "bytes": 3703,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/src/gate.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/src/reports.ts",
+      "sha256": "d7b76af670e67295ff9c264a5d174b9b0bf9104d25401053384099eeb7ed16bd",
+      "bytes": 5518,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/src/reports.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/src/scanners.ts",
+      "sha256": "de81304e39f8b40713683d925c29b94d5f3fb30775ffddb0a0b022a528a2fea6",
+      "bytes": 12298,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/src/scanners.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/src/server.ts",
+      "sha256": "d1a373f3d1541bc40089c367ad94f87d5d615b0ac7bfe35d9bfa4df820e83739",
+      "bytes": 2625,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/src/server.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/test/gate.test.ts",
+      "sha256": "c1b80eeb14c41832e9ed2596a8d0078a515e63162289ce5d19bdec96e8717266",
+      "bytes": 4554,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/test/gate.test.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/test/launcher.test.ts",
+      "sha256": "0c4fca4f93c5c156162c0800383cd8ce57dd7542e40e748facceda89091b9471",
+      "bytes": 1588,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/test/launcher.test.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/test/wire.test.ts",
+      "sha256": "6312ca50f91a18b0afc6211b05dbb5cf9ff4ca4f2642f8a77c5260398203228c",
+      "bytes": 1020,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/test/wire.test.ts",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/ts-deploy-sec-mcp/tsconfig.json",
+      "sha256": "8a9e62172d90ab35e0f0d390408585e73aa68be8b1147cb9768a29d9ac291f2e",
+      "bytes": 213,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/ts-deploy-sec-mcp/tsconfig.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "bin/analyze-similarity",
       "sha256": "de83560241922a3f98f86dc54a3c006886ac7cd1fe60b1f215b3af6e13af98e9",
       "bytes": 5571,
@@ -1161,6 +1392,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "docs/ts-deploy-sec-mcp.md",
+      "sha256": "6bc0bcefb83e4d5fdb0699c45f414a7301d64cba9a181ece2a5a3f4605e9150e",
+      "bytes": 7630,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/ts-deploy-sec-mcp.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "scripts/build-inventory.py",
       "sha256": "63b6056f8162db3bab3341e7de51fc1ec09df6045d63d6f7523b0c3bd0373963",
       "bytes": 4361,
@@ -1173,8 +1415,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "be6dcd0fbe1fa731beee60489401118fd1dc66865f21ad3f0995ee9571b260c7",
-      "bytes": 3586,
+      "sha256": "33990a3ac4d2f0f0c7c0c907542e2727a304d6cbc86b74d18c64aed1d8e69d23",
+      "bytes": 3782,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
