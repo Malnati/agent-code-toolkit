@@ -1,0 +1,26 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+# Approved Linux Node 22.18+ base with npm, git, CA and compatible system libraries.
+WORKDIR /opt/ts-deploy-sec-mcp
+COPY package.json package-lock.json ./
+COPY vendor/npm-cache.tar vendor/tools.tar /tmp/bundle/
+ARG NPM_CACHE_SHA256
+ARG TOOLS_SHA256
+RUN cd /tmp/bundle \
+    && printf '%s  npm-cache.tar\n%s  tools.tar\n' "$NPM_CACHE_SHA256" "$TOOLS_SHA256" | sha256sum -c - \
+    && mkdir -p /opt/tools /tmp/npm-cache \
+    && tar -xf tools.tar -C /opt/tools \
+    && tar -xf npm-cache.tar -C /tmp/npm-cache \
+    && cd /opt/ts-deploy-sec-mcp \
+    && npm ci --offline --cache /tmp/npm-cache --omit=dev --ignore-scripts --no-audit --no-fund \
+    && for tool in tsc oxlint eslint opengrep gitleaks osv-scanner license-checker-rseidelsohn cyclonedx-npm checkov trivy dockle; do \
+         test -x "/opt/tools/bin/$tool" || exit 1; \
+       done \
+    && rm -rf /tmp/bundle /tmp/npm-cache
+COPY src ./src
+COPY policy ./policy
+COPY policy/eslint.security.config.mjs /opt/tools/eslint.security.config.mjs
+RUN chmod -R a+rX /opt/ts-deploy-sec-mcp /opt/tools
+USER 10001:10001
+ENTRYPOINT ["/usr/local/bin/node", "/opt/ts-deploy-sec-mcp/src/server.ts"]

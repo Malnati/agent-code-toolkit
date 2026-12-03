@@ -1,0 +1,11 @@
+{
+  "release_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "image_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "subpath": "app",
+  "tsconfig_path": "tsconfig.json",
+  "lockfile_path": "package-lock.json",
+  "scan_git_history": true,
+  "generate_sbom": true,
+  "iac_path": "infra",
+  "image_tar_path": "images/release.tar"
+}
