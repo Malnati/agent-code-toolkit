@@ -42,11 +42,13 @@ class ProtocolTest(unittest.TestCase):
             fake = {"release_version": "r1", "reports": ["0" * 32]}
             blocked = await session.call_tool("evaluate_release_gate", fake)
             self.assertEqual(blocked.structuredContent["verdict"], "BLOCK")
+            self.assertIn("Próximo passo:", blocked.content[-1].text)
             wrong = await session.call_tool("scan_python_sast", {"subpath": ".."})
             self.assertEqual(wrong.structuredContent["status"], "BLOCK")
             wrong_type = await session.call_tool(
                 "scan_python_sast", {"subpath": "src", "exclude_tests": "false"})
             self.assertTrue(wrong_type.isError)
+            self.assertIn("Próximo passo:", wrong_type.content[-1].text)
             scans = {
                 "scan_python_sast": {"subpath": "src"},
                 "audit_python_dependencies": {"lockfile_path": "requirements.txt"},
@@ -62,3 +64,4 @@ class ProtocolTest(unittest.TestCase):
                 "release_version": "r1", "reports": receipts,
             })
             self.assertEqual(valid.structuredContent["verdict"], "PASS")
+            self.assertIn("Próximo passo:", valid.content[-1].text)

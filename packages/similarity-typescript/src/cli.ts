@@ -228,6 +228,7 @@ export async function run(argv: readonly string[]): Promise<number> {
 
   if (options.jsonSummary) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.stderr.write("[LOG] Análise gravada. Próximo passo: consulte summary.md no diretório de saída.\n");
     return 0;
   }
 
@@ -237,12 +238,12 @@ export async function run(argv: readonly string[]): Promise<number> {
       : `${result.topPair.similarityPct.toFixed(1)}% (${result.topPair.fileA}:${result.topPair.lineA} <-> ` +
         `${result.topPair.fileB}:${result.topPair.lineB})`;
   process.stdout.write(
-    `ts-ast-similarity: PASS (${result.filesScanned} arquivos, ${result.symbolsExtracted} símbolos, ` +
+    `[LOG] ts-ast-similarity: PASS (${result.filesScanned} arquivos, ${result.symbolsExtracted} símbolos, ` +
       `${result.totalPairs} pares >= ${options.threshold.toFixed(1)}% ` +
       `[alta=${result.highCount}, média=${result.mediumCount}` +
-      `${result.truncated ? `, retidos=${result.retainedPairs}` : ""}], topo=${top})\n`,
+      `${result.truncated ? `, retidos=${result.retainedPairs}` : ""}], topo=${top}). ` +
+      `Próximo passo: consulte summary.md. Relatórios gravados em: ${result.outputDir}\n`,
   );
-  process.stdout.write(`Relatórios gravados em: ${result.outputDir}\n`);
   return 0;
 }
 

@@ -22,8 +22,13 @@ ADAPT_EXISTING_FILES = (
 )
 
 
+class ReportParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, "[ERRO] Argumentos de mantis-init inválidos. Próximo passo: consulte mantis-init --help.\n")
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
+    parser = ReportParser(
         description="Inicializa configuracoes MANTIS + Vertical Slices em um repositorio Python.",
     )
     parser.add_argument("target", help="Diretorio raiz do repositorio alvo.")
@@ -68,16 +73,10 @@ def main(argv: list[str] | None = None) -> int:
     template_root = TEMPLATES_ROOT / TEMPLATE_DIRS[args.template]
     target = Path(args.target).expanduser()
     if not target.is_dir():
-        sys.stderr.write(
-            f"ERRO: diretorio alvo ausente: {target}\n"
-            f"Próximo passo: crie o diretorio (`mkdir -p {target}`) ou informe um repositorio existente.\n"
-        )
+        print("[ERRO] Diretório alvo ausente. Próximo passo: informe um diretório existente ou crie o checkout.", file=sys.stderr)
         return 1
     if not template_root.is_dir():
-        sys.stderr.write(
-            f"ERRO: template ausente em {template_root}\n"
-            f"Próximo passo: restaure `templates/{template_root.name}/` no repositorio agent-code-toolkit.\n"
-        )
+        print("[ERRO] Template ausente. Próximo passo: restaure o pacote MANTIS no prefixo usado.", file=sys.stderr)
         return 1
 
     created = 0
@@ -89,36 +88,32 @@ def main(argv: list[str] | None = None) -> int:
         dest = target / rel
         if dest.exists() and not args.force:
             preserved += 1
-            print(f"PRESERVADO: {rel}")
             continue
         action = "ATUALIZADO" if dest.exists() else "CRIADO"
-        if args.dry_run:
-            print(f"DRY-RUN {action}: {rel}")
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        content = src.read_text(encoding="utf-8")
-        if rel == Path(".serena/project.yml"):
-            content = content.replace("mantis-python-template", target.resolve().name)
-        if rel == Path("AGENTS.md"):
-            content = content.replace("MANTIS Python", f"MANTIS {args.template.title()}")
-        dest.write_text(content, encoding="utf-8")
+        if not args.dry_run:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            content = src.read_text(encoding="utf-8")
+            if rel == Path(".serena/project.yml"):
+                content = content.replace("mantis-python-template", target.resolve().name)
+            if rel == Path("AGENTS.md"):
+                content = content.replace("MANTIS Python", f"MANTIS {args.template.title()}")
+            dest.write_text(content, encoding="utf-8")
         if action == "CRIADO":
             created += 1
         else:
             updated += 1
-        print(f"{action}: {rel}")
 
-    mode = "DRY-RUN" if args.dry_run else "OK"
-    print(
-        f"mantis_init_repo: {mode} (template={args.template}, profile={args.profile}, "
-        f"criados={created}, atualizados={updated}, preservados={preserved})"
-    )
-    if args.template == "typescript":
-        print("Próximo passo: valide o repositorio com `ls-lint && npx prettier --check . && npx eslint . && ast-grep scan`.")
-    else:
-        print("Próximo passo: valide o repositorio com `ls-lint && ruff check && basedpyright && ast-grep scan`.")
+    mode = "Simulação sem escrita" if args.dry_run else "Configuração MANTIS concluída"
+    next_step = ("revise e repita sem --dry-run se quiser aplicar" if args.dry_run
+                 else "valide o checkout com code-check")
+    print(f"[LOG] {mode} ({created} novos, {updated} atualizados, {preserved} preservados). "
+          f"Próximo passo: {next_step}.")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, UnicodeError):
+        print("[ERRO] Configuração MANTIS não concluída. Próximo passo: confira os templates e as permissões do checkout.", file=sys.stderr)
+        raise SystemExit(1) from None

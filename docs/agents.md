@@ -57,3 +57,18 @@ selecionado. Backups permanecem no disco para auditoria.
 Configure servidores adicionais no arquivo nativo do seu agente, fora dos blocos
 gerenciados pelo toolkit. Nenhum clone ou binario externo e descoberto automaticamente.
 A branch `fix/codex-first-install` preserva configuracoes Codex externas ao toolkit.
+
+## Registro MCP por checkout ou usuário
+
+| Agente | Checkout | Usuário |
+| --- | --- | --- |
+| Claude Code | `.mcp.json` | `~/.claude.json` |
+| GitHub Copilot | `.mcp.json` (compartilha o registro local com Claude) | `~/.copilot/mcp-config.json` ou `COPILOT_HOME` |
+| Codex | `.codex/config.toml` | `~/.codex/config.toml` ou `CODEX_HOME` |
+| Cursor | `.cursor/mcp.json` | `~/.cursor/mcp.json` |
+| Antigravity | `.agents/mcp_config.json` | `~/.gemini/config/mcp_config.json` |
+| OpenCode | `opencode.jsonc` ou `opencode.json` existente | Mesmos nomes em `$XDG_CONFIG_HOME/opencode` (padrão: `~/.config/opencode`) |
+
+Use `--opencode-version 1` para o esquema legado. O instalador não migra
+automaticamente os arquivos do Gemini CLI nem altera decisões de confiança
+dos agentes. O registro não executa o agente e não modifica hooks.

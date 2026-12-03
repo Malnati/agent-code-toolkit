@@ -44,9 +44,13 @@ def main():
     ns = parser.parse_args()
     try:
         cmd = invocation(ns.image, [ns.release, ns.policy, ns.db, ns.artifacts], ns.mode)
-        return subprocess.run(cmd, shell=False, check=False).returncode
+        code = subprocess.run(cmd, shell=False, check=False, stderr=subprocess.DEVNULL).returncode
+        if code:
+            print("[ERRO] Verificação não aprovada. Próximo passo: confira o recibo ou verifique Podman, o digest e as montagens.",
+                  file=sys.stderr)
+        return code
     except (ValueError, OSError):
-        print("Launch refused; check the local image digest and the four mount directories.",
+        print("[ERRO] Lançamento recusado. Próximo passo: confira o digest local e os quatro diretórios de montagem.",
               file=sys.stderr)
         return 2
 

@@ -24,8 +24,9 @@ Pre-requisitos: Python 3.12+, Node.js 22.18+, npm, `curl`, `tar`, `unzip` e
 git clone https://github.com/Malnati/agent-code-toolkit.git
 cd agent-code-toolkit
 sh install/install.sh check --profile minimal
-sh install/install.sh install --profile full --agents claude,codex,opencode,cursor,copilot,gemini
+sh install/install.sh install --profile full --agents claude,codex,opencode,cursor,copilot,antigravity --yes
 sh install/install.sh doctor
+sh install/install.sh mcp list
 ```
 
 Perfis:
@@ -71,6 +72,9 @@ code-check .
 
 Configuracao por motor: hooks MANTIS, bloco de regras e (perfil `full`) MCP.
 Ver [docs/agents.md](docs/agents.md).
+
+Veja [entradas, saídas e produtos dos 18 recursos próprios](docs/inventory.md#inventário-funcional-de-mcp)
+e [como registrar apenas os MCPs escolhidos](docs/install.md#instalação-só-de-mcp).
 
 ## Garantias
 

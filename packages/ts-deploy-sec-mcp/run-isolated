@@ -1,15 +1,18 @@
 #!/bin/sh
 set -eu
-die() { printf '%s\n' 'Invalid scanner configuration; review the CI image and mount inputs.' >&2; exit 2; }
+die() { printf '%s\n' '[ERRO] Preparação da verificação inválida. Próximo passo: confira Podman, o digest e as quatro montagens do gate.' >&2; exit 2; }
 case "${1-}" in '') ;; --ci) ;; *) die ;; esac
 [ "$#" -le 1 ] || die
-image=${TS_SEC_IMAGE:?}
+image=${TS_SEC_IMAGE-}
 printf '%s\n' "$image" | LC_ALL=C grep -Eq '^[[:alnum:]][[:alnum:]_.:/-]*@sha256:[a-f0-9]{64}$' || die
-RELEASE_DIR=$(realpath "${RELEASE_DIR:?}") || die
-TS_SEC_POLICY=$(realpath "${TS_SEC_POLICY:?}") || die
-OFFLINE_VULN_DBS=$(realpath "${OFFLINE_VULN_DBS:?}") || die
-PIPELINE_ARTIFACTS=$(realpath "${PIPELINE_ARTIFACTS:?}") || die
-for mount in "${RELEASE_DIR:?}" "${TS_SEC_POLICY:?}" "${OFFLINE_VULN_DBS:?}" "${PIPELINE_ARTIFACTS:?}"; do
+for mount in "${RELEASE_DIR-}" "${TS_SEC_POLICY-}" "${OFFLINE_VULN_DBS-}" "${PIPELINE_ARTIFACTS-}"; do
+    [ -n "$mount" ] || die
+done
+RELEASE_DIR=$(realpath "$RELEASE_DIR" 2>/dev/null) || die
+TS_SEC_POLICY=$(realpath "$TS_SEC_POLICY" 2>/dev/null) || die
+OFFLINE_VULN_DBS=$(realpath "$OFFLINE_VULN_DBS" 2>/dev/null) || die
+PIPELINE_ARTIFACTS=$(realpath "$PIPELINE_ARTIFACTS" 2>/dev/null) || die
+for mount in "$RELEASE_DIR" "$TS_SEC_POLICY" "$OFFLINE_VULN_DBS" "$PIPELINE_ARTIFACTS"; do
     case "$mount" in *[!a-zA-Z0-9_./@-]*) die ;; /*) ;; *) die ;; esac
     [ "$mount" != / ] && [ -d "$mount" ] || die
 done
@@ -23,11 +26,11 @@ disjoint "$RELEASE_DIR" "$PIPELINE_ARTIFACTS"
 disjoint "$TS_SEC_POLICY" "$OFFLINE_VULN_DBS"
 disjoint "$TS_SEC_POLICY" "$PIPELINE_ARTIFACTS"
 disjoint "$OFFLINE_VULN_DBS" "$PIPELINE_ARTIFACTS"
-podman info >/dev/null || die
+podman info >/dev/null 2>&1 || die
 exec podman run --rm -i --pull=never --network=none --read-only --read-only-tmpfs=false \
     --cap-drop=ALL --security-opt=no-new-privileges --userns=keep-id:uid=10001,gid=10001 \
     --user=10001:10001 --init --pids-limit=128 --memory=4g --cpus=2 \
     --tmpfs=/tmp:rw,nosuid,nodev,noexec,size=512m \
     -v "$RELEASE_DIR:/workspace:ro,Z" -v "$TS_SEC_POLICY:/policy:ro,Z" \
     -v "$OFFLINE_VULN_DBS:/opt/offline-dbs:ro,Z" -v "$PIPELINE_ARTIFACTS:/artifacts:rw,Z" \
-    "$image" "$@"
+  "$image" "$@"

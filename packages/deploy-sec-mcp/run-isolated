@@ -1,14 +1,14 @@
 #!/bin/sh
 # Trusted pipeline entrypoint; never expose this executable as a scanner tool.
 set -eu
-fail() { printf '%s\n' "$1" >&2; exit 2; }
+fail() { printf '[ERRO] %s Próximo passo: revise o digest e os quatro diretórios do perfil no host confiável.\n' "$1" >&2; exit 2; }
 
 case "${1:-stdio}:$#" in
   stdio:0) set -- ;;
   gate:1) set -- --gate ;;
   *) fail 'Use no arguments for MCP or gate for a standalone verification.' ;;
 esac
-: "${DEPLOY_SEC_IMAGE:?Set immutable scanner image reference}"
+[ -n "${DEPLOY_SEC_IMAGE-}" ] || fail 'Imagem por digest ausente.'
 printf '%s\n' "$DEPLOY_SEC_IMAGE" | grep -Eq '^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$' ||
   fail 'The scanner image must use a SHA-256 digest.'
 
@@ -24,10 +24,10 @@ mount_dir() {
   (cd -P -- "$1" && pwd -P)
 }
 
-release=$(mount_dir "${RELEASE_WORKSPACE:?Set release snapshot}")
-policy=$(mount_dir "${INTERNAL_POLICIES:?Set reviewed policy directory}")
-db=$(mount_dir "${OFFLINE_DATABASES:?Set reviewed offline database directory}")
-audit=$(mount_dir "${AUDIT_ARTIFACTS:?Set private empty audit directory}")
+release=$(mount_dir "${RELEASE_WORKSPACE-}")
+policy=$(mount_dir "${INTERNAL_POLICIES-}")
+db=$(mount_dir "${OFFLINE_DATABASES-}")
+audit=$(mount_dir "${AUDIT_ARTIFACTS-}")
 for a in "$release" "$policy" "$db" "$audit"; do
   [ "$a" != / ] || fail 'The host root cannot be mounted.'
   case "$a" in *[!A-Za-z0-9_./-]*) fail 'Canonical mount path contains unsupported characters.' ;; esac
@@ -39,7 +39,7 @@ for pair in "$release:$policy" "$release:$db" "$release:$audit" \
   case "$b/" in "$a/"*) fail 'Mount directories cannot overlap.' ;; esac
 done
 
-podman info >/dev/null || fail 'Podman is not ready.'
+podman info >/dev/null 2>&1 || fail 'Podman indisponível.'
 exec podman run --rm -i --pull=never \
   --network=none --read-only --read-only-tmpfs=false --cap-drop=ALL \
   --security-opt=no-new-privileges --userns=keep-id:uid=65532,gid=65532 \

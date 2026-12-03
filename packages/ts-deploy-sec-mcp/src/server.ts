@@ -6,6 +6,20 @@ import {loadPlan, scannerSession} from "./scanners.ts";
 
 const blocked = {gate_passed: false, status: "incomplete"};
 
+function advice(result: {gate_passed: boolean; status: string}, pending?: "busy" | "limit") {
+  if (pending === "busy")
+    return "[AVISO] Uma verificação está em andamento. Próximo passo: aguarde o recibo da chamada atual antes de tentar novamente.";
+  if (pending === "limit")
+    return "[AVISO] Limite de chamadas atingido. Próximo passo: abra outra sessão antes de iniciar a próxima verificação.";
+  if (result.status === "rejected")
+    return "[ERRO] Chamada recusada. Próximo passo: selecione uma ferramenta válida e envie um objeto de parâmetros vazio.";
+  if (result.gate_passed)
+    return "[LOG] Verificação concluída. Próximo passo: confira o recibo e confirme o gate independente no CI.";
+  if (result.status === "incomplete")
+    return "[ERRO] Verificação incompleta. Próximo passo: confira o plano, as bases offline e o diretório de artefatos.";
+  return "[ERRO] Verificação bloqueada. Próximo passo: corrija as verificações indicadas no recibo antes de repetir.";
+}
+
 async function run(name: string, args: unknown, signal?: AbortSignal) {
   if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length !== 0 ||
     !(tools as readonly string[]).includes(name)) return {gate_passed: false, status: "rejected"};
@@ -28,6 +42,7 @@ const descriptions = [
 if (process.argv[2] === "--ci" && process.argv.length === 3) {
   const result = await run(evaluate, {});
   console.log(JSON.stringify(result));
+  console.error(advice(result));
   process.exitCode = result.gate_passed === true ? 0 : 1;
 } else if (process.argv.length === 2) {
   const server = new Server({name: "ts-deploy-sec-mcp", version: "0.1.0"}, {capabilities: {tools: {}}});
@@ -43,15 +58,25 @@ if (process.argv[2] === "--ci" && process.argv.length === 3) {
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request, {signal}) => {
     let result = blocked;
-    if (!busy && calls++ < 12) {
+    const pending = busy ? "busy" : calls >= 12 ? "limit" : undefined;
+    if (!pending) {
+      calls++;
       busy = true;
       try { result = await run(request.params.name, request.params.arguments ?? {}, signal); }
       finally { busy = false; }
     }
     return {
       structuredContent: result,
-      content: [{type: "text", text: JSON.stringify(result)}],
+      content: [{type: "text", text: JSON.stringify(result)}, {type: "text", text: advice(result, pending)}],
     };
   });
-  await server.connect(new StdioServerTransport());
-} else process.exitCode = 2;
+  try {
+    await server.connect(new StdioServerTransport());
+  } catch {
+    console.error(advice(blocked));
+    process.exitCode = 2;
+  }
+} else {
+  console.error("[ERRO] Modo inválido. Próximo passo: use --ci para o gate independente ou inicie sem argumentos para MCP.");
+  process.exitCode = 2;
+}

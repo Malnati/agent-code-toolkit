@@ -82,10 +82,19 @@ jobs:
       - name: Run test suite
         env:
           RUN_SIMILARITY: "1"
-        run: sh tests/run.sh
+        run: uv run --no-project --with mcp==1.26.0 sh tests/run.sh
 
-      - name: Test offline Python deploy gate
-        run: python3 -B -m unittest discover -s tests -p 'test_py_deploy_sec*.py'
+      - name: Validate offline TypeScript gate
+        shell: bash
+        run: |
+          if npm ci --prefix packages/ts-deploy-sec-mcp --ignore-scripts --no-audit --no-fund >/dev/null 2>&1 &&
+             npm run typecheck --prefix packages/ts-deploy-sec-mcp >/dev/null 2>&1 &&
+             npm test --prefix packages/ts-deploy-sec-mcp >/dev/null 2>&1; then
+            echo '[LOG] Gate TypeScript validado. Próximo passo: confira o inventário.'
+          else
+            echo '[ERRO] Validação TypeScript falhou. Próximo passo: confira o lock, os tipos e os testes unitários do gate.' >&2
+            exit 1
+          fi
 
       - name: Dry-run installer
         run: |

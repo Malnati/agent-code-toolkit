@@ -21,11 +21,11 @@ export const MantisGuardPlugin = async ({ directory }) => ({
       timeout: 15000,
       cwd: directory,
     });
-    if (result.error) {
-      throw new Error(`guardrail MANTIS indisponivel: ${result.error.message}`);
+    if (result.error || result.status === null || ![0, 2].includes(result.status)) {
+      throw new Error("[ERRO] Validação MANTIS indisponível. Próximo passo: confira a instalação com doctor antes de repetir.");
     }
     if (result.status === 2) {
-      throw new Error((result.stderr || "bloqueado pelo guardrail MANTIS").trim());
+      throw new Error("[ERRO] A operação não passou na validação MANTIS. Próximo passo: execute code-check no checkout e corrija os itens indicados.");
     }
   },
 });

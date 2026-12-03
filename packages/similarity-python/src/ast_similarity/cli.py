@@ -141,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.json_summary:
         print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+        print("[LOG] Análise gravada. Próximo passo: consulte summary.md no diretório de saída.", file=sys.stderr)
     else:
         top_str = (
             f"{result.top_match.similarity_pct:.1f}% "
@@ -150,11 +151,11 @@ def main(argv: list[str] | None = None) -> int:
             else "nenhum"
         )
         print(
-            f"ast-similarity: PASS ({result.files_scanned} arquivos, "
+            f"[LOG] ast-similarity: PASS ({result.files_scanned} arquivos, "
             f"{result.entities_extracted} símbolos, {result.total_matches} pares >= {args.threshold:.1f}% "
-            f"[alta={result.high_count}, média={result.medium_count}], topo={top_str})"
+            f"[alta={result.high_count}, média={result.medium_count}], topo={top_str}). "
+            f"Próximo passo: consulte summary.md em {result.output_dir}."
         )
-        print(f"Relatórios gravados em: {result.output_dir}")
     return 0
 
 
