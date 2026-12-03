@@ -1,0 +1,12 @@
+{
+  "release_id": "candidate-001",
+  "definitions": {
+    "Containerfile": "docker",
+    "compose.yaml": "yaml"
+  },
+  "quadlet_dir": "deploy/quadlets",
+  "image_tar_path": "release.tar",
+  "image_tar_sha256": "<sha256-do-arquivo-release.tar>",
+  "iac_path": "deploy",
+  "scan_git_history": false
+}

@@ -85,6 +85,7 @@ Ver [docs/agents.md](docs/agents.md).
 ## Documentacao
 
 - [Arquitetura e fluxo](docs/architecture.md)
+- [Verificação offline de releases via MCP](docs/deploy-sec-mcp.md)
 - [Instalacao macOS/Ubuntu](docs/install.md)
 - [Integracao por motor](docs/agents.md)
 - [Inventario e drift](docs/inventory.md)
