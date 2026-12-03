@@ -43,9 +43,9 @@ RULES_BODY = """<!-- BEGIN agent-code-toolkit -->
   bloqueia nomes fora do padrao antes da gravacao quando `.ls-lint.yml` existe.
 - Python: `ruff check` e `basedpyright`; TypeScript: `prettier --check` e `eslint`
   quando o projeto declara a configuracao correspondente.
-- Busca estrutural: priorize os MCPs `ast-grep` e `code-graph` para codigo.
-  Para documentos, logs, configuracoes sem suporte ou MCP indisponivel, use
-  leitura/busca textual delimitada e declare a limitacao do indice ou ferramenta.
+- Busca estrutural: use o MCP `ast-grep`; para navegação semântica, prefira
+  `serena`. Se o MCP estrutural estiver indisponível, interrompa a busca e
+  confira o registro. Busca literal de documentos e logs continua permitida.
 - Memoria entre sessoes e MCPs adicionais sao escolhas explicitas do usuario.
 <!-- END agent-code-toolkit -->"""
 
@@ -59,7 +59,7 @@ def _warn(message: str) -> None:
 
 def _die(message: str, next_step: str) -> int:
     print(f"ERRO: {message}", file=sys.stderr)
-    print(f"Proximo passo: {next_step}", file=sys.stderr)
+    print(f"Próximo passo: {next_step}", file=sys.stderr)
     return 2
 
 
@@ -332,6 +332,35 @@ def _mantis_gemini(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> 
     return [hooks_path, plugin_path]
 
 
+def _mantis_antigravity(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
+    path = home / ".gemini" / "config" / "hooks.json"
+    if uninstall and not path.is_file():
+        return [path]
+    if path.is_symlink() or path.parent.resolve() != path.parent:
+        raise ValueError("hooks do Antigravity em caminho indireto; configuração preservada")
+    data = _load_json(path)
+    key = "agent-code-toolkit-mantis"
+    events = {
+        event: [{
+            "matcher": "run_command|write_file|edit_file",
+            "hooks": [{
+                "type": "command",
+                "command": _guard_command(prefix, phase, "antigravity"),
+                "timeout": 15,
+            }],
+        }]
+        for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post"))
+    }
+    if key in data and data[key] != events:
+        raise ValueError("grupo MANTIS do Antigravity já existe com outra configuração; arquivo preservado")
+    if uninstall:
+        data.pop(key, None)
+    else:
+        data[key] = events
+    _write_json(path, data, dry_run)
+    return [path]
+
+
 def _mantis_opencode(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
     config_path = home / ".config" / "opencode" / "opencode.json"
     plugin_path = prefix / "share" / "agent-code-toolkit" / "opencode" / "mantis-guard-plugin.js"
@@ -358,6 +387,7 @@ def _mantis_opencode(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -
 
 
 MANTIS_HANDLERS = {
+    "antigravity": _mantis_antigravity,
     "claude": _mantis_claude,
     "codex": _mantis_codex,
     "cursor": _mantis_cursor,
@@ -367,6 +397,7 @@ MANTIS_HANDLERS = {
 }
 
 RULES_FILES = {
+    "antigravity": (".gemini", "GEMINI.md"),
     "claude": (".claude", "CLAUDE.md"),
     "codex": (".codex", "AGENTS.md"),
     "opencode": (".config/opencode", "AGENTS.md"),
@@ -388,7 +419,7 @@ def _render_rules(engine: str, home: Path, uninstall: bool, dry_run: bool) -> li
         body = (
             "---\n"
             "description: Toolkit de codigo dos agentes (similaridade, MANTIS, memoria)\n"
-            "alwaysApply: false\n"
+            "alwaysApply: true\n"
             "---\n\n" + RULES_BODY + "\n"
         )
         _write_text(path, body, dry_run)
@@ -550,6 +581,8 @@ def _render_mcp(engine: str, home: Path, prefix: Path, uninstall: bool, dry_run:
         return _mcp_json_servers(home / ".cursor" / "mcp.json", entries, prefix, uninstall, dry_run)
     if engine == "gemini":
         return _mcp_json_servers(home / ".gemini" / "settings.json", entries, prefix, uninstall, dry_run)
+    if engine == "antigravity":
+        return _mcp_json_servers(home / ".gemini" / "config" / "mcp_config.json", entries, prefix, uninstall, dry_run)
     if engine == "copilot":
         return _mcp_copilot(
             home / ".copilot" / "mcp-config.json", entries, prefix, uninstall, dry_run
@@ -623,7 +656,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     action = "removido" if args.uninstall else "configurado"
-    _log(f"{args.engine}/{args.mode}: {action} ({len(files)} arquivo(s))")
+    _log(f"[LOG] {args.engine}/{args.mode}: {action} ({len(files)} arquivo(s)). Próximo passo: confira o plano e o registro do agente.")
     return 0
 
 

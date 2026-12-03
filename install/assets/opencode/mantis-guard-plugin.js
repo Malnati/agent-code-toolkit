@@ -6,7 +6,7 @@ const MANTIS_BIN = "__MANTIS_BIN__";
  * Guardrail MANTIS para OpenCode.
  *
  * Executa o guard fail-closed antes de ferramentas de escrita/shell. O guard
- * so age em repositorios opt-in com `.ls-lint.yml`; fora deles retorna 0.
+ * prefere MCP estrutural em qualquer checkout e valida padrões nos opt-ins.
  */
 export const MantisGuardPlugin = async ({ directory }) => ({
   "tool.execute.before": async (input, output) => {
@@ -25,7 +25,10 @@ export const MantisGuardPlugin = async ({ directory }) => ({
       throw new Error("[ERRO] Validação MANTIS indisponível. Próximo passo: confira a instalação com doctor antes de repetir.");
     }
     if (result.status === 2) {
-      throw new Error("[ERRO] A operação não passou na validação MANTIS. Próximo passo: execute code-check no checkout e corrija os itens indicados.");
+      const mcpRedirect = result.stderr?.startsWith("[ERRO] A busca estrutural via shell");
+      throw new Error(mcpRedirect
+        ? "[ERRO] A busca estrutural via shell não foi executada. Próximo passo: invoque o MCP ast-grep ou confira o registro com mcp doctor."
+        : "[ERRO] A operação não passou na validação MANTIS. Próximo passo: execute code-check no checkout e corrija os itens indicados.");
     }
   },
 });

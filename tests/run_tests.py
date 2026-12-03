@@ -435,7 +435,7 @@ class ToolkitTests(unittest.TestCase):
             settings.write_text("{ not json", encoding="utf-8")
             result = run_render(home, "claude", "mantis")
             self.assertEqual(result.returncode, 2)
-            self.assertIn("Proximo passo:", result.stderr)
+            self.assertIn("Próximo passo:", result.stderr)
             self.assertEqual(settings.read_text(encoding="utf-8"), "{ not json")
 
     def test_mantis_init_typescript(self) -> None:

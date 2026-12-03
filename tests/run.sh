@@ -37,6 +37,7 @@ report_step sintaxe syntax_check
 report_step MANTIS python3 -B "$REPO_ROOT/packages/mantis-guard/hook/mantis_repo_guard.py" --self-test
 report_step toolkit python3 -B "$SCRIPT_DIR/run_tests.py"
 report_step instalador-MCP python3 -B -m unittest discover -s "$SCRIPT_DIR" -p 'test_mcp_install.py'
+report_step hooks-MCP python3 -B "$SCRIPT_DIR/test_mcp_hook.py"
 report_step gates-Python python3 -B -m unittest discover -s "$SCRIPT_DIR" -p 'test*deploy_sec*.py'
 if [ -n "$failed" ]; then
     printf '[ERRO] Grupos de teste com falha:%s. Próximo passo: confira os testes dos grupos indicados com fixtures isoladas.\n' "$failed" >&2
