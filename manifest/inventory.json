@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 104,
-  "total_bytes": 375424,
+  "total_bytes": 375524,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -997,8 +997,8 @@
     },
     {
       "path": "install/lib/packages.sh",
-      "sha256": "8da150af4fd6538c0780032c861f9e36598a53098ce00e249b6a2646be1fc2f2",
-      "bytes": 2399,
+      "sha256": "3245c579d1f72f0827152f9005c999cb68a2993f3f8a152c4c0d35021fee3315",
+      "bytes": 2432,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/packages.sh",
@@ -1140,8 +1140,8 @@
     },
     {
       "path": "docs/py-deploy-sec-mcp.md",
-      "sha256": "cb1aebe632363fc312890d346448345f1ac56448ee62688599ef3ffb973104f3",
-      "bytes": 7034,
+      "sha256": "8b7b83b22d1984c0e3a7e42cad4f8decae094911913b164de87fc48dbe670656",
+      "bytes": 7101,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/py-deploy-sec-mcp.md",

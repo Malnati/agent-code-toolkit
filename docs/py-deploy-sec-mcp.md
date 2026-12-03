@@ -74,7 +74,8 @@ Confirme a cobertura do formato selecionado nas versões fixadas de Trivy e Syft
 
 Execute em runner Linux com Podman rootless. Antes de montar ou construir,
 confirme `podman info`. Use uma imagem base Linux com Python e Git, previamente
-verificada e disponível localmente pelo digest. No diretório do pacote,
+verificada e disponível localmente pelo digest. Copie os arquivos do pacote
+para um contexto de build temporário fora do checkout e, nele,
 prepare `vendor/requirements.lock` com versões e hashes de todas as wheels
 (incluindo `mcp`, Bandit, `pyre-check` e Checkov), `vendor/wheels/`,
 `vendor/bin/` com Opengrep, Gitleaks, Trivy, Syft e Pyrefly para a arquitetura,
