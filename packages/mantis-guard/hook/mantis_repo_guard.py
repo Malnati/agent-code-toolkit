@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guardrail deterministico fail-closed (PreToolUse / PostToolUse) para repositorios MANTIS.
 
-Ativa-se apenas em repositorios opt-in que possuam `.ls-lint.yml` na raiz (ou ancestral).
+A validação de nomes e lint ativa-se apenas em repositorios opt-in que possuam `.ls-lint.yml` na raiz (ou ancestral).
 Valida nomes/diretorios com `ls-lint` antes da gravacao em disco (via arvore espelho
 temporaria), checa Python em `stdin` com `ruff` e TypeScript com `prettier`,
 e valida no `PostToolUse` com `ls-lint`, `ruff check`, `prettier`, `eslint` e
@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any
 
 TIMEOUT_SECONDS = 15
+STRUCTURAL_CLI = {"ast-grep", "sg", "semgrep", "comby", "grit", "gritql", "ruleguard"}
+SHELL_PREFIXES = {"env", "sudo", "rtk", "command", "exec", "time", "nice", "nohup"}
 
 WRITE_TOOL_NAMES = {
     "write",
@@ -104,6 +106,16 @@ def _emit_decision(
     phase: str,
     error_message: str | None,
 ) -> int:
+    if fmt == "antigravity":
+        if phase == "pre":
+            response = {"decision": "deny", "reason": error_message.strip()} if error_message else {"decision": "allow"}
+        else:
+            response = {}
+            if error_message:
+                sys.stderr.write(error_message)
+        sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
+        return 0
+
     if error_message is None:
         if fmt in {"cursor", "codex", "copilot"}:
             sys.stdout.write("{}\n")
@@ -199,6 +211,50 @@ def _resolve_tool_input(payload: dict[str, Any]) -> dict[str, Any]:
         if key in payload:
             fallback[key] = payload[key]
     return fallback
+
+
+def _mcp_preflight(payload: dict[str, Any]) -> str | None:
+    if _resolve_tool_name(payload) not in SHELL_TOOL_NAMES:
+        return None
+    args = _resolve_tool_input(payload)
+    command = args.get("command", args.get("CommandLine", args.get("cmd")))
+    bad_input = "[ERRO] Comando do hook ausente ou inválido. Próximo passo: confira a integração e reenvie a chamada."
+    if not isinstance(command, str) or not command.strip():
+        return bad_input
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars="();|&\n")
+        lexer.whitespace = " \t\r"
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return bad_input
+    segment: list[str] = []
+    for token in [*tokens, ";"]:
+        if token and not all(char in "();|&\n" for char in token):
+            segment.append(token)
+            continue
+        while segment and (
+            Path(segment[0]).name in SHELL_PREFIXES
+            or segment[0].startswith("-")
+            or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", segment[0])
+        ):
+            segment.pop(0)
+        if not segment:
+            continue
+        tool, *flags = segment
+        segment.clear()
+        name = Path(tool).name
+        structural = name in STRUCTURAL_CLI or (name == "tree-sitter" and flags[:1] == ["query"])
+        if (structural and flags not in (["--help"], ["--version"])) or (
+            name in {"grep", "egrep", "rg", "ag", "ack"} and any("$$$" in arg for arg in flags)
+        ):
+            return (
+                "[ERRO] A busca estrutural via shell não foi executada. "
+                "Próximo passo: faça uma nova chamada ao MCP ast-grep "
+                "(find_code ou find_code_by_rule). Se estiver indisponível, "
+                "confira o registro com mcp doctor e não repita via shell."
+            )
+    return None
 
 
 def _extract_write_targets(tool_input: dict[str, Any]) -> list[tuple[str, str | None]]:
@@ -614,7 +670,7 @@ def _handle_post(payload: dict[str, Any], cwd: Path) -> str | None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Guardrail fail-closed MANTIS (PreToolUse/PostToolUse).")
     parser.add_argument("--phase", choices=("pre", "post"), default="pre")
-    parser.add_argument("--format", choices=("stderr", "cursor", "codex", "copilot"), default="stderr")
+    parser.add_argument("--format", choices=("stderr", "cursor", "codex", "copilot", "antigravity"), default="stderr")
     parser.add_argument("--cwd", default="")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args(argv)
@@ -647,10 +703,18 @@ def main(argv: list[str] | None = None) -> int:
             return _emit_decision(fmt=args.format, phase=args.phase, error_message=err_msg)
         payload = {str(k): v for k, v in loaded.items()}
 
+    if args.format == "antigravity":
+        call = payload.get("toolCall")
+        if not isinstance(call, dict) or not isinstance(call.get("name"), str) or not isinstance(call.get("args"), dict):
+            return _emit_decision(fmt=args.format, phase=args.phase, error_message=(
+                "[ERRO] Chamada do hook inválida. Próximo passo: confira toolCall no Antigravity."
+            ))
+        payload = {"tool_name": call["name"], "tool_input": call["args"], "cwd": payload.get("cwd")}
+
     cwd_str = args.cwd or str(payload.get("cwd") or "") or os.getcwd()
     cwd = Path(cwd_str)
 
-    err_msg = _handle_pre(payload, cwd) if args.phase == "pre" else _handle_post(payload, cwd)
+    err_msg = (_mcp_preflight(payload) or _handle_pre(payload, cwd)) if args.phase == "pre" else _handle_post(payload, cwd)
     return _emit_decision(fmt=args.format, phase=args.phase, error_message=err_msg)
 
 

@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 130,
-  "total_bytes": 543072,
+  "total_bytes": 549512,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -250,8 +250,8 @@
     },
     {
       "path": "packages/mantis-guard/hook/mantis_repo_guard.py",
-      "sha256": "70fde72a22cd0a5cad3e6873e0443903ea224e6f649b7f02b6789002cf8cb892",
-      "bytes": 26567,
+      "sha256": "5bba48d9ea05de5bc2429fd210f16d67889f78df50506ef1a3367a3a7bacf7a7",
+      "bytes": 29576,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/mantis_repo_guard.py",
@@ -1185,8 +1185,8 @@
     },
     {
       "path": "install/assets/opencode/mantis-guard-plugin.js",
-      "sha256": "f84f4d5afbcb282f64d3d12bb318d566d58a80989aa6fbf5cd9e81a73b21d01e",
-      "bytes": 1148,
+      "sha256": "7c6d98a1e282d668db09f41ab7577dc7411fe6ba66706c059eb7dccb5fa71c7e",
+      "bytes": 1410,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/assets/opencode/mantis-guard-plugin.js",
@@ -1207,8 +1207,8 @@
     },
     {
       "path": "install/lib/adapters.sh",
-      "sha256": "7ef953ab4912f414d0673525ce998f78a0ae8ecbdb73a2752fdaf2ca62495691",
-      "bytes": 2573,
+      "sha256": "e49f28ff47f21dd8386264a9c5904a735a5d20556ec667ba9dadcd7544d3eb2f",
+      "bytes": 2477,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/adapters.sh",
@@ -1284,8 +1284,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "8e86eda77936b2ce943912f3935e8126bc9611538fbea04480c5f83b1610852a",
-      "bytes": 23165,
+      "sha256": "476e5e2cbf095e59781be296ccaecbeec93b4206632338cdc1025a2f240c573e",
+      "bytes": 24565,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1328,8 +1328,8 @@
     },
     {
       "path": "docs/agents.md",
-      "sha256": "627cbe254b1c13147e2d39ca8ce012178a53c06dbda504b826494465df55c913",
-      "bytes": 3789,
+      "sha256": "88b540e6382b648186b2fc86bb1bbf41a8298c969a7408b592c809a8ad31aa8d",
+      "bytes": 5654,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/agents.md",

@@ -34,7 +34,6 @@ render_all() {
     old_ifs=$IFS
     IFS=','
     for agent in $AGENTS; do
-        [ "$agent" != antigravity ] || continue
         # shellcheck disable=SC2086
         render_engine "$agent" mantis $extra
         if [ "$PROFILE" = "full" ] && [ "$agent" = gemini ]; then
@@ -69,7 +68,6 @@ uninstall_all() {
     old_ifs=$IFS
     IFS=','
     for agent in $AGENTS; do
-        [ "$agent" != antigravity ] || continue
         # shellcheck disable=SC2086
         render_engine "$agent" mantis $extra || warn "falha ao remover MANTIS de $agent"
         # shellcheck disable=SC2086

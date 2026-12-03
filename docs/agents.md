@@ -10,7 +10,8 @@ adiciona MCP `ast-grep` e `serena`. MCPs opcionais sao configurados pelo usuario
 | OpenCode | plugin `~/.config/opencode/plugins/` via `opencode.json` | `~/.config/opencode/AGENTS.md` | `opencode.json` (`mcp` ou `mcp.servers`) |
 | Cursor | `~/.cursor/hooks.json` (`preToolUse`/`postToolUse`) | `~/.cursor/rules/agent-code-toolkit.mdc` | `~/.cursor/mcp.json` |
 | Copilot CLI | `~/.copilot/hooks/mantis-guard.json` | `~/.copilot/copilot-instructions.md` | `~/.copilot/mcp-config.json` |
-| Gemini CLI / Antigravity | `~/.gemini/config/plugins/mantis-guard/` | `~/.gemini/GEMINI.md` | `~/.gemini/settings.json` |
+| Gemini CLI legado | `~/.gemini/config/plugins/mantis-guard/` | `~/.gemini/GEMINI.md` | `~/.gemini/settings.json` |
+| Antigravity | `~/.gemini/config/hooks.json` (grupo independente) | `~/.gemini/GEMINI.md` | `~/.gemini/config/mcp_config.json` |
 
 ## Comandos registrados
 
@@ -23,6 +24,7 @@ o formato de saida do motor:
 | Codex | `... --phase pre --format codex` |
 | Cursor | `... --phase pre --format cursor` |
 | Copilot | `... --phase pre --format copilot` |
+| Antigravity | `... --phase pre --format antigravity` |
 | Gemini | `... --phase pre` |
 | OpenCode | plugin JS executa `... --phase pre` e lanca erro se o guard retornar 2 |
 
@@ -72,3 +74,31 @@ A branch `fix/codex-first-install` preserva configuracoes Codex externas ao tool
 Use `--opencode-version 1` para o esquema legado. O instalador não migra
 automaticamente os arquivos do Gemini CLI nem altera decisões de confiança
 dos agentes. O registro não executa o agente e não modifica hooks.
+
+## Preferência por MCP antes de executar ferramentas
+
+O hook MANTIS interpreta a **chamada proposta** pelo agente, não o texto livre
+do prompt. Reconhece invocações diretas dos analisadores estruturais, alguns
+prefixos de shell e a metassintaxe `$$$` em busca textual. Busca literal,
+builds, testes e consultas `--help`/ `--version` não são redirecionados.
+Não é um interpretador ou uma sandbox: não inspeciona scripts chamados por
+nome ou reconstrói todas as expansões possíveis do shell.
+
+Os hooks não trocam o nome da ferramenta solicitada por uma chamada MCP
+autorizada no mesmo evento. Em vez de executar um cliente atrás do controle
+de permissões do agente, o guard bloqueia o shell e orienta uma nova chamada
+nativa a `ast-grep`. Se o MCP não carregar, execute `mcp doctor` antes de
+repetir; não use shell como substituto da busca estrutural.
+
+Antigravity usa o grupo independente `agent-code-toolkit-mantis` em
+`~/.gemini/config/hooks.json`; o formato de resposta é o nativo do Antigravity.
+O instalador não substitui um grupo preexistente com o mesmo nome e conteúdo
+divergente. Verifique em `/hooks` após reiniciar o agente.
+
+No Orca, registre os servidores pelo painel **Settings → MCP servers**;
+o MANTIS dos motores sob o Orca continua nos hooks nativos desses motores.
+Não adicione hooks de política aos endpoints de estado do Orca. O diretório
+de configuração não ganha validação de nomes por instalar um hook: essa
+parte do MANTIS requer um `.ls-lint.yml` revisado no escopo de destino.
+Não aplique templates de projeto indiscriminadamente aos diretórios reais
+de configuração, nem versione seus bancos, credenciais, logs ou estado.
