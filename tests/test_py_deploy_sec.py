@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/py-deploy-sec-mcp"))
-from gate import Gate, Plan, Runner, checked_path, findings
+from gate import Gate, Plan, Runner, checked_path, findings, validate_snapshot
+from launch import invocation
 
 
 class SecurityContract(unittest.TestCase):
@@ -19,6 +20,40 @@ class SecurityContract(unittest.TestCase):
             for bad in ("alias", "/tmp", "../src", "src/../src", "-flag", "./src", "missing"):
                 with self.subTest(bad=bad), self.assertRaises((ValueError, OSError)):
                     checked_path(root, bad)
+
+    def test_snapshot_rejects_hooks_and_special_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "clean.py").touch()
+            validate_snapshot(root)
+            for name in (".git", ".gitleaksignore", ".semgrepignore"):
+                bad = root / name
+                bad.touch()
+                with self.assertRaises(ValueError):
+                    validate_snapshot(root)
+                bad.unlink()
+            (root / "link").symlink_to(root / "clean.py")
+            with self.assertRaises(ValueError):
+                validate_snapshot(root)
+
+    def test_launcher_enforces_pinned_isolated_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mounts = [Path(tmp) / name for name in ("release", "policy", "db", "artifacts")]
+            for mount in mounts:
+                mount.mkdir()
+            image = "registry.example/sec/gate@sha256:" + ("a" * 64)
+            result = invocation(image, mounts, "verify")
+            self.assertEqual(result[-2:], [image, "verify"])
+            self.assertNotIn("-i", result)
+            for flag in ("--network=none", "--read-only", "--cap-drop=ALL", "--pull=never"):
+                self.assertIn(flag, result)
+            with self.assertRaises(ValueError):
+                invocation("registry.example/sec/gate:latest", mounts, "verify")
+            with self.assertRaises(ValueError):
+                invocation(image, mounts[:3] + mounts[:1], "verify")
+            (mounts[-1] / "old.sarif").touch()
+            with self.assertRaises(ValueError):
+                invocation(image, mounts, "verify")
 
     def test_gate(self):
         plan = Plan("r1", ".", "requirements.txt", "deploy", True, False, False, True)
