@@ -1,0 +1,19 @@
+# BASE_IMAGE is an approved digest, with matching Podman/systemd, Git,
+# Python 3.12+ with venv, and coreutils. See docs/deploy-sec-mcp.md.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE} AS verified
+USER 0
+COPY vendor/ /vendor/
+COPY verify_bundle.py /verify_bundle.py
+RUN ["/usr/bin/python3", "-I", "/verify_bundle.py"]
+RUN ["/usr/bin/python3", "-m", "venv", "/opt/scanners"]
+RUN ["/opt/scanners/bin/python", "-m", "pip", "install", "--no-cache-dir", "--no-index", "--only-binary=:all:", "--find-links=/vendor/wheels", "--require-hashes", "-r", "/vendor/requirements.lock"]
+COPY vendor/tools/ /opt/scanners/bin/
+
+FROM ${BASE_IMAGE}
+COPY --from=verified /opt/scanners /opt/scanners
+COPY server.py verifier.py /opt/deploy-sec/
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /opt/deploy-sec
+USER 65532:65532
+ENTRYPOINT ["/opt/scanners/bin/python", "-B", "/opt/deploy-sec/server.py"]
