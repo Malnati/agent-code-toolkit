@@ -1,0 +1,53 @@
+#!/bin/sh
+# Trusted pipeline entrypoint; never expose this executable as a scanner tool.
+set -eu
+fail() { printf '%s\n' "$1" >&2; exit 2; }
+
+case "${1:-stdio}:$#" in
+  stdio:0) set -- ;;
+  gate:1) set -- --gate ;;
+  *) fail 'Use no arguments for MCP or gate for a standalone verification.' ;;
+esac
+: "${DEPLOY_SEC_IMAGE:?Set immutable scanner image reference}"
+printf '%s\n' "$DEPLOY_SEC_IMAGE" | grep -Eq '^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$' ||
+  fail 'The scanner image must use a SHA-256 digest.'
+
+mount_dir() {
+  case "$1" in
+    /*) ;;
+    *) fail 'Mount source must be an absolute directory.' ;;
+  esac
+  case "$1" in
+    *[!A-Za-z0-9_./-]*) fail 'Mount source contains unsupported characters.' ;;
+  esac
+  [ -d "$1" ] || fail 'Mount source not found.'
+  (cd -P -- "$1" && pwd -P)
+}
+
+release=$(mount_dir "${RELEASE_WORKSPACE:?Set release snapshot}")
+policy=$(mount_dir "${INTERNAL_POLICIES:?Set reviewed policy directory}")
+db=$(mount_dir "${OFFLINE_DATABASES:?Set reviewed offline database directory}")
+audit=$(mount_dir "${AUDIT_ARTIFACTS:?Set private empty audit directory}")
+for a in "$release" "$policy" "$db" "$audit"; do
+  [ "$a" != / ] || fail 'The host root cannot be mounted.'
+  case "$a" in *[!A-Za-z0-9_./-]*) fail 'Canonical mount path contains unsupported characters.' ;; esac
+done
+for pair in "$release:$policy" "$release:$db" "$release:$audit" \
+            "$policy:$db" "$policy:$audit" "$db:$audit"; do
+  a=${pair%%:*}; b=${pair#*:}
+  case "$a/" in "$b/"*) fail 'Mount directories cannot overlap.' ;; esac
+  case "$b/" in "$a/"*) fail 'Mount directories cannot overlap.' ;; esac
+done
+
+podman info >/dev/null || fail 'Podman is not ready.'
+exec podman run --rm -i --pull=never \
+  --network=none --read-only --read-only-tmpfs=false --cap-drop=ALL \
+  --security-opt=no-new-privileges --userns=keep-id:uid=65532,gid=65532 \
+  --user=65532:65532 --ipc=none --http-proxy=false \
+  --pids-limit=128 --memory=3g --cpus=2 --stop-timeout=5 \
+  --tmpfs /tmp:rw,nodev,nosuid,noexec,size=1g,mode=1777 \
+  -v "$release:/workspace:ro,Z,nodev,nosuid,noexec" \
+  -v "$policy:/policies:ro,Z,nodev,nosuid,noexec" \
+  -v "$db:/opt/offline-dbs:ro,Z,nodev,nosuid,noexec" \
+  -v "$audit:/audit:rw,Z,nodev,nosuid,noexec" \
+  "$DEPLOY_SEC_IMAGE" "$@"

@@ -30,5 +30,6 @@ python3 -B "$REPO_ROOT/packages/mantis-guard/hook/mantis_repo_guard.py" --self-t
 
 echo "== testes unitarios =="
 python3 -B "$SCRIPT_DIR/run_tests.py"
+python3 -B -m unittest discover -s "$SCRIPT_DIR" -p "test_deploy_sec*.py"
 
 echo "Proximo passo: nada a corrigir; a bateria passou."

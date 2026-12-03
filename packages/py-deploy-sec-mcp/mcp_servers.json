@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "py-deploy-sec-mcp": {
+      "command": "python3",
+      "args": [
+        "/absolute/path/to/launch.py",
+        "mcp",
+        "registry.internal/sec/py-deploy-sec-mcp@sha256:<verified-digest>",
+        "/absolute/path/to/release-snapshot",
+        "/absolute/path/to/trusted-policy",
+        "/absolute/path/to/offline-dbs",
+        "/absolute/path/to/fresh-mcp-artifacts"
+      ]
+    }
+  }
+}

@@ -14,4 +14,7 @@ coverage/
 
 # OS noise
 .DS_Store
+
+# Private scanner build inputs
+/packages/deploy-sec-mcp/vendor/
 /packages/ts-deploy-sec-mcp/vendor/

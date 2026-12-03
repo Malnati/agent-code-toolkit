@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 109,
-  "total_bytes": 392908,
+  "file_count": 126,
+  "total_bytes": 464423,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -155,6 +155,94 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/config-base/pyproject.toml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/Containerfile.mcp-sec",
+      "sha256": "f7c2c0962efd082ba86444a3e4ce22c0f83b16084c334a0fd8d9a2e91210014f",
+      "bytes": 877,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/Containerfile.mcp-sec",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/mcp_servers.example.json",
+      "sha256": "f5133a8027b0bb452d63ab879c2439106e8ad627b17f14bf46967071140e2876",
+      "bytes": 523,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/mcp_servers.example.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/privileges.json",
+      "sha256": "a4777075a16b49184aa1a76633e65817ca90c51ddde1271e4c9d838839551096",
+      "bytes": 267,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/privileges.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/release.example.json",
+      "sha256": "69d94256603cae4bdea4ad57db4cd7ecfc81bca220799453ec6d91971bf1bf38",
+      "bytes": 299,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/release.example.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/run-isolated",
+      "sha256": "6cbfb30d8d04827a5a429c847a2f62ee1d52f4ff856a2ef814508f349c7f5cb7",
+      "bytes": 2263,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/run-isolated",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/server.py",
+      "sha256": "d38ad46339885a5b0e20dca4a90eb9064564bd3362fe3a8f23c085bddc6bc59a",
+      "bytes": 3372,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/server.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/verifier.py",
+      "sha256": "c3065fc8420c8291709b1ad4c9973c6d30933b2258c9875410d151e26277a826",
+      "bytes": 19258,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/verifier.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/deploy-sec-mcp/verify_bundle.py",
+      "sha256": "77de4258cc4120e3a77ac1b152e04ff6ed15cd47e7b97ea69fa21fc8263c5fc9",
+      "bytes": 1722,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/deploy-sec-mcp/verify_bundle.py",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -474,6 +562,83 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-typescript/tsconfig.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/.containerignore",
+      "sha256": "c730da6bce16eefc44b2d1f1343ac98d23422f90b1715c9d63483310abe55cf4",
+      "bytes": 42,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/.containerignore",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/.gitignore",
+      "sha256": "5f4d0cb39ea5878aeb6d812356654346b4f5f4284ab0d018f2b027c381b636f5",
+      "bytes": 9,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/.gitignore",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/Containerfile.py-sec-mcp",
+      "sha256": "9a0bfb9268417add619c17641a43373b7273c1ab2a88fcb62789022beeb1f51c",
+      "bytes": 883,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/Containerfile.py-sec-mcp",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/gate.py",
+      "sha256": "5f6bd48f30341816b5e39336c7ab0b6242ae45974dc96d15bc60edc15e320856",
+      "bytes": 19622,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/gate.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/launch.py",
+      "sha256": "ef5d23997b747328c197658f44aba88a40d322b17c3764e5672d3d8d77a4cb17",
+      "bytes": 2448,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/launch.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/mcp_servers.json",
+      "sha256": "82dbbbb534b5929511b31b35d7b5538459a7a9f15f1ff2be9a7ecc49f1362dba",
+      "bytes": 420,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/mcp_servers.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/py-deploy-sec-mcp/server.py",
+      "sha256": "f984a6ce66d88e94be72f025e738e8ddef8cdc048eea904d38b2a1684e73ee8a",
+      "bytes": 3273,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/py-deploy-sec-mcp/server.py",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -1063,8 +1228,8 @@
     },
     {
       "path": "install/lib/packages.sh",
-      "sha256": "8da150af4fd6538c0780032c861f9e36598a53098ce00e249b6a2646be1fc2f2",
-      "bytes": 2399,
+      "sha256": "3245c579d1f72f0827152f9005c999cb68a2993f3f8a152c4c0d35021fee3315",
+      "bytes": 2432,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/packages.sh",
@@ -1161,6 +1326,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "docs/deploy-sec-mcp.md",
+      "sha256": "29eeae61070caee23fcc0a9546d30cf214a7a4228be89dc8868ff9409ce4bb55",
+      "bytes": 9033,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/deploy-sec-mcp.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "docs/install.md",
       "sha256": "ef24e2c9ca72b894e1c57a2fc04d73dc122e9b63b252456736520e9e23439a2f",
       "bytes": 1561,
@@ -1189,6 +1365,17 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/pinning.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "docs/py-deploy-sec-mcp.md",
+      "sha256": "8b7b83b22d1984c0e3a7e42cad4f8decae094911913b164de87fc48dbe670656",
+      "bytes": 7101,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/py-deploy-sec-mcp.md",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -1228,8 +1415,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "03f7713c50f19e7848c9cadb83099e8eff035c4d5e7d3903cad8fff6983e3ddd",
-      "bytes": 3712,
+      "sha256": "33990a3ac4d2f0f0c7c0c907542e2727a304d6cbc86b74d18c64aed1d8e69d23",
+      "bytes": 3782,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",

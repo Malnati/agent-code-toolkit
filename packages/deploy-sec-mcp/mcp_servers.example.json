@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "deploy-security-gate": {
+      "command": "/absolute/trusted/path/packages/deploy-sec-mcp/run-isolated",
+      "args": [],
+      "env": {
+        "DEPLOY_SEC_IMAGE": "registry.example/security/deploy-sec-mcp@sha256:<verified-digest>",
+        "RELEASE_WORKSPACE": "/absolute/immutable-release",
+        "INTERNAL_POLICIES": "/absolute/reviewed-policies",
+        "OFFLINE_DATABASES": "/absolute/offline-databases",
+        "AUDIT_ARTIFACTS": "/absolute/private-audit-directory"
+      }
+    }
+  }
+}

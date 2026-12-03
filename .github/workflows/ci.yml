@@ -84,6 +84,9 @@ jobs:
           RUN_SIMILARITY: "1"
         run: sh tests/run.sh
 
+      - name: Test offline Python deploy gate
+        run: python3 -B -m unittest discover -s tests -p 'test_py_deploy_sec*.py'
+
       - name: Dry-run installer
         run: |
           sh install/install.sh check --profile minimal
