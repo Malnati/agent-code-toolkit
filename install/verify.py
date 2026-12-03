@@ -32,7 +32,7 @@ def installed_path(rel: str, prefix: Path) -> Path | None:
         return prefix / "lib" / "agent-code-toolkit" / rel[len("packages/") :]
     if rel.startswith("bin/"):
         return prefix / "bin" / rel[len("bin/") :]
-    if rel.startswith(("install/", "scripts/")) or rel == "manifest/mcp.json":
+    if rel.startswith(("install/", "scripts/")) or rel in ("manifest/mcp.json", "manifest/sources.lock"):
         return prefix / "share" / "agent-code-toolkit" / rel
     return None
 

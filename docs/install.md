@@ -38,17 +38,43 @@ dados externos nao sao removidos.
 
 ```sh
 sh install/install.sh mcp list
-sh install/install.sh mcp install --agents cursor,claude --servers ast-grep,serena --dry-run
-sh install/install.sh mcp install --agents cursor,claude --servers ast-grep,serena --yes
+sh install/install.sh mcp install --agents cursor,claude --servers ast-grep,serena --dry-run --json
+sh install/install.sh mcp install --agents cursor,claude --servers ast-grep,serena --yes --approve-deps <SHA-256>
 sh install/install.sh mcp doctor --agents cursor,claude --servers ast-grep,serena
 sh install/install.sh mcp uninstall --agents cursor,claude --servers ast-grep,serena --yes
 ```
 
-Sem `--yes`, nenhuma operação de escrita é aplicada. O escopo padrão é o
-checkout Git atual; use `--repo /caminho/do/checkout` para escolher outro ou
-`--scope user` para instalar no perfil do usuário. Não há confirmação
-interativa. Em caso de conflito, preserve a entrada manual; o instalador não
-a assume como sua, mesmo se veio de uma versão sem registro de propriedade.
+O escopo padrão é o checkout Git atual. Use `--repo /caminho/do/checkout` ou
+`--scope user`. O plano identifica seleção, escopo, destino, plataforma,
+origens, hashes e modo de aquisição. `--dry-run` não escreve, consulta
+registros nem transfere arquivos. Revise o plano antes de reaplicar o hash;
+se o plano mudar, a aprovação anterior não vale.
+
+- **Automação:** `--yes --approve-deps SHA-256` aprova o plano completo.
+  `--yes` sozinho só registra; nunca autoriza aquisição.
+- **Terminal interativo:** execute sem essas duas opções, revise o plano e
+  digite o hash exato. Enter vazio adia sem gravar configuração nem baixar.
+- **Insumos locais:** inclua `--deps-dir /caminho/privado/deps` tanto na
+  simulação como na aplicação. Use os arquivos do plano em
+  `deps/<servidor>/` e um cache uv compatível em `deps/uv-cache/`. O
+  instalador confere o conteúdo e usa uv em modo offline. Para gates use o
+  digest já disponível no armazenamento local do Podman; não há importação
+  automática de tarball nem download de bases.
+
+Para os dois MCPs públicos, disponibilize Python 3.13 e uv localmente; o
+runtime é isolado no prefixo. O launcher não chama `uvx` para instalar o
+servidor. O lock de cada commit vem dentro do arquivo verificado. Extensões
+ou servidores de linguagem opcionais da Serena são responsabilidade do
+operador: prepare-os antes de usar funções semânticas. O launcher impõe modo
+offline a uv/npm, não uma sandbox de rede para ferramentas de terceiros.
+
+Em caso de conflito, preserve a entrada manual. O instalador não a assume como
+sua. O perfil legado `full` registra os lançadores sem preparar os MCPs; depois
+gere e aplique o plano `mcp install --scope user` para preparar só as
+dependências. Se a configuração anterior não pertencer ao instalador MCP,
+ela pode ser mantida e migrada separadamente. Uma falha de aquisição não
+registra novos destinos; arquivos verificados já preparados podem permanecer
+no prefixo.
 
 ### Gates próprios (opt-in)
 
@@ -63,8 +89,9 @@ sh install/install.sh mcp install --agents cursor --servers py-deploy-sec-mcp \
   --gate-config /caminho/privado/py-gate.json --dry-run
 ```
 
-Depois de revisar, substitua `--dry-run` por `--yes`. O registro não inicia
-nem baixa a imagem. Ao abrir o servidor, o lançador verifica Podman rootless
-e o digest já presente, cria um diretório privado por execução e chama o
-lançador isolado. O `doctor` confere o registro, não prova execução real e
-não autoriza promoção.
+Revise e aplique com `--yes --approve-deps SHA-256` para obter **somente** a
+imagem do perfil por digest, se ausente. Use `--yes` sem hash apenas quando
+quiser registrar sem aquisição. O registro não inicia o scanner. Ao abrir o
+servidor, o lançador verifica Podman rootless e o digest já presente, cria
+um diretório privado por execução e não faz pull. O `doctor` não prova
+execução real; nenhuma opção aprova deploy.

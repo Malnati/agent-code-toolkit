@@ -24,6 +24,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .mcp_install import external_command
+else:
+    from mcp_install import external_command
+
 BEGIN_MARKER = "<!-- BEGIN agent-code-toolkit -->"
 END_MARKER = "<!-- END agent-code-toolkit -->"
 TOML_BEGIN = "# BEGIN agent-code-toolkit"
@@ -43,10 +48,6 @@ RULES_BODY = """<!-- BEGIN agent-code-toolkit -->
   leitura/busca textual delimitada e declare a limitacao do indice ou ferramenta.
 - Memoria entre sessoes e MCPs adicionais sao escolhas explicitas do usuario.
 <!-- END agent-code-toolkit -->"""
-
-AST_GREP_MCP_COMMIT = "51d5a23f025c73c02032a98748dc06942548c5e1"
-SERENA_COMMIT = "46f5dca7a0847be965bee988b4efa3ca14cedb3b"
-
 
 def _log(message: str) -> None:
     print(message)
@@ -407,28 +408,11 @@ def _render_rules(engine: str, home: Path, uninstall: bool, dry_run: bool) -> li
 
 
 def _mcp_entries(home: Path, engine: str, prefix: Path) -> dict[str, dict[str, Any]]:
-    ast_grep_source = f"git+https://github.com/ast-grep/ast-grep-mcp@{AST_GREP_MCP_COMMIT}"
-    serena_source = f"git+https://github.com/oraios/serena@{SERENA_COMMIT}"
     context = "copilot-cli" if engine == "copilot" else "agent"
-    entries: dict[str, dict[str, Any]] = {
-        "ast-grep": {"command": "uvx", "args": ["--from", ast_grep_source, "ast-grep-server"]},
-        "serena": {
-            "command": "uvx",
-            "args": [
-                "--from",
-                serena_source,
-                "serena",
-                "start-mcp-server",
-                "--context",
-                context,
-                "--project-from-cwd",
-                "--enable-web-dashboard",
-                "false",
-                "--open-web-dashboard",
-                "false",
-            ],
-        },
-    }
+    entries = {}
+    for name in ("ast-grep", "serena"):
+        command, args = external_command(name, prefix, context, installed=True)
+        entries[name] = {"command": command, "args": args}
     return entries
 
 

@@ -360,7 +360,7 @@ class Gate:
             return self.dependencies()
         if check == SECRETS:
             flags = ["--config", POLICY / "gitleaks.toml", "--ignore-gitleaks-allow",
-                     "--gitleaks-ignore-path", "/dev/null", "--redact=100", "--log-level", "error",
+                     "--gitleaks-ignore-path", "/dev/null", "--redact=100", "--no-banner", "--log-level", "error",
                      "--report-format", "json", "--exit-code", "17"]
             engines = [run("gitleaks", ["dir", ROOT, *flags], (0, 17), report=True)]
             if self.plan.scan_git_history:

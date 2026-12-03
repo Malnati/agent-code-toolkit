@@ -1,4 +1,4 @@
-"""Offline MCP registration. Native files are validated before any write."""
+"""Register MCPs locally; acquire only the dependencies approved by plan."""
 from __future__ import annotations
 
 import argparse
@@ -6,14 +6,20 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
+from zipfile import BadZipFile
+
+if __package__:
+    from . import mcp_dependencies as deps
+else:
+    import mcp_dependencies as deps
 
 TOOLKIT = Path(__file__).resolve().parents[1]
 ENGINES = ("antigravity", "claude", "codex", "copilot", "cursor", "opencode")
@@ -249,18 +255,8 @@ def gate_launch(server, file):
     reject_links(launch, prefix)
     if not launch.is_file():
         raise Refusal("Lançador ausente. Próximo passo: reinstale o pacote a partir do toolkit aprovado.")
-    podman = shutil.which("podman")
-    if not podman:
-        raise Refusal("Podman ausente. Próximo passo: disponibilize Podman rootless no host confiável.")
     env = {name: os.environ[name] for name in ("HOME", "PATH", "TMPDIR", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "LANG") if name in os.environ}
-    def probe(*opts):
-        return subprocess.run([podman, *opts], env=env, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL, text=True, check=False, timeout=15)
-    health = probe("info", "--format", "{{.Host.Security.Rootless}}")
-    if health.returncode or health.stdout.strip() != "true":
-        raise Refusal("Podman rootless indisponível. Próximo passo: confira podman info no host confiável e reconecte o cliente.")
-    if probe("image", "exists", profile["image"]).returncode:
-        raise Refusal("Imagem aprovada não está no host. Próximo passo: pré-carregue o digest no estágio confiável.")
+    deps.image_ready(profile["image"], allow_pull=False)
     out = tempfile.mkdtemp(prefix=f"{server}-", dir=profile["artifacts"])
     fields = [profile[k] for k in INPUTS[:-1]] + [out]
     if server == "py-deploy-sec-mcp":
@@ -274,7 +270,14 @@ def gate_launch(server, file):
     os.execve(cmd[0], cmd, env)
 
 
-def new_entry(data, name, engine, scope, prefix, config, repo, opencode_version, *, validate):
+def external_command(name, prefix, context, *, installed=False):
+    helper = prefix / "share/agent-code-toolkit/install/mcp_install.py"
+    if not installed and not helper.is_file():
+        helper = TOOLKIT / "install/mcp_install.py"
+    return sys.executable, ["-B", str(helper), "_launch-tool", name, str(prefix), context]
+
+
+def new_entry(data, name, engine, scope, prefix, config, repo, opencode_version, *, validate, dry_run=False):
     if name in GATES:
         if validate:
             if config is None:
@@ -289,14 +292,14 @@ def new_entry(data, name, engine, scope, prefix, config, repo, opencode_version,
                     raise Refusal("Toolkit confiável não instalado no prefixo. Próximo passo: instale em um prefixo fora do checkout.")
         command, args = sys.executable, ["-B", str(helper), "_launch", name, str(config)]
     else:
-        pinned = read_object((TOOLKIT / "manifest/sources.lock").read_text())
-        lock = next(row for row in pinned["pinned_third_party"] if row["name"] == data["third_party"][name])
-        source = f"git+{lock['url']}@{lock['commit']}"
-        command = "uvx"
-        args = (["--from", source, "ast-grep-server"] if name == "ast-grep" else
-                ["--from", source, "serena", "start-mcp-server", "--context",
-                 "copilot-cli" if engine == "copilot" and scope == "user" else "agent",
-                 "--project-from-cwd", "--enable-web-dashboard", "false", "--open-web-dashboard", "false"])
+        from_checkout = repo is not None and TOOLKIT.is_relative_to(repo)
+        context = "copilot-cli" if engine == "copilot" and scope == "user" else "agent"
+        command, args = external_command(name, prefix, context, installed=from_checkout)
+        if validate:
+            helper = Path(args[1])
+            if (helper.is_symlink() or (not helper.is_file() and not (dry_run and from_checkout))
+                or (repo and helper.is_relative_to(repo))):
+                raise Refusal("Lançador não está numa origem confiável. Próximo passo: use o toolkit instalado fora do checkout.")
     if engine == "opencode":
         return {"type": "local", "command": [command, *args],
                 **({"enabled": True} if opencode_version == "1" else {"disabled": False, "codemode": False})}
@@ -396,6 +399,35 @@ def commit_changes(changes, backups):
         raise
 
 
+def provision_dependencies(prefix, actions, local):
+    for action in actions:
+        if "image" in action:
+            deps.image_ready(action["image"], allow_pull=local is None)
+        else:
+            deps.install_server(prefix, action, local)
+
+
+def review_dependencies(ns, plan, prefix):
+    if ns.dry_run:
+        if ns.json:
+            sys.stdout.write(encoded(plan))
+        else:
+            print("[LOG] Plano de dependências. Próximo passo: revise as origens e reaplique com --yes --approve-deps <SHA-256>.")
+            print(encoded(plan), end="")
+        return
+    if ns.approve_deps is not None and ns.approve_deps != plan["sha256"]:
+        raise Refusal("SHA-256 não corresponde ao plano atual. Próximo passo: gere novamente com --dry-run --json e revise.")
+    if not ns.yes:
+        summary("AVISO", "Confirmação pendente; nenhum download foi iniciado",
+                "digite o SHA-256 para aplicar, use --deps-dir para usar insumos locais, ou pressione Enter para adiar")
+        print(encoded(plan), end="", file=sys.stderr)
+        if input().strip() != plan["sha256"]:
+            raise Refusal("Aprovação adiada ou inválida. Próximo passo: revise com --dry-run --json.")
+    elif ns.approve_deps is None:
+        return
+    provision_dependencies(prefix, plan["dependencies"], ns.deps_dir)
+
+
 def handle(data, ns, names, agents, home, prefix):
     requested = Path(ns.repo).expanduser().resolve()
     # User scope is usable outside Git, but passed repo roots still protect gate inputs.
@@ -416,6 +448,7 @@ def handle(data, ns, names, agents, home, prefix):
         reject_links(path, boundary)
         targets.setdefault(path, engine)
     changes = []
+    pending = set()
     for path, engine in targets.items():
         if ns.scope == "repo" and repo_git(repo, "ls-files", "--error-unmatch", "--", str(path),
                                                    allowed=(0, 1)).returncode == 0:
@@ -444,6 +477,8 @@ def handle(data, ns, names, agents, home, prefix):
                     path_config = managed["command"][-1] if engine == "opencode" else managed["args"][-1]
                     new_entry(data, name, engine, ns.scope, prefix, Path(path_config), repo,
                               ns.opencode_version, validate=True)
+                elif not deps.ready(deps.location(prefix, deps.requirements(TOOLKIT, name)), name):
+                    pending.add(name)
                 continue
             if ns.action == "uninstall":
                 if name in owned:
@@ -453,7 +488,7 @@ def handle(data, ns, names, agents, home, prefix):
             if name in previous and name not in owned:
                 raise Refusal(f"MCP não gerenciado já existe: {name} em {path.name}. Próximo passo: preserve a entrada manual ou remova-a conscientemente antes de registrar.")
             desired[name] = new_entry(data, name, engine, ns.scope, prefix, ns.gate_config, repo,
-                                      ns.opencode_version, validate=True)
+                                      ns.opencode_version, validate=True, dry_run=ns.dry_run)
             owned[name] = desired[name]
         if desired == previous:
             continue
@@ -495,21 +530,45 @@ def handle(data, ns, names, agents, home, prefix):
             changes.insert(0, (exclude, before, (before or "").rstrip("\n") + "\n" + "\n".join(missing) + "\n", False))
     if changes:
         changes.append((state_file, state_text, encoded(state) if state else None, False))
-        if not ns.dry_run:
-            reject_links(state_dir / "backups", prefix)
-            commit_changes(changes, state_dir / "backups")
-    if ns.action == "doctor":
+        reject_links(state_dir / "backups", prefix)
+    profile = None
+    if ns.action == "install":
+        profile = private_profile(ns.gate_config, repo) if names[0] in GATES else None
+        if ns.deps_dir and repo and (ns.deps_dir.is_relative_to(repo) or repo.is_relative_to(ns.deps_dir)):
+            raise Refusal("Insumos locais cruzam o checkout. Próximo passo: use uma árvore confiável e separada.")
+        plan = {"version": 1, "scope": ns.scope, "repo": str(repo) if repo else None,
+                "prefix": str(prefix), "agents": sorted(agents), "opencode_version": ns.opencode_version,
+                "targets": sorted(str(path) for path in targets),
+                "acquisition": "local" if ns.deps_dir else "network",
+                "local_dir": str(ns.deps_dir) if ns.deps_dir else None,
+                "profile_sha256": deps.fingerprint(profile) if profile else None,
+                "dependencies": [deps.plan_action(TOOLKIT, name, profile) for name in sorted(names)]}
+        plan["sha256"] = deps.fingerprint(plan)
+        review_dependencies(ns, plan, prefix)
+    if changes and not ns.dry_run:
+        if ns.action == "install" and profile and private_profile(ns.gate_config, repo) != profile:
+            raise Refusal("Perfil mudou durante a aprovação. Próximo passo: gere e revise o novo plano.")
+        commit_changes(changes, state_dir / "backups")
+    if ns.action == "doctor" and pending:
+        summary("AVISO", f"Registro presente; dependências ainda não confirmadas: {', '.join(sorted(pending))}",
+                "prepare o SHA-256 do plano e valide a conexão no cliente")
+    elif ns.action == "doctor":
         summary("LOG", f"Registro conferido em {len(targets)} destino(s)",
                 "valide a conexão no cliente se precisar confirmar execução real")
     else:
-        summary("LOG", f'{"Simulação" if ns.dry_run else "Registro local"}: {len(targets)} destino(s), {len(changes)} alteração(ões)',
-                "revise e repita com --yes" if ns.dry_run else "execute mcp doctor com a mesma seleção")
+        action = "execute mcp doctor com a mesma seleção"
+        if ns.action == "install" and (ns.dry_run or ns.yes and ns.approve_deps is None):
+            action = "revise o plano e use --yes --approve-deps <SHA-256> para preparar dependências"
+        summary("LOG", f'{"Simulação" if ns.dry_run else "Registro local"}: {len(targets)} destino(s), {len(changes)} alteração(ões)', action)
 
 
 def cli(argv):
     if argv[:1] == ["_launch"] and len(argv) == 3 and argv[1] in GATES:
         gate_launch(argv[1], Path(argv[2]))
         return 2
+    if argv[:1] == ["_launch-tool"] and len(argv) == 4 and argv[1] in deps.UPSTREAM and argv[3] in ("agent", "copilot-cli"):
+        deps.launch_server(Path(argv[2]), deps.requirements(TOOLKIT, argv[1]), argv[3])
+        return 0
     parser = Parser(description="Registro local de MCP. Próximo passo: use list para consultar o catálogo.")
     parser.add_argument("action", choices=("list", "install", "doctor", "uninstall"))
     parser.add_argument("--agents", help="lista CSV: " + ",".join(ENGINES))
@@ -522,7 +581,16 @@ def cli(argv):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--yes", action="store_true")
+    parser.add_argument("--approve-deps", metavar="SHA-256", help="autoriza somente as dependências do plano revisado")
+    parser.add_argument("--deps-dir", type=Path, help="árvore local verificada, sem aquisição pela rede")
     ns = parser.parse_args(argv)
+    if ((ns.approve_deps is not None and (ns.action != "install" or ns.dry_run))
+        or (ns.deps_dir is not None and (ns.action != "install" or ns.yes and not ns.dry_run and ns.approve_deps is None))):
+        raise Refusal("Opções de aprovação incompatíveis. Próximo passo: planeje com --dry-run e aplique com --yes --approve-deps.")
+    if ns.approve_deps is not None and (not ns.yes or not deps.HEX.fullmatch(ns.approve_deps)):
+        raise Refusal("Aprovação exige --yes e SHA-256 válido. Próximo passo: copie o hash da saída de --dry-run --json.")
+    if ns.deps_dir is not None and (not ns.deps_dir.is_absolute() or ns.deps_dir.resolve() != ns.deps_dir or not ns.deps_dir.is_dir()):
+        raise Refusal("Dependências locais inválidas. Próximo passo: use um diretório absoluto, existente e sem links.")
     data = catalog()
     names = list(dict.fromkeys((ns.servers or "").split(","))) if ns.servers else []
     agents = list(dict.fromkeys((ns.agents or "").split(","))) if ns.agents else []
@@ -544,7 +612,8 @@ def cli(argv):
         raise Refusal("Seleção de servidores e agentes ausente ou inválida. Próximo passo: passe --agents e --servers do catálogo.")
     if any(name in GATES for name in names) and len(names) != 1:
         raise Refusal("Gate precisa de seleção individual. Próximo passo: registre um gate por chamada.")
-    if ns.action in ("install", "uninstall") and not (ns.yes or ns.dry_run):
+    interactive = ns.action == "install" and sys.stdin.isatty() and sys.stderr.isatty()
+    if ns.action in ("install", "uninstall") and not (ns.yes or ns.dry_run or interactive):
         raise Refusal("Nenhuma configuração foi escrita. Próximo passo: revise com --dry-run ou aplique com --yes.")
     home = Path.home().resolve()
     raw_prefix = Path(ns.prefix).expanduser().absolute()
@@ -574,9 +643,10 @@ def inventory_markdown(data, *, terminal=True):
 def main():
     try:
         return cli(sys.argv[1:])
-    except Refusal as exc:
+    except (Refusal, deps.DependencyError) as exc:
         print(f"[ERRO] {exc}", file=sys.stderr)
-    except (OSError, ValueError, LookupError, TypeError, subprocess.SubprocessError, RecursionError):
+    except (OSError, ValueError, LookupError, TypeError, subprocess.SubprocessError, RecursionError,
+            EOFError, KeyboardInterrupt, tarfile.TarError, BadZipFile):
         summary("ERRO", "Operação de MCP não concluída", "confira o inventário, o perfil e as permissões; repita com --dry-run")
     return 2
 
