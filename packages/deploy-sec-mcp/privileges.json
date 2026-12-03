@@ -1,0 +1,12 @@
+{
+  "transport": "stdio",
+  "network": "none",
+  "filesystem": {
+    "read_only_root": true,
+    "read_mounts": ["/workspace", "/policies", "/opt/offline-dbs"],
+    "write_mounts": ["/audit", "/tmp"]
+  },
+  "capabilities": [],
+  "uid": 65532,
+  "shell_tool": false
+}
