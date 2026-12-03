@@ -19,7 +19,26 @@ ReportIds = Annotated[list[ReportId], Field(max_length=5)]
 
 def serve(gate: Gate):
     from mcp.server.fastmcp import FastMCP
-    mcp = FastMCP("py-deploy-sec-mcp")
+    from mcp.server.fastmcp.exceptions import ToolError
+    from mcp.types import TextContent
+
+    class ReleaseMCP(FastMCP):
+        async def call_tool(self, name, arguments):
+            try:
+                content, result = await super().call_tool(name, arguments)
+            except ToolError:
+                raise ToolError("[ERRO] Chamada MCP recusada. Próximo passo: confira os tipos e use apenas os parâmetros previstos no plano aprovado.") from None
+            if result.get("verdict", result.get("status")) == "PASS":
+                message = "[LOG] Verificação concluída. Próximo passo: reúna os recibos requeridos ou confirme o gate independente no CI."
+            elif result.get("report_id", "") is None:
+                message = "[ERRO] Entrada fora do plano aprovado. Próximo passo: repita com os parâmetros do plano, sem alterar seu escopo."
+            elif result.get("reason") == "invalid_receipts":
+                message = "[AVISO] Recibos não conferem com a sessão. Próximo passo: reúna os IDs das verificações obrigatórias desta sessão e repita."
+            else:
+                message = "[ERRO] Verificação bloqueada. Próximo passo: corrija as verificações indicadas no recibo antes de repetir."
+            return [*content, TextContent(type="text", text=message)], result
+
+    mcp = ReleaseMCP("py-deploy-sec-mcp")
 
     @mcp.tool()
     def scan_python_sast(subpath: Relative, exclude_tests: StrictBool = False) -> Receipt:
@@ -58,6 +77,7 @@ def main():
     os.umask(0o077)
     args = sys.argv[1:]
     if args not in ([], ["verify"]):
+        print("[ERRO] Modo inválido. Próximo passo: use verify para a verificação independente, ou inicie sem argumentos para MCP.", file=sys.stderr)
         return 2
     try:
         validate_snapshot(ROOT)
@@ -71,12 +91,15 @@ def main():
         write_json(artifacts / "gate.json", {"release_version": plan.release_version, **verdict,
                                             "checks": gate.receipts})
         print(json.dumps({**verdict, "receipt": f"{artifacts.name}/gate.json"}))
+        print("[LOG] Gate avaliado. Próximo passo: confira o recibo antes de promover."
+              if verdict["gate_passed"] else
+              "[ERRO] Gate bloqueado. Próximo passo: aplique as correções indicadas no recibo e reexecute no CI.",
+              file=sys.stderr)
         return 0 if verdict["gate_passed"] else 1
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         if args:
             print('{"verdict":"BLOCK","gate_passed":false,"reason":"setup_failed"}')
-        else:
-            print("Offline verification setup failed.", file=sys.stderr)
+        print("[ERRO] Preparação offline falhou. Próximo passo: confira o snapshot, o plano e o diretório de artefatos.", file=sys.stderr)
         return 2
 
 

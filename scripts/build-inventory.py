@@ -10,6 +10,7 @@ runtime, cache, banco, sessao ou credencial.
 from __future__ import annotations
 
 import hashlib
+import argparse
 import json
 import sys
 from fnmatch import fnmatch
@@ -28,6 +29,7 @@ SCAN_ROOTS = (
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "manifest/sources.lock",
+    "manifest/mcp.json",
 )
 TOOLKIT_VERSION = "0.1.0"
 
@@ -63,6 +65,7 @@ FORBIDDEN_PARTS = (
     "logs",
     "backups",
     "cache",
+    "vendor",
 )
 
 
@@ -75,6 +78,9 @@ def sha256(path: Path) -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Inventário de distribuição")
+    parser.add_argument("--check", action="store_true", help="Compara sem gravar.")
+    args = parser.parse_args()
     if not SOURCES.is_file():
         print(f"ERRO: manifesto de origens ausente: {SOURCES}", file=sys.stderr)
         return 1
@@ -134,15 +140,16 @@ def main() -> int:
         "pinned_third_party": sources.get("pinned_third_party", []),
         "files": files,
     }
-    INVENTORY.write_text(
-        json.dumps(payload, indent=2, sort_keys=False) + "\n", encoding="utf-8"
-    )
+    rendered = json.dumps(payload, indent=2, sort_keys=False) + "\n"
+    if args.check:
+        if not INVENTORY.is_file() or INVENTORY.read_text(encoding="utf-8") != rendered:
+            print("[ERRO] Inventário desatualizado. Próximo passo: regenere com python3 scripts/build-inventory.py.", file=sys.stderr)
+            return 1
+    else:
+        INVENTORY.write_text(rendered, encoding="utf-8")
     print(
-        f"inventory: {INVENTORY.relative_to(REPO)} "
-        f"({payload['file_count']} arquivo(s), {payload['total_bytes']} bytes)"
-    )
-    print(
-        "Proximo passo: rode `sh tests/run.sh` para validar que os hashes continuam iguais."
+        f"[LOG] Inventário com {payload['file_count']} arquivos e {payload['total_bytes']} bytes. "
+        "Próximo passo: rode sh tests/run.sh."
     )
     return 0
 

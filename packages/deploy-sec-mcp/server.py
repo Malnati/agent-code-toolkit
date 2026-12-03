@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import TextContent
 from pydantic import Field
 
 from verifier import CHECKS, LIMIT, POLICIES, Release
@@ -17,8 +19,23 @@ ReportId = Annotated[str, Field(strict=True, pattern=r"^[a-f0-9]{32}$")]
 ReportIds = Annotated[list[ReportId], Field(max_length=len(CHECKS))]
 
 
+class ReleaseMCP(FastMCP):
+    async def call_tool(self, name, arguments):
+        try:
+            content, result = await super().call_tool(name, arguments)
+        except ToolError:
+            raise ToolError("[ERRO] Chamada MCP recusada. Próximo passo: confira o esquema da ferramenta e envie apenas valores do plano aprovado.") from None
+        if result.get("verdict", result.get("status")) == "PASS":
+            message = "[LOG] Verificação concluída. Próximo passo: reúna os recibos da sessão ou confirme o gate independente no CI."
+        elif result.get("reason") == "reports_missing_or_invalid":
+            message = "[AVISO] Recibos não conferem com a sessão. Próximo passo: execute as cinco verificações nesta sessão e informe os IDs resultantes."
+        else:
+            message = "[ERRO] Verificação bloqueada. Próximo passo: confira a causa no recibo e corrija os insumos ou achados antes de repetir."
+        return [*content, TextContent(type="text", text=message)], result
+
+
 def make_server(release):
-    mcp = FastMCP("deploy-security-verifier")
+    mcp = ReleaseMCP("deploy-security-verifier")
 
     @mcp.tool()
     def lint_container_definitions() -> dict[str, Any]:
@@ -78,9 +95,13 @@ def main():
             with (artifacts / "gate.json").open("x") as out:
                 json.dump(payload, out)
             print(json.dumps(verdict))
+            print("[LOG] Gate avaliado. Próximo passo: confira o veredito antes de promover."
+                  if verdict["verdict"] == "PASS" else
+                  "[ERRO] Gate bloqueado. Próximo passo: corrija as verificações indicadas no recibo e reexecute no CI.",
+                  file=sys.stderr)
             return 0 if verdict["verdict"] == "PASS" else 1
     except (OSError, TypeError, ValueError, RecursionError):
-        print("Release verification could not start or save evidence.", file=sys.stderr)
+        print("[ERRO] Verificação não iniciou ou não gravou evidência. Próximo passo: confira o plano, os insumos e a permissão do diretório de auditoria.", file=sys.stderr)
         return 2
     make_server(release).run(transport="stdio")
     return 0

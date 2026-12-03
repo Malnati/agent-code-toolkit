@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "third_party": {
+    "ast-grep": "ast-grep-mcp",
+    "serena": "serena"
+  },
+  "resources": [
+    {
+      "resource": "deploy-security-gate/lint_container_definitions",
+      "server": "deploy-security-gate",
+      "tool": "lint_container_definitions",
+      "inputs": [],
+      "operator_inputs": [
+        "definitions",
+        "políticas"
+      ],
+      "outputs": [
+        "check",
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "G",
+      "product": "Validar definições de contêiner e serviços."
+    },
+    {
+      "resource": "deploy-security-gate/validate_podman_quadlets",
+      "server": "deploy-security-gate",
+      "tool": "validate_podman_quadlets",
+      "inputs": [],
+      "operator_inputs": [
+        "quadlet_dir",
+        "políticas"
+      ],
+      "outputs": [
+        "check",
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "G",
+      "product": "Gerar e verificar unidades Quadlet temporárias sem iniciar serviços."
+    },
+    {
+      "resource": "deploy-security-gate/scan_release_secrets",
+      "server": "deploy-security-gate",
+      "tool": "scan_release_secrets",
+      "inputs": [],
+      "operator_inputs": [
+        "snapshot",
+        "scan_git_history",
+        "histórico confiável quando habilitado"
+      ],
+      "outputs": [
+        "check",
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "G",
+      "product": "Inspecionar arquivos e histórico previsto sem revelar valores detectados."
+    },
+    {
+      "resource": "deploy-security-gate/audit_candidate_image",
+      "server": "deploy-security-gate",
+      "tool": "audit_candidate_image",
+      "inputs": [],
+      "operator_inputs": [
+        "image_tar_path",
+        "image_tar_sha256",
+        "bases offline"
+      ],
+      "outputs": [
+        "check",
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "G",
+      "product": "Conferir o digest, auditar a imagem e gerar o SBOM."
+    },
+    {
+      "resource": "deploy-security-gate/verify_iac_and_scripts",
+      "server": "deploy-security-gate",
+      "tool": "verify_iac_and_scripts",
+      "inputs": [],
+      "operator_inputs": [
+        "iac_path",
+        "políticas"
+      ],
+      "outputs": [
+        "check",
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "G",
+      "product": "Analisar scripts e validar a infraestrutura declarada."
+    },
+    {
+      "resource": "deploy-security-gate/evaluate_deployment_gate",
+      "server": "deploy-security-gate",
+      "tool": "evaluate_deployment_gate",
+      "inputs": [
+        {
+          "name": "release_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reports",
+          "type": "lista de cinco IDs da mesma sessão",
+          "required": true
+        }
+      ],
+      "operator_inputs": [],
+      "outputs": [
+        "verdict",
+        "reason",
+        "blocked_checks"
+      ],
+      "output_kind": "GV",
+      "product": "Validar os recibos e calcular o veredito consolidado."
+    },
+    {
+      "resource": "py-deploy-sec-mcp/scan_python_sast",
+      "server": "py-deploy-sec-mcp",
+      "tool": "scan_python_sast",
+      "inputs": [
+        {
+          "name": "subpath",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "exclude_tests",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ],
+      "operator_inputs": [
+        "políticas"
+      ],
+      "outputs": [
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "P",
+      "product": "Analisar o código Python no escopo aprovado."
+    },
+    {
+      "resource": "py-deploy-sec-mcp/run_pysa_taint_audit",
+      "server": "py-deploy-sec-mcp",
+      "tool": "run_pysa_taint_audit",
+      "inputs": [
+        {
+          "name": "subpath",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "operator_inputs": [
+        "modelos revisados"
+      ],
+      "outputs": [
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "P",
+      "product": "Analisar fluxos de dados conforme os modelos aprovados."
+    },
+    {
+      "resource": "py-deploy-sec-mcp/audit_python_dependencies",
+      "server": "py-deploy-sec-mcp",
+      "tool": "audit_python_dependencies",
+      "inputs": [
+        {
+          "name": "lockfile_path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "generate_sbom",
+          "type": "boolean",
+          "required": false,
+          "default": true
+        }
+      ],
+      "operator_inputs": [
+        "bases offline",
+        "política"
+      ],
+      "outputs": [
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "P",
+      "product": "Auditar dependências fixadas e, quando previsto, gerar SBOM."
+    },
+    {
+      "resource": "py-deploy-sec-mcp/scan_release_secrets",
+      "server": "py-deploy-sec-mcp",
+      "tool": "scan_release_secrets",
+      "inputs": [
+        {
+          "name": "subpath",
+          "type": "string",
+          "required": false,
+          "default": "."
+        },
+        {
+          "name": "scan_git_history",
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      ],
+      "operator_inputs": [
+        "snapshot",
+        "histórico confiável quando habilitado"
+      ],
+      "outputs": [
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "P",
+      "product": "Inspecionar todo o snapshot e o histórico previsto sem revelar valores."
+    },
+    {
+      "resource": "py-deploy-sec-mcp/verify_deploy_iac",
+      "server": "py-deploy-sec-mcp",
+      "tool": "verify_deploy_iac",
+      "inputs": [
+        {
+          "name": "iac_path",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "operator_inputs": [
+        "política"
+      ],
+      "outputs": [
+        "report_id",
+        "status",
+        "engines"
+      ],
+      "output_kind": "P",
+      "product": "Validar a infraestrutura sem acesso à rede."
+    },
+    {
+      "resource": "py-deploy-sec-mcp/evaluate_release_gate",
+      "server": "py-deploy-sec-mcp",
+      "tool": "evaluate_release_gate",
+      "inputs": [
+        {
+          "name": "release_version",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "reports",
+          "type": "lista de IDs da sessão: cinco em produção, quatro fora",
+          "required": true
+        }
+      ],
+      "operator_inputs": [],
+      "outputs": [
+        "verdict",
+        "gate_passed",
+        "reason",
+        "blocked_checks",
+        "remediation"
+      ],
+      "output_kind": "PV",
+      "product": "Calcular o veredito dos recibos exigidos pela política da release."
+    },
+    {
+      "resource": "ts-deploy-sec-mcp/verify_ts_types_and_lint",
+      "server": "ts-deploy-sec-mcp",
+      "tool": "verify_ts_types_and_lint",
+      "inputs": [],
+      "operator_inputs": [
+        "subpath",
+        "tsconfig_path"
+      ],
+      "outputs": [
+        "gate_passed",
+        "status",
+        "checks",
+        "release_digest",
+        "artifact_id"
+      ],
+      "output_kind": "T",
+      "product": "Verificar tipos e executar lint."
+    },
+    {
+      "resource": "ts-deploy-sec-mcp/scan_ts_sast_taint",
+      "server": "ts-deploy-sec-mcp",
+      "tool": "scan_ts_sast_taint",
+      "inputs": [],
+      "operator_inputs": [
+        "subpath",
+        "regras de análise"
+      ],
+      "outputs": [
+        "gate_passed",
+        "status",
+        "checks",
+        "release_digest",
+        "artifact_id"
+      ],
+      "output_kind": "T",
+      "product": "Analisar o fluxo de dados dentro dos arquivos."
+    },
+    {
+      "resource": "ts-deploy-sec-mcp/scan_release_secrets",
+      "server": "ts-deploy-sec-mcp",
+      "tool": "scan_release_secrets",
+      "inputs": [],
+      "operator_inputs": [
+        "snapshot",
+        "scan_git_history",
+        "histórico confiável quando habilitado"
+      ],
+      "outputs": [
+        "gate_passed",
+        "status",
+        "checks",
+        "release_digest",
+        "artifact_id"
+      ],
+      "output_kind": "T",
+      "product": "Inspecionar arquivos e histórico previsto sem revelar valores."
+    },
+    {
+      "resource": "ts-deploy-sec-mcp/audit_ts_supply_chain",
+      "server": "ts-deploy-sec-mcp",
+      "tool": "audit_ts_supply_chain",
+      "inputs": [],
+      "operator_inputs": [
+        "subpath",
+        "lockfile_path",
+        "generate_sbom",
+        "base offline"
+      ],
+      "outputs": [
+        "gate_passed",
+        "status",
+        "checks",
+        "release_digest",
+        "artifact_id"
+      ],
+      "output_kind": "T",
+      "product": "Auditar dependências e licenças e gerar SBOM quando previsto."
+    },
+    {
+      "resource": "ts-deploy-sec-mcp/verify_deploy_iac_and_image",
+      "server": "ts-deploy-sec-mcp",
+      "tool": "verify_deploy_iac_and_image",
+      "inputs": [],
+      "operator_inputs": [
+        "iac_path",
+        "image_tar_path",
+        "image_sha256",
+        "base offline"
+      ],
+      "outputs": [
+        "gate_passed",
+        "status",
+        "checks",
+        "release_digest",
+        "artifact_id"
+      ],
+      "output_kind": "T",
+      "product": "Validar a infraestrutura, conferir o digest e auditar a imagem."
+    },
+    {
+      "resource": "ts-deploy-sec-mcp/evaluate_deployment_gate",
+      "server": "ts-deploy-sec-mcp",
+      "tool": "evaluate_deployment_gate",
+      "inputs": [],
+      "operator_inputs": [
+        "plano completo; não aceita recibos do cliente"
+      ],
+      "outputs": [
+        "gate_passed",
+        "status",
+        "checks",
+        "release_digest",
+        "artifact_id"
+      ],
+      "output_kind": "T",
+      "product": "Reexecutar as cinco verificações e calcular o resultado da release."
+    }
+  ]
+}

@@ -14,6 +14,7 @@ test("SDK exposes six tools over stdio and refuses injected evidence", async () 
     for (const args of [{reports: [], gate_passed: true}, {subpath: "../../etc"}]) {
       const result = await client.callTool({name: "evaluate_deployment_gate", arguments: args});
       assert.deepEqual(result.structuredContent, {gate_passed: false, status: "rejected"});
+      assert.match(JSON.stringify(result.content), /Próximo passo:/);
     }
   } finally { await client.close(); }
 });

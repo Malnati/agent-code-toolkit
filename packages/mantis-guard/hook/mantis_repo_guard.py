@@ -657,46 +657,7 @@ def main(argv: list[str] | None = None) -> int:
 # BEGIN concise-test-summary -- copia versionada; a paridade entre todas as
 # copias e conferida por tests/test_concise_test_summary.py. Nao edite um lado
 # so. Sem anotacao de tipo e com os imports dentro das funcoes de proposito: o
-# bloco cai em qualquer arquivo versionado (hook, gate, harness, suite) sem
-# exigir `from __future__ import annotations` nem import novo no topo, porque os
-# snapshots de runtime nao podem importar `tests/support.py`.
-#
-# Por que existe: o modo detalhado do unittest jogava no terminal uma linha por
-# metodo de teste e o traceback inteiro de cada falha. Quem roda o validador
-# oficial ou o reabencoamento quer o relatorio final, nao o trace. Aqui o
-# detalhe vai para um buffer e o terminal recebe as contagens, uma linha curta
-# por caso reprovado e `Próximo passo:`. Investigacao sob demanda:
-# `OM_TEST_VERBOSE=1` ou `--verbose`, nunca por padrao.
-CONCISE_VERBOSE_ENV = "OM_TEST_VERBOSE"
-CONCISE_VERBOSE_FLAGS = ("--verbose", "-v")
-CONCISE_EXCEPTION_LINE = r"^[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|Exit|Failure|Interrupt)\b"
-CONCISE_NO_DETAIL = "sem detalhe disponivel"
-
-
-def concise_verbose(argv=None, environ=None):
-    """Detalhe por teste e sempre opcional; nunca o padrao."""
-    import os
-    import sys
-
-    args = list(sys.argv[1:] if argv is None else argv)
-    env = os.environ if environ is None else environ
-    return any(flag in args for flag in CONCISE_VERBOSE_FLAGS) or env.get(CONCISE_VERBOSE_ENV) == "1"
-
-
-def concise_reason(trace, limit=240):
-    """Uma linha com o motivo da falha, sem nenhum quadro de traceback."""
-    import re
-
-    lines = [line.rstrip() for line in (trace or "").strip().splitlines() if line.strip()]
-    chosen = ""
-    for line in lines:
-        if re.match(CONCISE_EXCEPTION_LINE, line):
-            chosen = line
-    if not chosen:
-        chosen = next((line.strip() for line in reversed(lines) if not line.startswith("  ")), "")
-    return (chosen.strip() or CONCISE_NO_DETAIL)[:limit]
-
-
+# O terminal recebe contagens e identificadores de teste, nunca trace bruto.
 def run_concise(label=None, rerun=None, cases=None, argv=None):
     """Roda as suites e imprime somente o relatorio final. Devolve 0 ou 1.
 
@@ -720,30 +681,16 @@ def run_concise(label=None, rerun=None, cases=None, argv=None):
         suite = cases
     else:
         suite = unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in cases)
-    verbose = concise_verbose(argv)
-    buffer = io.StringIO()
-    detail = sys.stderr if verbose else buffer
-    result = unittest.TextTestRunner(stream=detail, verbosity=2 if verbose else 0).run(suite)
+    result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
     counts = (
         f"{result.testsRun} teste(s), {len(result.failures)} falha(s), "
         f"{len(result.errors)} erro(s), {len(result.skipped)} ignorado(s)"
     )
     if result.wasSuccessful():
-        print(f"{label}: PASS ({counts})")
-        print(
-            f"Próximo passo: nada a corrigir nesta etapa; para o detalhe por teste rode "
-            f"{CONCISE_VERBOSE_ENV}=1 {rerun}."
-        )
+        print(f"[LOG] {label}: PASS ({counts}). Próximo passo: nenhuma ação adicional.")
         return 0
-    print(f"{label}: FAIL ({counts})", file=sys.stderr)
-    for kind, entries in (("falha", result.failures), ("erro", result.errors)):
-        for case, trace in entries:
-            print(f"  - {kind}: {case.id()} -> {concise_reason(trace)}", file=sys.stderr)
-    print(
-        f"Próximo passo: corrija cada caso listado acima e reexecute {rerun}; para o traceback "
-        f"completo de cada falha rode {CONCISE_VERBOSE_ENV}=1 {rerun}.",
-        file=sys.stderr,
-    )
+    failed = ", ".join(case.id() for case, _ in [*result.failures, *result.errors])
+    print(f"[ERRO] {label}: FAIL ({counts}; {failed}). Próximo passo: revise os casos listados e reexecute {rerun}.", file=sys.stderr)
     return 1
 # END concise-test-summary
 

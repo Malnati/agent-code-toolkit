@@ -112,11 +112,11 @@ validate_agents() {
     IFS=','
     for agent in $AGENTS; do
         case "$agent" in
-            claude | codex | opencode | cursor | copilot | gemini) ;;
+            claude | codex | opencode | cursor | copilot | antigravity | gemini) ;;
             *)
                 IFS=$old_ifs
                 die "agente desconhecido: $agent" \
-                    "use --agents com a lista: claude,codex,opencode,cursor,copilot,gemini"
+                    "use --agents com a lista: claude,codex,opencode,cursor,copilot,antigravity"
                 ;;
         esac
     done
@@ -126,7 +126,7 @@ validate_agents() {
 parse_common_args() {
     PREFIX="${PREFIX:-$HOME/.local}"
     PROFILE="${PROFILE:-minimal}"
-    AGENTS="${AGENTS:-claude,codex,opencode,cursor,copilot,gemini}"
+    AGENTS="${AGENTS:-claude,codex,opencode,cursor,copilot,antigravity}"
     DRY_RUN="${DRY_RUN:-0}"
     YES="${YES:-0}"
     INSTALL_SHOW_HELP="${INSTALL_SHOW_HELP:-0}"
@@ -164,15 +164,7 @@ parse_common_args() {
 }
 
 confirm() {
-    if [ "$YES" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
-        return 0
-    fi
-    printf '%s [s/N] ' "$1"
-    read -r answer || answer=""
-    case "$answer" in
-        s | S | y | Y | sim | yes) return 0 ;;
-        *) return 1 ;;
-    esac
+    [ "$YES" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]
 }
 
 require_file() {
@@ -192,7 +184,7 @@ copy_tree() {
         cd "$src" || exit 1
         find . \
             \( -name .venv -o -name node_modules -o -name __pycache__ -o -name .git \
-               -o -name dist -o -name coverage -o -name .report -o -name .install-state \) -prune -o \
+               -o -name dist -o -name coverage -o -name .report -o -name .install-state -o -name vendor \) -prune -o \
             \( -name '*.pyc' -o -name '.DS_Store' \) -prune -o \
             -type f -print
     ) | while IFS= read -r file; do

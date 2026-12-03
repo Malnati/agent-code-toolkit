@@ -113,7 +113,7 @@ export function scannerSession(plan: ReturnType<typeof loadPlan>) {
       put(join(out, "gate.sarif"), {version: "2.1.0", runs: sarifRuns});
       const rows = sarifRuns.map(r => `<tr><td>${r.tool.driver.name}</td><td>${r.results.length}</td></tr>`).join("");
       writeFileSync(join(out, "gate.html"),
-        `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Verificação da versão</title><h1>${result.gate_passed ? "Aprovada" : "Bloqueada"}</h1><table><thead><tr><th>Verificação</th><th>Achados</th></tr></thead><tbody>${rows}</tbody></table></html>`,
+        `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Verificação da versão</title><h1>${result.gate_passed ? "Versão aprovada" : "Versão bloqueada"}</h1><p>${result.gate_passed ? "LOG — Próximo passo: confirme a verificação independente antes de publicar a versão." : "ERRO — Próximo passo: revise os achados e corrija a versão antes de verificar novamente."}</p><table><thead><tr><th>Verificação</th><th>Achados</th></tr></thead><tbody>${rows}</tbody></table></html>`,
         {flag: "wx", mode: 0o600});
       const receipt = {...result, release_digest: plan.release_digest, artifact_id: id};
       put(join(out, "gate.json"), receipt);

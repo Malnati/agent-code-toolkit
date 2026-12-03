@@ -83,62 +83,44 @@ def _run(label: str, cmd: list[str], root: Path) -> tuple[bool, str]:
         proc = subprocess.run(
             cmd,
             cwd=root,
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired:
         return False, f"tempo limite excedido ({TIMEOUT_SECONDS}s)"
-    except OSError as exc:
-        return False, f"falha ao executar: {exc}"
-    detail = (proc.stdout + "\n" + proc.stderr).strip()
-    return proc.returncode == 0, detail
+    except OSError:
+        return False, "falha no início"
+    return proc.returncode == 0, f"código {proc.returncode}"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Bateria MANTIS de validacao.")
     parser.add_argument("target", nargs="?", default=".", help="Raiz do repositorio alvo.")
-    parser.add_argument("--verbose", action="store_true", help="Mostra a saida completa.")
+    parser.add_argument("--verbose", action="store_true", help="Opção legada; não exibe traces nem saída bruta.")
     args = parser.parse_args(argv)
 
     root = Path(args.target).expanduser().resolve()
     if not root.is_dir():
-        print(f"ERRO: diretorio alvo ausente: {root}", file=sys.stderr)
-        print("Proximo passo: informe um repositorio existente ou o diretorio atual.", file=sys.stderr)
+        print("[ERRO] Diretório alvo inválido. Próximo passo: informe um checkout existente.", file=sys.stderr)
         return 2
-
     checks = _collect(root)
     if not checks:
-        print(f"code-check: nada a validar em {root} (sem configuracao MANTIS detectada).")
-        print("Proximo passo: rode `mantis-init` para criar a configuracao base.")
+        print("[AVISO] Nenhuma configuração MANTIS encontrada. Próximo passo: rode mantis-init se quiser configurar o checkout.")
         return 0
-
     failures: list[str] = []
     for label, cmd in checks:
         if shutil.which(cmd[0]) is None:
-            failures.append(label)
-            print(f"FALHA {label}: binario '{cmd[0]}' ausente no PATH.")
+            failures.append(f"{label}: ausente no PATH")
             continue
         ok, detail = _run(label, cmd, root)
-        if ok:
-            print(f"OK    {label}")
-        else:
-            failures.append(label)
-            print(f"FALHA {label}")
-            if detail:
-                lines = detail.splitlines()
-                for line in lines[:12] if not args.verbose else lines:
-                    print(f"  {line}")
-
+        if not ok:
+            failures.append(f"{label}: {detail}")
     if failures:
-        print(
-            f"code-check: FAIL ({len(failures)} de {len(checks)} etapa(s)): {', '.join(failures)}"
-        )
-        print("Proximo passo: corrija as etapas listadas e reexecute `code-check`.")
+        print(f"[ERRO] code-check: FAIL ({'; '.join(failures)}). Próximo passo: disponibilize "
+              "as ferramentas ausentes e execute individualmente as verificações indicadas, "
+              "depois repita code-check.", file=sys.stderr)
         return 1
-
-    print(f"code-check: PASS ({len(checks)} etapa(s))")
-    print("Proximo passo: nada a corrigir; a validacao MANTIS passou.")
+    print(f"[LOG] code-check: PASS ({len(checks)} etapas). Próximo passo: nenhuma ação adicional.")
     return 0
 
 

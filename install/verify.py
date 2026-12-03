@@ -32,7 +32,7 @@ def installed_path(rel: str, prefix: Path) -> Path | None:
         return prefix / "lib" / "agent-code-toolkit" / rel[len("packages/") :]
     if rel.startswith("bin/"):
         return prefix / "bin" / rel[len("bin/") :]
-    if rel.startswith(("install/", "scripts/")):
+    if rel.startswith(("install/", "scripts/")) or rel == "manifest/mcp.json":
         return prefix / "share" / "agent-code-toolkit" / rel
     return None
 
@@ -83,50 +83,35 @@ def main(argv: list[str] | None = None) -> int:
             if source.is_file() and sha256(source) != item["sha256"]:
                 drift.append(rel)
 
-    if missing:
-        print(f"FALHA: {len(missing)} arquivo(s) instalado(s) ausente(s):")
-        for path in missing[:20]:
-            print(f"  - {path}")
-    if mismatched:
-        print(f"FALHA: {len(mismatched)} arquivo(s) com SHA-256 divergente:")
-        for path in mismatched[:20]:
-            print(f"  - {path}")
-    if drift:
-        print(f"AVISO: {len(drift)} arquivo(s) com drift em relacao a origem canonica:")
-        for entry in drift[:20]:
-            print(f"  - {entry}")
-        print("  Drift e apenas aviso: o snapshot continua valido e reproduzivel.")
-
     state_path = prefix / "share" / "agent-code-toolkit" / "state" / "managed.json"
+    missing_config = 0
     if state_path.is_file():
         state = json.loads(state_path.read_text(encoding="utf-8"))
-        for engine, modes in state.items():
-            for mode, files in modes.items():
-                for file in files:
-                    if not Path(file).exists():
-                        print(
-                            f"AVISO: configuracao gerenciada ausente: {engine}/{mode} -> {file}"
-                        )
+        for modes in state.values():
+            for files in modes.values():
+                missing_config += sum(not Path(file).exists() for file in files)
 
-    for tool in ("ls-lint", "ast-grep", "python3", "node", "npm", "uv"):
-        if shutil.which(tool) is None:
-            print(f"AVISO: ferramenta externa ausente no PATH: {tool}")
-
+    absent_tools = [tool for tool in ("ls-lint", "ast-grep", "python3", "node", "npm", "uv")
+                    if shutil.which(tool) is None]
     if missing or mismatched:
-        print(
-            f"verify: FAIL ({len(missing)} ausente(s), {len(mismatched)} divergente(s))"
-        )
-        print(
-            "Proximo passo: reexecute `install/install.sh install` para reparar os arquivos."
-        )
+        print(f"[ERRO] verify: FAIL ({len(missing)} ausentes, {len(mismatched)} divergentes). "
+              "Próximo passo: revise o prefixo e reaplique o instalador aprovado com --yes.",
+              file=sys.stderr)
         return 1
-    print(f"verify: PASS ({checked} arquivo(s) instalado(s) conferido(s))")
-    if drift:
-        print(
-            "Proximo passo: se o drift for intencional, atualize manifest/sources.lock e o inventario."
-        )
+    if drift or missing_config or absent_tools:
+        print(f"[AVISO] verify: PASS ({checked} arquivos, {len(drift)} diferenças na origem, "
+              f"{missing_config} configurações ausentes, dependências ausentes: "
+              f"{', '.join(absent_tools) or 'nenhuma'}). Próximo passo: confira a origem, "
+              "reponha as dependências indicadas e execute mcp doctor para conferir o registro.")
+        return 0
+    print(f"[LOG] verify: PASS ({checked} arquivos conferidos). Próximo passo: nenhuma ação adicional.")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        print("[ERRO] Inventário ou estado inválido. Próximo passo: confira a origem do manifesto e as permissões do prefixo.",
+              file=sys.stderr)
+        raise SystemExit(2) from None

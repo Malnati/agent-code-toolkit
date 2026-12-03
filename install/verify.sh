@@ -4,6 +4,23 @@
 # Uso: install/verify.sh [--repo DIR] [--prefix DIR]
 set -eu
 
+if [ "${1-}" != "--toolkit-internal" ]; then
+    case "${1-}" in
+        -h | --help)
+            printf '%s\n' '[LOG] Uso: sh install/verify.sh [--repo DIR] [--prefix DIR]. Próximo passo: informe o checkout ou prefixo a verificar.'
+            exit 0 ;;
+    esac
+    if sh "$0" --toolkit-internal "$@" >/dev/null 2>&1; then
+        printf '%s\n' '[LOG] Inventário e verificações locais conferidos. Próximo passo: rode mcp doctor para conferir os registros do agente.'
+        exit 0
+    else
+        status=$?
+        printf '[ERRO] Verificação local falhou (código %s). Próximo passo: execute python3 scripts/build-inventory.py --check e confira o prefixo informado.\n' "$status" >&2
+        exit "$status"
+    fi
+fi
+shift
+
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 PREFIX="${PREFIX:-$HOME/.local}"
@@ -54,20 +71,10 @@ echo "== self-test do guard MANTIS =="
 python3 -B "$REPO_ROOT/packages/mantis-guard/hook/mantis_repo_guard.py" --self-test || failures=$((failures + 1))
 
 echo "== inventario reproduzivel =="
-tmp=$(mktemp "${TMPDIR:-/tmp}/inventory.XXXXXX")
-cp "$REPO_ROOT/manifest/inventory.json" "$tmp" 2>/dev/null || true
-if [ "$(python3 -B "$REPO_ROOT/scripts/build-inventory.py" >/dev/null 2>&1; echo $?)" -eq 0 ]; then
-    if [ -f "$tmp" ] && ! cmp -s "$tmp" "$REPO_ROOT/manifest/inventory.json"; then
-        echo "FALHA: manifest/inventory.json nao corresponde aos arquivos atuais"
-        failures=$((failures + 1))
-    else
-        echo "OK    inventario reproduzivel"
-    fi
-else
-    echo "FALHA: build-inventory.py falhou"
+if ! python3 -B "$REPO_ROOT/scripts/build-inventory.py" --check >/dev/null 2>&1; then
+    echo "[ERRO] Inventário divergente. Próximo passo: regenere com python3 scripts/build-inventory.py."
     failures=$((failures + 1))
 fi
-rm -f "$tmp"
 
 if [ -d "$PREFIX/lib/agent-code-toolkit" ]; then
     echo "== instalacao em $PREFIX =="

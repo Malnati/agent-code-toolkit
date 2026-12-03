@@ -16,6 +16,53 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 export REPO_ROOT
 
+# The MCP-only path never installs toolchains or touches hooks.
+if [ "${1-}" = "mcp" ]; then
+    shift
+    exec python3 -B "$SCRIPT_DIR/mcp_install.py" "$@"
+fi
+
+# Keep child output (including dependency- and hook-controlled output) off
+# the terminal. The child retains its normal exit status and errexit behavior.
+if [ "${1-}" != "--toolkit-internal" ]; then
+    picked=${1:-install}
+    confirmed=0
+    simulate=0
+    for argument do
+        case "$argument" in
+            -h | --help) picked=help ;;
+            --yes | -y) confirmed=1 ;;
+            --dry-run) simulate=1 ;;
+        esac
+    done
+    case "$picked" in
+        help) exec sh "$0" --toolkit-internal help ;;
+        install | upgrade | uninstall)
+            if [ "$confirmed" -eq 0 ] && [ "$simulate" -eq 0 ]; then
+                printf '%s\n' '[AVISO] Nenhum arquivo foi alterado. Próximo passo: revise com --dry-run ou aplique com --yes.' >&2
+                exit 2
+            fi ;;
+        check | doctor) ;;
+        *) printf '%s\n' '[ERRO] Comando inválido. Próximo passo: consulte --help.' >&2; exit 2 ;;
+    esac
+    if sh "$0" --toolkit-internal "$@" >/dev/null 2>&1; then
+        case "$picked:$simulate" in
+            *:1) next='revise a seleção e aplique com --yes' ;;
+            install:* | upgrade:*) next='reinicie o agente e rode doctor' ;;
+            check:*) next='revise o alvo com install --dry-run' ;;
+            uninstall:*) next='reinicie os agentes afetados' ;;
+            *) next='nenhuma ação adicional necessária' ;;
+        esac
+        printf '[LOG] %s concluído. Próximo passo: %s.\n' "$picked" "$next"
+        exit 0
+    else
+        status=$?
+        printf '[ERRO] %s não concluído (código %s). Próximo passo: consulte --help, confira pré-requisitos e repita com --dry-run.\n' "$picked" "$status" >&2
+        exit "$status"
+    fi
+fi
+shift
+
 # shellcheck source=install/lib/common.sh
 . "$REPO_ROOT/install/lib/common.sh"
 # shellcheck source=install/pins.sh
@@ -40,11 +87,12 @@ Comandos:
   doctor      Confere hashes, drift de origem e configuracao.
   upgrade     Reaplica pacotes e configuracao sobre uma instalacao existente.
   uninstall   Remove apenas arquivos e configuracoes gerenciados pelo toolkit.
+  mcp         Inventaria e registra servidores MCP sem instalar hooks.
 
 Opcoes:
   --prefix DIR        Prefixo de instalacao (padrao: ~/.local). Sem sudo.
   --profile NOME      minimal (padrao) ou full.
-  --agents LISTA      Lista CSV: claude,codex,opencode,cursor,copilot,gemini.
+  --agents LISTA      Lista CSV: claude,codex,opencode,cursor,copilot,antigravity.
   --dry-run           Mostra o que seria feito, sem escrever.
   --yes, -y           Nao pede confirmacao.
   -h, --help          Mostra esta ajuda.
@@ -52,6 +100,8 @@ Opcoes:
 Perfis:
   minimal   Similaridade Python/TS, MANTIS Python/TS, ls-lint, ast-grep, ruff, basedpyright.
   full      minimal + servidores MCP ast-grep e serena.
+
+Próximo passo: revise a instalação com install --dry-run, ou consulte mcp --help.
 EOF
 }
 
@@ -158,8 +208,7 @@ cmd_install() {
     log "== agent-code-toolkit install =="
     log "prefixo: $PREFIX | perfil: $PROFILE | agentes: $AGENTS"
     if ! confirm "Aplicar instalacao em $PREFIX?"; then
-        log "cancelado pelo usuario"
-        return 0
+        die "confirmacao explicita ausente" "revise com --dry-run ou aplique com --yes"
     fi
     # Validate selected configurations before copying files or wiring memory.
     saved_dry_run=$DRY_RUN
@@ -204,8 +253,7 @@ cmd_uninstall() {
     log "== agent-code-toolkit uninstall =="
     log "prefixo: $PREFIX | agentes: $AGENTS"
     if ! confirm "Remover a instalacao em $PREFIX?"; then
-        log "cancelado pelo usuario"
-        return 0
+        die "confirmacao explicita ausente" "revise com --dry-run ou aplique com --yes"
     fi
     uninstall_all
     remove_bins
