@@ -3,7 +3,7 @@
 # Nao executar diretamente.
 
 TOOLKIT_PACKAGES="similarity-python similarity-typescript mantis-guard agent-rules config-base deploy-sec-mcp py-deploy-sec-mcp ts-deploy-sec-mcp mcp-python-security"
-TOOLKIT_BINS="analyze-similarity ast-similarity ts-ast-similarity mantis-init mantis-guard code-check"
+TOOLKIT_BINS="analyze-similarity ast-similarity ts-ast-similarity mantis-init mantis-guard code-check toolkit-doctor"
 
 install_packages() {
     safe_prefix_check

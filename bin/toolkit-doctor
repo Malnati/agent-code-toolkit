@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec /bin/sh "$prefix/share/agent-code-toolkit/install/install.sh" doctor \
+    --deployment codex-orca --target-user "$(id -un)" --prefix "$prefix"

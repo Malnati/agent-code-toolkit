@@ -20,14 +20,14 @@ import shutil
 import stat
 import sys
 import tomllib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 if __package__:
     from .mcp_install import external_command
 else:
-    from mcp_install import external_command
+    from mcp_install import external_command  # pyright: ignore[reportImplicitRelativeImport]
 
 BEGIN_MARKER = "<!-- BEGIN agent-code-toolkit -->"
 END_MARKER = "<!-- END agent-code-toolkit -->"
@@ -66,7 +66,7 @@ def _die(message: str, next_step: str) -> int:
 def _backup(path: Path) -> None:
     if not path.is_file():
         return
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     backup = path.with_name(f"{path.name}.bak.{stamp}")
     shutil.copy2(path, backup)
     _log(f"backup: {backup}")
@@ -97,7 +97,7 @@ def _load_json(path: Path) -> dict[str, Any]:
     except ValueError as exc:
         raise ValueError(f"JSON invalido em {path}: {exc}") from exc
     if not isinstance(data, dict):
-        raise ValueError(f"JSON invalido em {path}: a raiz precisa ser objeto")
+        raise TypeError(f"JSON invalido em {path}: a raiz precisa ser objeto")
     return data
 
 
@@ -205,22 +205,57 @@ def _mantis_claude(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> 
     return [path]
 
 
+def _codex_orca_features(path: Path, dry_run: bool) -> None:
+    current = path.read_text(encoding="utf-8") if path.is_file() else ""
+    features = tomllib.loads(current).get("features", {})
+    wanted = {"hooks": True, "code_mode": False, "code_mode_only": False, "shell_snapshot": False}
+    if all(features.get(key) is value for key, value in wanted.items()):
+        return
+
+    lines = current.splitlines()
+    section = next((index for index, line in enumerate(lines) if line.strip() == "[features]"), None)
+    if section is None:
+        lines.extend(["", "[features]"])
+        section = len(lines) - 1
+    end = next((i for i in range(section + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+    for key, value in wanted.items():
+        existing = next(
+            (i for i in range(section + 1, end) if lines[i].partition("=")[0].strip() == key), None,
+        )
+        line = f"{key} = {str(value).lower()}"
+        if existing is None:
+            lines.insert(end, line)
+            end += 1
+        else:
+            lines[existing] = line
+    updated = "\n".join(lines).lstrip("\n") + "\n"
+    if not all(tomllib.loads(updated)["features"].get(key) is value for key, value in wanted.items()):
+        raise ValueError(f"Não foi possível aplicar a política Codex em {path}")
+    _write_text(path, updated, dry_run)
+
+
 def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
     path = home / ".codex" / "hooks.json"
     if uninstall and not path.is_file():
         return [path]
+    restricted = bool(os.environ.get("CODEX_ORCA_MCP_APPROVAL")) and not uninstall
+    if restricted:
+        _codex_orca_features(path.with_name("config.toml"), dry_run)
     data = _load_json(path)
     hooks = data.setdefault("hooks", {})
     for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
         original = list(hooks.get(event, []))
         groups = _strip_managed(original, prefix)
         if not uninstall:
+            command = _guard_command(prefix, phase, "codex")
+            if restricted:
+                command += " --restricted-shell " + shlex.quote(str(prefix / "bin/toolkit-doctor"))
             managed = {
                 "matcher": "",
                 "hooks": [
                     {
                         "type": "command",
-                        "command": _guard_command(prefix, phase, "codex"),
+                        "command": command,
                         "statusMessage": "Valida padroes MANTIS do repositorio",
                         "timeout": 15,
                     }
@@ -434,7 +469,15 @@ def _render_rules(engine: str, home: Path, uninstall: bool, dry_run: bool) -> li
     if uninstall:
         _remove_text_block(path, dry_run)
     else:
-        _upsert_text_block(path, RULES_BODY, dry_run)
+        body = RULES_BODY
+        if engine == "codex" and os.environ.get("CODEX_ORCA_MCP_APPROVAL"):
+            body = body.replace(END_MARKER, (
+                "- O shell desta sessão permite consultas Git e systemd, `toolkit-doctor` e "
+                "`rg -F -- 'texto' README.md` em arquivos explícitos de documentação ou logs.\n"
+                "- Execute testes e alterações Git em um terminal administrativo independente.\n"
+                + END_MARKER
+            ))
+        _upsert_text_block(path, body, dry_run)
     return [path]
 
 
@@ -652,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
             args.uninstall,
             args.dry_run,
         )
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         return _die(str(exc), "corrija o arquivo JSON/TOML manualmente e reexecute o instalador")
     except OSError as exc:
         return _die(

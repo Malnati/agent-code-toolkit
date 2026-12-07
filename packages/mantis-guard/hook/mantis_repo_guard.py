@@ -53,6 +53,7 @@ SHELL_TOOL_NAMES = {
     "bash",
     "run_command",
     "shell",
+    "shell_command",
     "exec_command",
     "run_in_terminal",
     "powershell",
@@ -213,6 +214,117 @@ def _resolve_tool_input(payload: dict[str, Any]) -> dict[str, Any]:
     return fallback
 
 
+RESTRICTED_DENIAL = (
+    "[ERRO] Execução bloqueada pelo perfil Codex/Orca. "
+    "Próximo passo: use o MCP ast-grep para busca estrutural e Serena para navegação semântica. "
+    "Se o MCP estiver indisponível, interrompa a busca e confira o registro com toolkit-doctor. "
+    "Use um terminal administrativo independente para testes e alterações Git."
+)
+
+
+def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> str | None:
+    name = _resolve_tool_name(payload)
+    if name in {"write_stdin", "functions.exec", "functions_exec", "exec", "local_shell",
+                "mcp__serena__execute_shell_command"}:
+        return RESTRICTED_DENIAL
+    args = _resolve_tool_input(payload)
+    if name in WRITE_TOOL_NAMES:
+        paths = [raw_path for raw_path, _ in _extract_write_targets(args)]
+        patch = args.get("patch") or args.get("input") or args.get("command")
+        if isinstance(patch, str):
+            paths.extend(re.findall(r"^\*\*\* Delete File:[ \t]*(.+)$", patch, flags=re.MULTILINE))
+        prefix = doctor.parent.parent.resolve()
+        home = Path.home()
+        protected = {
+            home / ".serena/serena_config.yml",
+            home / ".config/systemd/user/orca-serve.service",
+        }
+        try:
+            for path in paths:
+                target = (cwd / path.strip()).resolve()
+                if (
+                    target.is_relative_to(prefix)
+                    or target in protected
+                    or target.parent.name == ".codex" and target.name in {"config.toml", "hooks.json"}
+                    or "orca-serve.service.d" in target.parts
+                ):
+                    return RESTRICTED_DENIAL
+        except (OSError, RuntimeError):
+            return RESTRICTED_DENIAL
+        return None
+    if name not in SHELL_TOOL_NAMES:
+        return None
+
+    if set(args) - {"command", "cmd", "CommandLine", "workdir", "yield_time_ms",
+                    "max_output_tokens", "login", "tty"}:
+        return RESTRICTED_DENIAL
+    if args.get("tty") or args.get("login"):
+        return RESTRICTED_DENIAL
+    command = args.get("cmd", args.get("command", args.get("CommandLine")))
+    if not isinstance(command, str) or re.search(r"[\x00-\x1f\x7f`$\\<>|&;()*?\[\]{}~#!]", command):
+        return RESTRICTED_DENIAL
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return RESTRICTED_DENIAL
+    if not words:
+        return RESTRICTED_DENIAL
+    executable, *flags = words
+    if executable in {str(doctor), "toolkit-doctor"} and not flags:
+        return None if shutil.which(executable) == str(doctor) else RESTRICTED_DENIAL
+
+    tool = Path(executable).name
+    system_tool = f"/usr/bin/{tool}"
+    if executable not in {tool, system_tool, f"/bin/{tool}"}:
+        return RESTRICTED_DENIAL
+    located = shutil.which(executable)
+    if located is None:
+        return RESTRICTED_DENIAL
+    binary = Path(located).resolve()
+    # Codex prepends its bundled ripgrep to PATH, including in the hook process.
+    bundled_rg = tool == "rg" and binary.match("*/codex-path/rg") and (
+        (binary.parent.parent / "bin/codex").is_file() or (binary.parent.parent / "codex/codex").is_file()
+    )
+    if binary != Path(system_tool) and not bundled_rg:
+        return RESTRICTED_DENIAL
+
+    if tool == "git" and flags in (
+        ["--no-pager", "branch", "--list"], ["branch", "--show-current"], ["remote", "-v"],
+        ["rev-parse", "--show-toplevel"], ["rev-parse", "HEAD"], ["--no-pager", "log", "-1", "--oneline"],
+    ):
+        return None
+    if tool == "systemctl" and flags in (
+        ["--user", "status", "--no-pager", "orca-serve.service"],
+        ["--user", "is-active", "orca-serve.service"],
+        ["--user", "show", "orca-serve.service", "--property=MainPID", "--value"],
+    ):
+        return None
+    if tool == "rg" and os.environ.get("RIPGREP_CONFIG_PATH"):
+        if flags[:1] != ["--no-config"]:
+            return RESTRICTED_DENIAL
+        flags = flags[1:]
+    if tool not in {"rg", "grep"} or len(flags) < 4 or flags[:2] != ["-F", "--"]:
+        return RESTRICTED_DENIAL
+
+    workdir = args.get("workdir", cwd)
+    if not isinstance(workdir, (str, Path)):
+        return RESTRICTED_DENIAL
+    base = cwd / workdir
+    for operand in flags[3:]:
+        if operand.startswith("-"):
+            return RESTRICTED_DENIAL
+        path = base / operand
+        try:
+            resolved = path.resolve(strict=True)
+        except (OSError, RuntimeError):
+            return RESTRICTED_DENIAL
+        if not resolved.is_file() or any(
+            item.suffix.lower() not in {".md", ".rst", ".adoc", ".log"} for item in (path, resolved)
+        ):
+            return RESTRICTED_DENIAL
+    return None
+
+
 def _mcp_preflight(payload: dict[str, Any]) -> str | None:
     if _resolve_tool_name(payload) not in SHELL_TOOL_NAMES:
         return None
@@ -348,6 +460,7 @@ def _run_subprocess(
             capture_output=True,
             text=True,
             timeout=TIMEOUT_SECONDS,
+            check=False,
         )
         return proc.returncode, proc.stdout, proc.stderr
     except subprocess.TimeoutExpired:
@@ -652,6 +765,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--phase", choices=("pre", "post"), default="pre")
     parser.add_argument("--format", choices=("stderr", "cursor", "codex", "copilot", "antigravity"), default="stderr")
     parser.add_argument("--cwd", default="")
+    parser.add_argument("--restricted-shell", type=Path, metavar="DOCTOR")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args(argv)
 
@@ -694,7 +808,16 @@ def main(argv: list[str] | None = None) -> int:
     cwd_str = args.cwd or str(payload.get("cwd") or "") or os.getcwd()
     cwd = Path(cwd_str)
 
-    err_msg = (_mcp_preflight(payload) or _handle_pre(payload, cwd)) if args.phase == "pre" else _handle_post(payload, cwd)
+    if args.phase == "pre":
+        error = (
+            _restricted_preflight(payload, cwd, args.restricted_shell)
+            if args.restricted_shell else _mcp_preflight(payload)
+        )
+        err_msg = error or _handle_pre(payload, cwd)
+    elif args.restricted_shell and _resolve_tool_name(payload) in SHELL_TOOL_NAMES:
+        err_msg = None
+    else:
+        err_msg = _handle_post(payload, cwd)
     return _emit_decision(fmt=args.format, phase=args.phase, error_message=err_msg)
 
 

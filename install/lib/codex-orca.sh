@@ -87,10 +87,10 @@ deployment_doctor() {
         fi
     done
     python3 -B "$SCRIPT_DIR/verify.py" --prefix "$deployment_prefix" || result=1
-    log "== Hooks MANTIS e políticas =="
-    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" || result=1
-    log "== MCPs ast-grep e Serena =="
+    log "== Registro dos MCPs ast-grep e Serena =="
     deployment_mcp doctor --require-ready || result=1
+    log "== Hooks, prontidão dos MCPs e PATH do Orca =="
+    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" || result=1
     if need_cmd codex; then
         codex mcp list >/dev/null || result=1
     fi
@@ -102,6 +102,23 @@ deployment_doctor() {
         result=1
     fi
     return "$result"
+}
+
+deployment_serena() {
+    runtime=$(python3 -B - "$SCRIPT_DIR" "$REPO_ROOT" "$deployment_prefix" <<'PYTHON'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from mcp_dependencies import location, ready, requirements
+
+path = location(Path(sys.argv[3]), requirements(Path(sys.argv[2]), "serena"))
+if not ready(path, "serena"):
+    sys.exit("Runtime Serena ausente. Aplique primeiro o perfil codex-orca.")
+print(path / "venv/bin/python")
+PYTHON
+    )
+    "$runtime" -B "$SCRIPT_DIR/codex-orca-serena.py" "$deployment_prefix" "$@"
 }
 
 deployment_user() {
@@ -118,6 +135,9 @@ deployment_user() {
         else
             "$deployment_prefix/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template"
         fi
+        if [ "$deployment_template" = python ] && [ "$deployment_dry" = 0 ]; then
+            deployment_serena "$checkout"
+        fi
         return
     fi
     if [ "$deployment_action" = doctor ]; then
@@ -133,6 +153,8 @@ deployment_user() {
     CODEX_ORCA_MCP_APPROVAL="$deployment_approval" \
         sh "$SCRIPT_DIR/install.sh" --toolkit-internal "$deployment_action" \
         --prefix "$deployment_prefix" --profile full --agents codex --yes
+    deployment_serena
+    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" --trust-installed-hooks
     for target in "$HOME/.codex" "$HOME/.config/orca"; do
         mkdir -p "$target"
         if [ ! -e "$target/.ls-lint.yml" ] && [ ! -L "$target/.ls-lint.yml" ]; then
@@ -142,12 +164,10 @@ deployment_user() {
     unit=$(systemctl --user show --property=LoadState --value orca-serve.service)
     if [ "$unit" = not-found ]; then
         orca-ide serve service install --command "$(command -v orca-ide)" --bind 127.0.0.1 --refuse-public
-    else
-        environment=$(systemctl --user show --property=Environment --value orca-serve.service)
-        printf '%s\n' "$environment" | python3 -B "$SCRIPT_DIR/codex-orca-service.py" "$deployment_prefix"
-        systemctl --user daemon-reload
-        log "Unidade Orca existente preservada. O PATH atualizado vale na próxima inicialização."
     fi
+    environment=$(systemctl --user show --property=Environment --value orca-serve.service)
+    printf '%s\n' "$environment" | python3 -B "$SCRIPT_DIR/codex-orca-service.py" "$deployment_prefix"
+    systemctl --user daemon-reload
     deployment_doctor
 }
 

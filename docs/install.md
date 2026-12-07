@@ -52,11 +52,30 @@ Use `typescript` para o template TypeScript. O instalador usa `mantis-init`
 no modo `adapt-existing` quando o checkout ainda não tem `.ls-lint.yml`.
 Qualquer política existente é preservada.
 
-Abra uma nova sessão Codex pelo Orca e confira os hooks em `/hooks` e os
-servidores em `/mcp`. O Codex pode pedir aprovação explícita do hook. Use
-`apply_patch` com arquivos descartáveis para testar os nomes permitidos e
-bloqueados pelas políticas do checkout, de `~/.codex` e de
-`~/.config/orca`. Consulte [Integração com agentes](agents.md) para o escopo.
+Serena passa a preferir o BasedPyright do prefixo na descoberta de Python.
+A adesão de um checkout Python corrige a seleção ausente, vazia ou dependente
+do download padrão do Pyright. As opções locais de Serena ficam em
+`~/.serena` e `.serena/`, com a configuração do checkout excluída do Git.
+
+O PreToolUse do perfil restringe comandos de shell a formas de consulta Git
+e systemd, `toolkit-doctor` e buscas por texto literal em arquivos explícitos,
+como `rg -F -- 'MANTIS' README.md`. Execute testes e alterações Git em um
+terminal administrativo independente. Se o MCP estrutural estiver
+indisponível, interrompa a busca e confira o registro com `toolkit-doctor`.
+
+O doctor verifica o registro, a resposta dos dois MCPs, a confiança dos
+hooks gerenciados no Codex e o PATH do processo Orca. Se o PATH do processo
+estiver desatualizado, aguarde o fim das sessões ativas e execute
+`systemctl --user restart orca-serve.service` em um terminal independente.
+Rode o doctor novamente.
+
+No checkout do toolkit registrado como workspace do Orca, execute
+`python3 tests/validate_codex_orca.py` pelo terminal administrativo. O teste
+abre um chat novo e requer evidência no registro Codex de que a tentativa
+de busca estrutural pelo shell foi bloqueada antes da execução. Consulte
+`/hooks` e `/mcp` na sessão nova para diagnóstico. Valide `apply_patch` com
+arquivos descartáveis no checkout, em `~/.codex` e em `~/.config/orca`.
+Consulte [Integração com agentes](agents.md) para o escopo.
 
 ## Instalação portátil
 
