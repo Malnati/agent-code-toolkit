@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 157,
-  "total_bytes": 848581,
+  "total_bytes": 849575,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -323,8 +323,8 @@
     },
     {
       "path": "packages/mantis-guard/hook/mantis_repo_guard.py",
-      "sha256": "247a67c875b11489eb7ca46b388860582fa9912a227e344b5a7ff54cf7c99381",
-      "bytes": 33369,
+      "sha256": "b8d53582c2c6eb15a9316e0de86377e228ccd99822c672d6f7113b17ebea5e2e",
+      "bytes": 34363,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/mantis_repo_guard.py",

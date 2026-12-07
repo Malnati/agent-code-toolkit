@@ -227,10 +227,34 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
     if name in {"write_stdin", "functions.exec", "functions_exec", "exec", "local_shell",
                 "mcp__serena__execute_shell_command"}:
         return RESTRICTED_DENIAL
+    args = _resolve_tool_input(payload)
+    if name in WRITE_TOOL_NAMES:
+        paths = [raw_path for raw_path, _ in _extract_write_targets(args)]
+        patch = args.get("patch") or args.get("input") or args.get("command")
+        if isinstance(patch, str):
+            paths.extend(re.findall(r"^\*\*\* Delete File:[ \t]*(.+)$", patch, flags=re.MULTILINE))
+        prefix = doctor.parent.parent.resolve()
+        home = Path.home()
+        protected = {
+            home / ".serena/serena_config.yml",
+            home / ".config/systemd/user/orca-serve.service",
+        }
+        try:
+            for path in paths:
+                target = (cwd / path.strip()).resolve()
+                if (
+                    target.is_relative_to(prefix)
+                    or target in protected
+                    or target.parent.name == ".codex" and target.name in {"config.toml", "hooks.json"}
+                    or "orca-serve.service.d" in target.parts
+                ):
+                    return RESTRICTED_DENIAL
+        except (OSError, RuntimeError):
+            return RESTRICTED_DENIAL
+        return None
     if name not in SHELL_TOOL_NAMES:
         return None
 
-    args = _resolve_tool_input(payload)
     if set(args) - {"command", "cmd", "CommandLine", "workdir", "yield_time_ms",
                     "max_output_tokens", "login", "tty"}:
         return RESTRICTED_DENIAL
@@ -265,7 +289,6 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
         return RESTRICTED_DENIAL
 
     if tool == "git" and flags in (
-        ["-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--short"],
         ["--no-pager", "branch", "--list"], ["branch", "--show-current"], ["remote", "-v"],
         ["rev-parse", "--show-toplevel"], ["rev-parse", "HEAD"], ["--no-pager", "log", "-1", "--oneline"],
     ):
