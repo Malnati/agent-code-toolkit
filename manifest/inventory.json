@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 155,
-  "total_bytes": 827219,
+  "file_count": 157,
+  "total_bytes": 848581,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -323,8 +323,8 @@
     },
     {
       "path": "packages/mantis-guard/hook/mantis_repo_guard.py",
-      "sha256": "7f3253bda7fe7b2c56e23f48e01f85baece46100a13a68edae6ca375fe5a9078",
-      "bytes": 29213,
+      "sha256": "247a67c875b11489eb7ca46b388860582fa9912a227e344b5a7ff54cf7c99381",
+      "bytes": 33369,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/mantis_repo_guard.py",
@@ -1400,6 +1400,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "bin/toolkit-doctor",
+      "sha256": "096df6f95d59861aa127d3f55dfaecafaccec48d8ff9eab3c000a96839406a87",
+      "bytes": 222,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "bin/toolkit-doctor",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "bin/ts-ast-similarity",
       "sha256": "b5988f739e76ef0e28a6970b75d1d520810d0f3e8e3223e5b5178902979f02a7",
       "bytes": 202,
@@ -1445,11 +1456,22 @@
     },
     {
       "path": "install/codex-orca-doctor.py",
-      "sha256": "8c446443f7808204b5a50d19523a4a7ddd9f0425101a83759e1e2dbfca661fce",
-      "bytes": 1319,
+      "sha256": "baa54969074939b43081a60486390d20db470ddb747e48f6bbc1030c78fc3bd5",
+      "bytes": 7866,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/codex-orca-doctor.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/codex-orca-serena.py",
+      "sha256": "c1180b5ba803c9bf8e1f8bad292d0a50fcc1c01e168e698c3a04d5c8581da114",
+      "bytes": 6362,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/codex-orca-serena.py",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -1489,8 +1511,8 @@
     },
     {
       "path": "install/lib/codex-orca.sh",
-      "sha256": "b28ac74bb5fe43f45641fbfd0cabc036a498c8526e7faae9e93c96dcb155dfc4",
-      "bytes": 12770,
+      "sha256": "85172767bce1e2fb5a0b467c3e07d6cb9cf89791e2bc969bc447d9aae5fb1e99",
+      "bytes": 13479,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-orca.sh",
@@ -1511,8 +1533,8 @@
     },
     {
       "path": "install/lib/packages.sh",
-      "sha256": "9a99e8fe8ff8aad285fe99911d4ce5061b558e90c89622031c8028e8059fc624",
-      "bytes": 2470,
+      "sha256": "a022a7401b652a0f6ae27c1bf047a250d0edd3d1e4fc0bc9bdb25e136b0142cf",
+      "bytes": 2485,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/packages.sh",
@@ -1566,8 +1588,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "f1494457c1e2777a82ecc11c4b6587cbfff275af4ba858c955fc24c912d56d20",
-      "bytes": 24814,
+      "sha256": "d3727c2dd0282202a0eda730bc4efaaff2cc9910881e16c57a448480f905f438",
+      "bytes": 27028,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1643,8 +1665,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "583a3713793a55a172a7886ef014dc9a2a7500e72d11200d32b004943773448a",
-      "bytes": 7862,
+      "sha256": "07f61b56fbee6dfb2e1a7572a801415232ef71ee015043d96a84fd611e1297c3",
+      "bytes": 8999,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
