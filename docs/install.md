@@ -1,5 +1,65 @@
 # Instalacao (macOS e Ubuntu)
 
+## Codex e Orca em servidor Ubuntu
+
+Em Ubuntu 24.04 ou posterior com systemd, use o deployment `codex-orca`.
+Escolha uma conta não root existente. O instalador consulta o cadastro do
+sistema para localizar seu diretório pessoal. O prefixo padrão é
+`~/.local/agent-code-toolkit` da conta-alvo. Use `--prefix` para atualizar
+um prefixo existente em outro subdiretório dessa conta.
+
+```sh
+sh install/install.sh install --deployment codex-orca --target-user dev --dry-run
+sudo sh install/install.sh install --deployment codex-orca --target-user dev \
+  --yes --approve-deps SHA_DO_PLANO
+```
+
+O plano mostra destinos, versões, hashes e a operação de serviço. Gere-o
+como a conta-alvo ou como root, sem baixar artefatos. `install` e `upgrade`
+começam como root para provisionar pacotes do Ubuntu e o gerenciador de
+serviços da conta. Os downloads de runtimes, a configuração e o serviço
+operam como o usuário-alvo. O instalador reaproveita versões compatíveis do
+Codex CLI, Orca Server, Node.js e uv. Para instalações novas, verifica o
+SHA-256 em `manifest/sources.lock`. Python 3.13 para os MCPs vem do uv quando
+ausente. O mesmo hash vale para `upgrade` se a seleção e os destinos
+forem idênticos.
+
+Em instalações novas, a unidade de usuário `orca-serve.service` escuta em
+`127.0.0.1`, com linger habilitado para continuar após logout. Uma unidade
+existente recebe o prefixo no ambiente na próxima inicialização do serviço.
+Faça login no Codex como o usuário-alvo e use `orca-ide pair` quando quiser
+parear um cliente. Em instalações novas com Codex no prefixo, execute
+`<prefixo>/bin/codex login` ou inclua esse diretório no `PATH` do terminal
+administrativo. O serviço novo já inclui o prefixo no ambiente.
+
+Como o usuário-alvo, confira o estado com um ambiente mínimo:
+
+```sh
+env PATH=/usr/bin:/bin sh install/install.sh doctor \
+  --deployment codex-orca --target-user dev
+```
+
+Para aderir um checkout posteriormente, execute como o usuário-alvo:
+
+```sh
+sh install/install.sh install --deployment codex-orca --target-user dev \
+  --repo /caminho/do/checkout --template python --dry-run
+sh install/install.sh install --deployment codex-orca --target-user dev \
+  --repo /caminho/do/checkout --template python --yes
+```
+
+Use `typescript` para o template TypeScript. O instalador usa `mantis-init`
+no modo `adapt-existing` quando o checkout ainda não tem `.ls-lint.yml`.
+Qualquer política existente é preservada.
+
+Abra uma nova sessão Codex pelo Orca e confira os hooks em `/hooks` e os
+servidores em `/mcp`. O Codex pode pedir aprovação explícita do hook. Use
+`apply_patch` com arquivos descartáveis para testar os nomes permitidos e
+bloqueados pelas políticas do checkout, de `~/.codex` e de
+`~/.config/orca`. Consulte [Integração com agentes](agents.md) para o escopo.
+
+## Instalação portátil
+
 Requer Python 3.12+, Node.js 22.18+, npm, uv, curl, tar e unzip.
 Use um prefixo de usuario, sem sudo.
 

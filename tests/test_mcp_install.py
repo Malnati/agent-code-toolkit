@@ -294,6 +294,19 @@ install_share
         self.assertEqual(json.loads(config.read_text()), data)
         self.assertTrue((self.repo / ".cursor/mcp.json").exists())
 
+    def test_codex_preserves_per_tool_approvals(self):
+        opts = ("--scope", "user", "--agents", "codex", "--servers", "serena")
+        self.assert_success(self.cli("install", *opts, "--yes"))
+        config = self.home / ".codex/config.toml"
+        marker = "# agent-code-toolkit MCP serena end"
+        approval = '[mcp_servers."serena".tools.serena_repl]\napproval_mode = "approve"\n'
+        config.write_text(config.read_text().replace(marker, approval + marker))
+        before = config.read_bytes()
+        self.assert_success(self.cli("doctor", *opts))
+        self.assert_refused(self.cli("doctor", *opts, "--require-ready"), "Dependências MCP ausentes")
+        self.assert_success(self.cli("install", *opts, "--yes"))
+        self.assertEqual(config.read_bytes(), before)
+
     def test_jsonc_comments_and_open_code_v1(self):
         config = self.repo / "opencode.jsonc"
         config.write_text('{\n  // Keep this comment\n  "mcp": {"unmanaged": {"type":"local","command":["manual"],},},\n}\n')

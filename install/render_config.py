@@ -212,21 +212,26 @@ def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> l
     data = _load_json(path)
     hooks = data.setdefault("hooks", {})
     for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
-        groups = _strip_managed(list(hooks.get(event, [])), prefix)
+        original = list(hooks.get(event, []))
+        groups = _strip_managed(original, prefix)
         if not uninstall:
-            groups.append(
-                {
-                    "matcher": "",
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": _guard_command(prefix, phase, "codex"),
-                            "statusMessage": "Valida padroes MANTIS do repositorio",
-                            "timeout": 15,
-                        }
-                    ],
-                }
-            )
+            managed = {
+                "matcher": "",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": _guard_command(prefix, phase, "codex"),
+                        "statusMessage": "Valida padroes MANTIS do repositorio",
+                        "timeout": 15,
+                    }
+                ],
+            }
+            if managed in original:
+                # Orca can add its own hooks after the MANTIS group.
+                index = original.index(managed)
+                groups.insert(len(_strip_managed(original[:index], prefix)), managed)
+            else:
+                groups.append(managed)
         hooks[event] = groups
     _write_json(path, data, dry_run)
     return [path]

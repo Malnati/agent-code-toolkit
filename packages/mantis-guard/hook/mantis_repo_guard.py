@@ -271,7 +271,7 @@ def _extract_write_targets(tool_input: dict[str, Any]) -> list[tuple[str, str | 
             targets.append((val.strip(), content_val))
             break
 
-    patch_text = tool_input.get("patch") or tool_input.get("input")
+    patch_text = tool_input.get("patch") or tool_input.get("input") or tool_input.get("command")
     if isinstance(patch_text, str) and "*** " in patch_text:
         for match in PATCH_PATH_RE.finditer(patch_text):
             dest = match.group(1).strip()
@@ -535,49 +535,27 @@ def _handle_pre(payload: dict[str, Any], cwd: Path) -> str | None:
     else:
         return None
 
-    probe_path = cwd
-    if write_targets:
-        first = Path(write_targets[0][0])
-        probe_path = first if first.is_absolute() else cwd / first
-    elif shell_targets:
-        first = Path(shell_targets[0][0])
-        probe_path = first if first.is_absolute() else cwd / first
+    by_root: dict[Path, list[tuple[Path, bool, str | None]]] = {}
+    for raw_path, is_dir, content in (
+        [(path, False, text) for path, text in write_targets]
+        + [(path, directory, None) for path, directory in shell_targets]
+    ):
+        target = (cwd / raw_path).resolve()
+        root = _find_repo_root(target)
+        if root is not None:
+            by_root.setdefault(root, []).append((target.relative_to(root), is_dir, content))
 
-    repo_root = _find_repo_root(probe_path) or _find_repo_root(cwd)
-    if repo_root is None:
-        return None
-
-    rel_checks: list[tuple[Path, bool]] = []
-    py_contents: list[tuple[Path, str]] = []
-    ts_contents: list[tuple[Path, str]] = []
-
-    for raw_path, content in write_targets:
-        rel = _to_repo_relative(raw_path, cwd, repo_root)
-        if rel is not None:
-            rel_checks.append((rel, False))
-            if content is not None and rel.suffix == ".py":
-                py_contents.append((rel, content))
-            elif content is not None and rel.suffix in TYPESCRIPT_SUFFIXES:
-                ts_contents.append((rel, content))
-
-    for raw_path, is_dir in shell_targets:
-        rel = _to_repo_relative(raw_path, cwd, repo_root)
-        if rel is not None:
-            rel_checks.append((rel, is_dir))
-
-    err_msg = _validate_paths_with_shadow_ls_lint(repo_root, rel_checks)
-    if err_msg is not None:
-        return err_msg
-
-    for rel, content in py_contents:
-        err_msg = _validate_python_stdin_with_ruff(repo_root, rel, content)
-        if err_msg is not None:
-            return err_msg
-
-    for rel, content in ts_contents:
-        err_msg = _validate_typescript_stdin_with_prettier(repo_root, rel, content)
-        if err_msg is not None:
-            return err_msg
+    for root, targets in by_root.items():
+        error = _validate_paths_with_shadow_ls_lint(root, [(path, directory) for path, directory, _ in targets])
+        if error is not None:
+            return error
+        for path, _, content in targets:
+            if content is not None:
+                error = _validate_python_stdin_with_ruff(root, path, content)
+                if error is None:
+                    error = _validate_typescript_stdin_with_prettier(root, path, content)
+                if error is not None:
+                    return error
     return None
 
 
@@ -588,15 +566,17 @@ def _handle_post(payload: dict[str, Any], cwd: Path) -> str | None:
         return None
 
     write_targets = _extract_write_targets(tool_input) if tool_name in WRITE_TOOL_NAMES else []
-    probe_path = cwd
-    if write_targets:
-        first = Path(write_targets[0][0])
-        probe_path = first if first.is_absolute() else cwd / first
+    roots = {_find_repo_root((cwd / path).resolve()) for path, _ in write_targets}
+    if not write_targets:
+        roots.add(_find_repo_root(cwd))
+    for root in sorted(root for root in roots if root is not None):
+        error = _validate_post_write(root, cwd, write_targets)
+        if error is not None:
+            return error
+    return None
 
-    repo_root = _find_repo_root(probe_path) or _find_repo_root(cwd)
-    if repo_root is None:
-        return None
 
+def _validate_post_write(repo_root: Path, cwd: Path, write_targets: list[tuple[str, str | None]]) -> str | None:
     ls_lint_bin = shutil.which("ls-lint")
     if not ls_lint_bin:
         return _format_error(

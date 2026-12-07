@@ -22,6 +22,23 @@ if [ "${1-}" = "mcp" ]; then
     exec python3 -B "$SCRIPT_DIR/mcp_install.py" "$@"
 fi
 
+for option do
+    case "$option" in
+        --deployment | --codex-orca-user)
+            . "$SCRIPT_DIR/lib/common.sh"
+            . "$SCRIPT_DIR/pins.sh"
+            . "$SCRIPT_DIR/lib/codex-orca.sh"
+            if [ "${1-}" = --codex-orca-user ]; then
+                shift
+                codex_orca_as_user "$@"
+            else
+                codex_orca "$@"
+            fi
+            exit
+            ;;
+    esac
+done
+
 # Keep child output (including dependency- and hook-controlled output) off
 # the terminal. The child retains its normal exit status and errexit behavior.
 if [ "${1-}" != "--toolkit-internal" ]; then
@@ -93,6 +110,11 @@ Opcoes:
   --prefix DIR        Prefixo de instalacao (padrao: ~/.local). Sem sudo.
   --profile NOME      minimal (padrao) ou full.
   --agents LISTA      Lista CSV: claude,codex,opencode,cursor,copilot,antigravity.
+  --deployment codex-orca --target-user USUARIO
+                      Ubuntu headless com Codex e Orca. Veja docs/install.md.
+  --repo DIR --template python|typescript
+                      Adesão de checkout ao MANTIS no deployment codex-orca.
+  --approve-deps SHA  Aplica o plano de dependências MCP revisado.
   --dry-run           Mostra o que seria feito, sem escrever.
   --yes, -y           Nao pede confirmacao.
   -h, --help          Mostra esta ajuda.
@@ -272,6 +294,8 @@ main() {
         shift
     fi
     parse_common_args "$@"
+    PATH="$PREFIX/bin:$PATH"
+    export PATH
     if [ "$INSTALL_SHOW_HELP" -eq 1 ]; then
         usage
         return 0

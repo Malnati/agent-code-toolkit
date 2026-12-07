@@ -530,6 +530,44 @@ class ToolkitTests(unittest.TestCase):
             )
             self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
 
+    def test_codex_patch_checks_repository_and_global_destinations(self) -> None:
+        if shutil.which("ls-lint") is None:
+            self.skipTest("ls-lint ausente no PATH")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            repo = home / "repo"
+            codex = home / ".codex"
+            orca = home / ".config/orca"
+            for path in (repo, codex, orca):
+                path.mkdir(parents=True)
+            (repo / ".git").mkdir()
+            (repo / ".ls-lint.yml").write_text("ls:\n  .json: kebab-case\n", encoding="utf-8")
+            assets = REPO / "install/assets/codex-orca"
+            for root in (codex, orca):
+                shutil.copyfile(assets / f"{root.name}.ls-lint.yml", root / ".ls-lint.yml")
+            paths = [repo / "valid-name.json", codex / "AGENTS.md", orca / "valid-name.json"]
+
+            def policy_denies(targets: list[Path]) -> bool:
+                body = "".join(f"*** Add File: {path}\n+fixture\n" for path in targets)
+                payload = json.dumps({
+                    "tool_name": "apply_patch",
+                    "tool_input": {"command": f"*** Begin Patch\n{body}*** End Patch\n"},
+                })
+                decision = subprocess.run(
+                    [sys.executable, "-B", str(GUARD), "--format", "codex"],
+                    input=payload, capture_output=True, text=True, cwd=repo, check=True,
+                )
+                output = json.loads(decision.stdout).get("hookSpecificOutput", {})
+                return output.get("permissionDecision") == "deny"
+
+            self.assertFalse(policy_denies(paths))
+            for good in paths:
+                bad = good.with_name(f"Bad_Name{good.suffix}")
+                with self.subTest(path=bad):
+                    self.assertTrue(policy_denies([*paths, bad]))
+                    self.assertFalse(bad.exists())
+            self.assertFalse(policy_denies([codex / "sessions/Runtime_Name.json"]))
+
     @unittest.skipUnless(os.environ.get("RUN_SIMILARITY") == "1", "RUN_SIMILARITY != 1")
     def test_similarity_python_fixture(self) -> None:
         fixture = REPO / "tests" / "fixtures" / "similarity"
