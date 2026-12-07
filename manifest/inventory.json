@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 130,
-  "total_bytes": 549512,
+  "file_count": 150,
+  "total_bytes": 803150,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -69,6 +69,19 @@
       "mode": "pin",
       "url": "https://pypi.org/project/basedpyright/1.40.2/",
       "license": "MIT"
+    },
+    {
+      "name": "trivy",
+      "version": "0.77.0",
+      "mode": "pin+hash",
+      "url": "https://github.com/aquasecurity/trivy/releases/tag/v0.77.0",
+      "assets": {
+        "darwin-arm64": "83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5",
+        "darwin-amd64": "80418b41b3371b2013a28d438f6051e0d430ba6619a71efb4bcb423b367fdfd7",
+        "linux-arm64": "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595",
+        "linux-amd64": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+      },
+      "license": "Apache-2.0"
     }
   ],
   "files": [
@@ -568,6 +581,160 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/mcp-python-security/pyproject.toml",
+      "sha256": "2fdb60eb15f74ee380c54e4a045c68508ffe25dea8d622a45ed201c65d16b901",
+      "bytes": 556,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/pyproject.toml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/__init__.py",
+      "sha256": "eb8d74ac8109b05b524c2424fd8d49e6e43c461fa4c6188c04866fa6ef05259f",
+      "bytes": 56,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/__init__.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/ast-grep.yml",
+      "sha256": "329f05cc3da607f4a42fc716fe10c70a97a0f45836356b7c56943f9071175085",
+      "bytes": 20,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/ast-grep.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/findings.py",
+      "sha256": "4d877b427152d780ab3703c66f982b1226e2ebcdcba72fa193978b29ed0b847a",
+      "bytes": 4546,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/findings.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/rules/path.yml",
+      "sha256": "293d6292ed21a71dc0cae8a80412b547ff2e11eecd3b6235ceb128f8da1b0dd9",
+      "bytes": 208,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/rules/path.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/rules/sql.yml",
+      "sha256": "d66fd1215e77193e1979a60857a686ddef8d3e4a7ed03b02f85357db5297a27e",
+      "bytes": 236,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/rules/sql.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/rules/yaml.yml",
+      "sha256": "5760b3f0bca6d79f25384a3b02de06caf3207bd62aa91b22aff7d0dec0202faf",
+      "bytes": 227,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/rules/yaml.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/scanner.toml",
+      "sha256": "bbd62d64a24d31250d3604e234b97840dec3ff2a4ffe5674d803aee19ab741a6",
+      "bytes": 45,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/scanner.toml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/scanners.py",
+      "sha256": "6c5ed23b2fcfa0ce946552d5e0f6b3d496b8ef479434ce98af2f1aa38ec4972a",
+      "bytes": 9242,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/scanners.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/server.py",
+      "sha256": "9e2a07d811ea7874872f65e8bd34ca7407ef370fa5bffbed5a80812efbfb9a10",
+      "bytes": 5327,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/server.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/src/mcp_python_security/workspace.py",
+      "sha256": "8d2719d5025d65bbab6e41dfba9066b6bf9f671a680b28baf7a91575af02c1be",
+      "bytes": 3514,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/src/mcp_python_security/workspace.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/tests/fixtures/unsafe.txt",
+      "sha256": "8ef9847a34cf279816f7f36535fda54a3e5a07d0f8580679a2cb67b717751820",
+      "bytes": 328,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/tests/fixtures/unsafe.txt",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/tests/test_security.py",
+      "sha256": "dd2a28f906d804deab928d7648483032119b43ca73bbfcf1ebc8967c8cf04bbf",
+      "bytes": 5956,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/tests/test_security.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mcp-python-security/uv.lock",
+      "sha256": "b0c975a74a9d292a8e1b99822d06c263113b0b65c6721d863abdc6e963342038",
+      "bytes": 211355,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mcp-python-security/uv.lock",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "packages/py-deploy-sec-mcp/.containerignore",
       "sha256": "c730da6bce16eefc44b2d1f1343ac98d23422f90b1715c9d63483310abe55cf4",
       "bytes": 42,
@@ -602,8 +769,8 @@
     },
     {
       "path": "packages/py-deploy-sec-mcp/gate.py",
-      "sha256": "1a86d2d4a1fbc0e5021f23280052d9805204f0db509940d6949c617da5452539",
-      "bytes": 19637,
+      "sha256": "f7504ab41c91fe600d30e6cbfc4715b1842f5e2f00940a22fa5579c432b8eadb",
+      "bytes": 19647,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/py-deploy-sec-mcp/gate.py",
@@ -635,8 +802,8 @@
     },
     {
       "path": "packages/py-deploy-sec-mcp/server.py",
-      "sha256": "d320d5ccb95e0c68a6963ecc861888f36274aa93595d2c305235a3a85f894134",
-      "bytes": 5102,
+      "sha256": "2b03af06298b64028fb68d90c0851826d9e620e557cb14b8f02b08fd8a73d684",
+      "bytes": 5106,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/py-deploy-sec-mcp/server.py",
@@ -1218,8 +1385,8 @@
     },
     {
       "path": "install/lib/common.sh",
-      "sha256": "e30c4a865c795ef95b0ae8f7a31987f7683683bfd43a7184667d8d9159e265aa",
-      "bytes": 5801,
+      "sha256": "503f8e845f7427e46cbe796425858b6d972de76bb81d93d5285d253739709dd4",
+      "bytes": 5883,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/common.sh",
@@ -1229,8 +1396,8 @@
     },
     {
       "path": "install/lib/packages.sh",
-      "sha256": "89f5fb01ca589f085ad90186894749719595425a3246f1eaecde390109b43dba",
-      "bytes": 2450,
+      "sha256": "9a99e8fe8ff8aad285fe99911d4ce5061b558e90c89622031c8028e8059fc624",
+      "bytes": 2470,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/packages.sh",
@@ -1273,8 +1440,8 @@
     },
     {
       "path": "install/pins.sh",
-      "sha256": "2d7faaa95ae38e73b723ad9ac7f345d7befb6873f0714d1f125332b67aa095c3",
-      "bytes": 1200,
+      "sha256": "303697134dcb6faacc6085d97580c1ecc4167df89f0c8dac429747364199e5af",
+      "bytes": 1582,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/pins.sh",
@@ -1317,8 +1484,8 @@
     },
     {
       "path": "docs/Prompt-seguranca-estatica-offline-python-via-mcp.md",
-      "sha256": "97f365a024699b9a8211b264aa898d8c2cdaf15ca74a793f2c9c13ce77bb46e4",
-      "bytes": 13833,
+      "sha256": "eb944496a3262b270a0b74038709432780a56b3f0f593a782cad0fa6d9650a1e",
+      "bytes": 14182,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/Prompt-seguranca-estatica-offline-python-via-mcp.md",
@@ -1415,6 +1582,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "docs/python-security.md",
+      "sha256": "bc0c3f7d119123385e5d2e22360914abbd0dd4d5b4b2118a6e09be2b50651488",
+      "bytes": 4905,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/python-security.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "docs/sources.md",
       "sha256": "5bd9bccdd1c3ee8b02845eb8a5b276929cf3ce61ce136fbd3f0da3384715042c",
       "bytes": 613,
@@ -1438,8 +1616,8 @@
     },
     {
       "path": "scripts/build-inventory.py",
-      "sha256": "120307afbcff7b5625ee3fa517062e31a8d7849db2e3149b66c76e55a469eb45",
-      "bytes": 4809,
+      "sha256": "c69a43907cb2071cd1403ce69afbc632112d4e76840f97fe7ed66d91b7dd0a1a",
+      "bytes": 4997,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/build-inventory.py",
@@ -1448,12 +1626,67 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "scripts/check-python-security.sh",
+      "sha256": "a77a65bf206c0879dbb554d2a9ea6b35c6e08be7ba276ec9a3f3d4d31f32f619",
+      "bytes": 337,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/check-python-security.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "scripts/setup-python-security-tools.sh",
+      "sha256": "6d478e025201085090d5db7c31392b3bc1493a03ed58d81715f8c753dcd2dec1",
+      "bytes": 1839,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/setup-python-security-tools.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "README.md",
-      "sha256": "3997ad9618c7e943b6e4c7aeea86a9a77ef6c0585bf01d6b455a69637cf2709a",
-      "bytes": 4022,
+      "sha256": "f74300378b262f2eccf2d0cce4431e405be16b41739b8bce7b09e049ffb8351d",
+      "bytes": 4424,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "2ddef8441e0b791d3934fcc8df7de8a55c4c41276043384f1fd2b9270e749004",
+      "bytes": 573,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "AGENTS.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": ".pre-commit-config.yaml",
+      "sha256": "98dcda975e38736091ea8809596dd8daae809c04924f9f8e241ae9890c88ac5e",
+      "bytes": 349,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": ".pre-commit-config.yaml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": ".github/workflows/python-security.yml",
+      "sha256": "23b5e2ac5cf113532c3392fecf0f5f3deac712b3b3cc394f11f3e1cce22f1fe0",
+      "bytes": 1146,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": ".github/workflows/python-security.yml",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -1471,8 +1704,8 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "92cfea05997d006cdf3af1b5259292181c39ade0a65163047f40bf4e22b09d2d",
-      "bytes": 1138,
+      "sha256": "b8bd7a1f4da674a2f57c4b9699441c4f3e174e846ee2ceb17d9fcf2d10cddea9",
+      "bytes": 1988,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "THIRD_PARTY_NOTICES.md",
@@ -1482,8 +1715,8 @@
     },
     {
       "path": "manifest/sources.lock",
-      "sha256": "ed6ccda7cf8d7840ca2cbb0011e7c3beb9fdc912e30031009d8031e34e8e7f16",
-      "bytes": 2404,
+      "sha256": "098eb7653e01490692ef2f200a6f5861cd7e1e7056935ed7e7f00aeebbecdd26",
+      "bytes": 2990,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "manifest/sources.lock",

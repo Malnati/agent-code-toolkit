@@ -1,0 +1,8 @@
+id: PY_SQL_DYNAMIC
+language: Python
+severity: error
+message: Use parâmetros do driver para construir a consulta SQL.
+rule:
+  any:
+    - pattern: $CURSOR.execute($LEFT + $RIGHT)
+    - pattern: $CURSOR.executemany($LEFT + $RIGHT, $ROWS)

@@ -1,0 +1,8 @@
+id: PY_PATH_INPUT
+language: Python
+severity: error
+message: Valide o caminho resolvido contra o diretório autorizado.
+rule:
+  any:
+    - pattern: open(input($$$PROMPT))
+    - pattern: Path(input($$$PROMPT))

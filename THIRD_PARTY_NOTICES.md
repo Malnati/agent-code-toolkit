@@ -16,5 +16,19 @@ Package managers and upstream distributions retain their own license notices.
 | ruff | https://github.com/astral-sh/ruff | MIT |
 | basedpyright | https://github.com/DetachHead/basedpyright | MIT and upstream notices |
 
+| MCP Python SDK | https://github.com/modelcontextprotocol/python-sdk | MIT |
+| Bandit | https://github.com/PyCQA/bandit | Apache-2.0 |
+| detect-secrets | https://github.com/Yelp/detect-secrets | Apache-2.0 |
+| Trivy | https://github.com/aquasecurity/trivy | Apache-2.0 |
+| packaging | https://github.com/pypa/packaging | Apache-2.0 or BSD-2-Clause |
+| pytest (tests) | https://github.com/pytest-dev/pytest | MIT |
+
+The toolkit accepts free and open-source licenses that permit use and
+redistribution without mandatory royalties. Check the terms of the actual
+distribution, including transitive dependencies, rules and data. Preserve
+required notices and license texts, and meet any source availability or other
+copyleft obligations. The security package's dependencies include
+typing-extensions (PSF-2.0), Pygments (BSD-2-Clause) and cffi (MIT-0).
+
 Versions and available integrity hashes are recorded in manifest/sources.lock,
 install/pins.sh and package lockfiles. Review upstream licenses when upgrading.

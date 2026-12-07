@@ -9,7 +9,7 @@ from typing import Annotated
 from pydantic import Field, StrictBool
 
 from gate import (Gate, Plan, Runner, Receipt, Verdict, ROOT, POLICY,
-                  SAST, PYSA, SCA, SECRETS, IAC, validate_snapshot, write_json)
+                  SAST, PYSA, SCA, LEAK_SCAN, IAC, validate_snapshot, write_json)
 
 Relative = Annotated[str, Field(strict=True, min_length=1, max_length=512)]
 Version = Annotated[str, Field(strict=True, pattern=r"^[A-Za-z0-9_.-]{1,96}$")]
@@ -58,7 +58,7 @@ def serve(gate: Gate):
     @mcp.tool()
     def scan_release_secrets(subpath: Relative = ".", scan_git_history: StrictBool = False) -> Receipt:
         """Scan the entire release, plus trusted history when configured."""
-        return gate.scan(SECRETS, subpath, scan_git_history)
+        return gate.scan(LEAK_SCAN, subpath, scan_git_history)
 
     @mcp.tool()
     def verify_deploy_iac(iac_path: Relative) -> Receipt:

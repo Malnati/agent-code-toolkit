@@ -66,6 +66,19 @@
       "mode": "pin",
       "url": "https://pypi.org/project/basedpyright/1.40.2/",
       "license": "MIT"
+    },
+    {
+      "name": "trivy",
+      "version": "0.77.0",
+      "mode": "pin+hash",
+      "url": "https://github.com/aquasecurity/trivy/releases/tag/v0.77.0",
+      "assets": {
+        "darwin-arm64": "83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5",
+        "darwin-amd64": "80418b41b3371b2013a28d438f6051e0d430ba6619a71efb4bcb423b367fdfd7",
+        "linux-arm64": "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595",
+        "linux-amd64": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+      },
+      "license": "Apache-2.0"
     }
   ]
 }

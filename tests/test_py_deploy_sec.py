@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/py-deploy-sec-mcp"))
-from gate import Gate, Plan, Runner, SECRETS, checked_path, findings, validate_snapshot
+from gate import Gate, Plan, Runner, LEAK_SCAN, checked_path, findings, validate_snapshot
 from launch import invocation
 
 
@@ -69,8 +69,9 @@ class SecurityContract(unittest.TestCase):
         self.assertEqual(gate.evaluate("r1", ids)["verdict"], "BLOCK")
 
     def test_secret_report_is_reconstructed(self):
-        report = [{"RuleID": "fixture", "Secret": "private-marker", "File": "private-marker",
-                   "Match": "private-marker", "Message": "private-marker"}]
+        marker = "private-marker"
+        report = [{"RuleID": "fixture", "Secret": marker, "File": marker,
+                   "Match": marker, "Message": marker}]
         self.assertEqual(findings("gitleaks", report), [("fixture", True)])
         for malformed in ({}, [{"Secret": "x"}]):
             with self.assertRaises((ValueError, KeyError)):
@@ -84,7 +85,8 @@ class SecurityContract(unittest.TestCase):
                 self.assertFalse(kw["shell"])
                 self.assertNotIn("PYTHONPATH", kw["env"])
                 report = Path(args[-1])
-                report.write_text(json.dumps([{"RuleID": "fixture", "Secret": "private-marker"}]))
+                marker = "private-marker"
+                report.write_text(json.dumps([{"RuleID": "fixture", "Secret": marker}]))
                 return 17
             runner = Runner(root, launch)
             result = runner.run("gitleaks", ["dir", "/workspace"], (0, 17), report=True)
@@ -112,7 +114,7 @@ class SecurityContract(unittest.TestCase):
                     return code
                 plan = Plan("lab", ".", "requirements.txt", "deploy", False, False, False, False)
                 gate = Gate(plan, Runner(root, launch))
-                self.assertEqual(gate.engines(SECRETS)[0]["status"], expected)
+                self.assertEqual(gate.engines(LEAK_SCAN)[0]["status"], expected)
 
     def test_dependency_coverage(self):
         good = {"SchemaVersion": 2, "Results": [{"Type": "pip", "Packages": [{"Name": "x"}],
