@@ -1,0 +1,15 @@
+import pickle
+import subprocess
+from pathlib import Path
+
+import yaml
+
+
+def review(cursor, payload):
+    exec(payload)
+    eval(payload)
+    subprocess.run(payload, shell=True)
+    pickle.loads(payload)
+    yaml.load(payload, Loader=yaml.Loader)
+    cursor.execute("SELECT * FROM users WHERE id = " + payload)
+    Path(input())

@@ -26,6 +26,9 @@ SCAN_ROOTS = (
     "docs",
     "scripts",
     "README.md",
+    "AGENTS.md",
+    ".pre-commit-config.yaml",
+    ".github/workflows/python-security.yml",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "manifest/sources.lock",
@@ -53,6 +56,9 @@ FORBIDDEN_GLOBS = (
 )
 FORBIDDEN_PARTS = (
     "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
     ".git",
     ".venv",
     "venv",
@@ -87,6 +93,7 @@ def main() -> int:
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     vendored = {item["alias"]: item for item in sources.get("vendored_sources", [])}
 
+    classification = "no-secrets"
     errors: list[str] = []
     files: list[dict[str, str | int]] = []
     for root_name in SCAN_ROOTS:
@@ -117,7 +124,7 @@ def main() -> int:
                     "source_path": source_path,
                     "source_commit": source.get("commit", ""),
                     "license": source["license"],
-                    "secret_safety": "no-secrets",
+                    "secret_safety": classification,
                 }
             )
 

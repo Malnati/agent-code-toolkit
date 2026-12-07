@@ -19,11 +19,11 @@ Esse servidor MCP será consumido diretamente por agentes de IA (como Claude Cod
 
 Inspecionar a estrutura atual de diretórios, arquivos de configuração (`pyproject.toml`, `.pre-commit-config.yaml`, pipelines de CI/CD, servidores MCP existentes, hooks e contratos AGENTS.md / CLAUDE.md) para reaproveitar padrões, bibliotecas, schemas e convenções já estabelecidas.
 
-## **2\. Stack de Segurança Estática Python 100% Offline e Licenciamento Permissivo**
+## **2\. Stack de Segurança Estática Python 100% Offline e Licenciamento Livre**
 
-Integrar exclusivamente ferramentas open-source com licenças desimpedidas (MIT, Apache-2.0, BSD-3-Clause, MPL-2.0) e execução estritamente local sem chamadas a APIs externas ou telemetria na nuvem:
+Usar ferramentas livres e de código aberto que permitam uso, inclusive comercial, e redistribuição sem pagamento obrigatório de royalties. MIT, Apache-2.0, BSD, MPL, PSF e LGPL são exemplos. Licenças com copyleft são elegíveis quando a integração e a distribuição atendem às suas obrigações. Verificar também as regras, dependências transitivas e dados efetivamente distribuídos, incluindo os avisos e o código-fonte exigidos. A execução é estritamente local, sem APIs externas ou telemetria na nuvem:
 
-* **SAST e Linting de Segurança:** Ruff (regras flake8-bandit `S`, `ASYNC`, `PTH`, `TID`), Bandit e Opengrep (motor SAST open-source com regras YAML sob licença MIT/permissiva, evitando regras sob restrição Commons Clause/ELv2).  
+* **SAST e Linting de Segurança:** Ruff (regras flake8-bandit `S`, `ASYNC`, `PTH`, `TID`), Bandit e um motor estrutural livre, como ast-grep ou Opengrep, com regras YAML sob licenças livres.
 * **Detecção de Segredos Offline:** Betterleaks / Gitleaks (binário CLI standalone com regras locais, sem GitHub Action proprietária) ou detect-secrets (Apache-2.0).  
 * **Auditoria de Dependências (SCA) Offline:** pip-audit (Apache-2.0) ou Trivy / Grype configurados com suporte explícito a bancos de vulnerabilidades cacheados localmente (`--offline` / `--skip-db-update`).
 
@@ -34,7 +34,7 @@ Desenvolver e registrar no repositório um servidor MCP em Python (usando o SDK 
 | Ferramenta MCP | Assinatura / Parâmetros | Descrição do Comportamento |
 | :---- | :---- | :---- |
 | `scan_python_snippet` | `code: str`, `filename_hint: str = "snippet.py"` | Valida trechos de código recém-gerados em memória/arquivo temporário isolado antes da escrita definitiva no disco. |
-| `scan_python_file` | `file_path: str` | Executa análise estática completa (Ruff S, Bandit, Opengrep, detecção de segredos) em um arquivo específico do workspace. |
+| `scan_python_file` | `file_path: str` | Executa análise estática completa (Ruff S, Bandit, regras estruturais locais, detecção de segredos) em um arquivo específico do workspace. |
 | `scan_python_project` | `target_path: str = "."`, `severity_threshold: str = "MEDIUM"` | Executa auditoria agregada no projeto ou diretório alvo, incluindo verificação offline de dependências (`pyproject.toml` / `requirements.txt` / `uv.lock`). |
 | `explain_and_remediate_rule` | `rule_id: str` | Retorna a descrição técnica determinística da vulnerabilidade (CWE/OWASP) e o padrão seguro de refatoração Python sem depender de busca na internet. |
 
@@ -77,7 +77,7 @@ Criar testes unitários e de integração (`pytest`) cobrindo casos vulneráveis
 
 * O repositório contém um servidor MCP dedicado (`mcp-python-security`) implementado em Python, configurável via variáveis de ambiente (`ALLOWED_WORKSPACE_DIR`, `OFFLINE_CACHE_DIR`, `SEVERITY_THRESHOLD`), operando via `stdio` e 100% funcional sem conexão com a internet.  
 * Agentes de IA dispõem de 4 ferramentas MCP tipadas, rápidas e determinísticas (`scan_python_snippet`, `scan_python_file`, `scan_python_project`, `explain_and_remediate_rule`) que retornam relatórios estruturados, concisos e acionáveis em milissegundos/segundos.  
-* Todas as ferramentas subjacentes (Ruff com regras `S`, Bandit, Opengrep com regras MIT locais, detector de segredos e auditoria SCA offline) estão declaradas, pinadas e configuradas de forma centralizada em `pyproject.toml`, `.pre-commit-config.yaml` (`repo: local`) e no pipeline de CI/CD.  
+* Todas as ferramentas subjacentes (Ruff com regras `S`, Bandit, motor estrutural com regras livres locais, detector de segredos e auditoria SCA offline) estão declaradas, pinadas e configuradas de forma centralizada em `pyproject.toml`, `.pre-commit-config.yaml` (`repo: local`) e no pipeline de CI/CD.
 * Qualquer tentativa de Path Traversal ou injeção de argumentos nas chamadas MCP é bloqueada determinísticamente com erro claro.  
 * O arquivo `AGENTS.md` (ou `CLAUDE.md`) documenta o fluxo obrigatório de validação de segurança em tempo de geração para todos os agentes que operarem no repositório.  
   \</after\_state\>  
@@ -90,8 +90,8 @@ Execute o trabalho seguindo rigorosamente estas etapas sequenciais:
    * Liste a árvore de diretórios e leia `pyproject.toml`, `README.md`, `AGENTS.md` / `CLAUDE.md`, arquivos de configuração de MCP existentes, hooks e workflows de CI/CD.  
    * Identifique o gerenciador de pacotes e ambiente adotado no repositório (ex.: `uv`, `poetry`, `pip`), a estrutura de pastas (ex.: Vertical Slices ou `src/`) e as convenções de nomenclatura vigentes para manter total aderência arquitetural.  
 2. **Configuração das Ferramentas de Análise Estática Offline**  
-   * Adicione as dependências de segurança ao grupo apropriado em `pyproject.toml` (verificando compatibilidade de versões e licenças livres: MIT/Apache-2.0/BSD).  
-   * Configure as regras de segurança do Ruff (`select = ["S", "ASYNC", "PTH", "TID", ...]`), os perfis do Bandit (`[tool.bandit]`), as regras YAML locais do Opengrep em diretório versionado (ex.: `security/rules/`) e a configuração do detector de segredos.  
+   * Adicione as dependências de segurança ao grupo apropriado em `pyproject.toml` (verificando compatibilidade de versões e licenças livres e obrigações de redistribuição).
+   * Configure as regras de segurança do Ruff (`select = ["S", "ASYNC", "PTH", "TID", ...]`), os perfis do Bandit (`[tool.bandit]`), as regras YAML locais do motor estrutural em diretório versionado (ex.: `security/rules/`) e a configuração do detector de segredos.
    * Prepare o suporte offline para auditoria de dependências (ex.: `pip-audit --local` ou cache local de advisories).  
 3. **Implementação do Servidor MCP de Segurança Python**  
    * Crie o módulo do servidor MCP seguindo a topologia e o padrão de nomes do repositório.  
@@ -111,7 +111,7 @@ Execute o trabalho seguindo rigorosamente estas etapas sequenciais:
 A tarefa será considerada concluída somente quando TODOS os critérios abaixo forem verificados e atendidos:
 
 - [ ] **Zero Dependência de Rede (100% Offline):** Todas as ferramentas de SAST, linting de segurança, detecção de segredos e testes do servidor MCP executam com sucesso sem acesso à internet e sem exigir chaves de API ou login em serviços externos.  
-- [ ] **Conformidade de Licenciamento:** Todas as bibliotecas, binários e pacotes de regras adicionados utilizam exclusivamente licenças open-source permissivas (MIT, Apache-2.0, BSD-3-Clause ou MPL-2.0), sem componentes sob Commons Clause, ELv2 ou proprietários.  
+- [ ] **Conformidade de Licenciamento:** Ferramentas, bibliotecas, binários, regras e dados distribuídos têm licenças livres que permitem uso e redistribuição sem royalties obrigatórios. Os avisos, as licenças e demais obrigações aplicáveis à forma de distribuição são respeitados.
 - [ ] **Aderência Arquitetural ao Repositório:** Os novos arquivos, diretórios, configurações e dependências respeitam integralmente a estrutura, o gerenciador de pacotes e as convenções já existentes no repositório analisado.  
 - [ ] **Servidor MCP Funcional via `stdio`:** O servidor MCP inicia sem erros via `stdio` e expõe as 4 ferramentas especificadas (`scan_python_snippet`, `scan_python_file`, `scan_python_project`, `explain_and_remediate_rule`) com schemas tipados e docstrings claras para descoberta por LLMs.  
 - [ ] **Hardening do Próprio Servidor MCP:** Tentativas de acessar caminhos fora de `ALLOWED_WORKSPACE_DIR` (incluindo `../` e symlinks) são rejeitadas; nenhuma chamada de subprocesso utiliza `shell=True`.  

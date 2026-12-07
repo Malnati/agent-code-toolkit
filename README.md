@@ -1,7 +1,7 @@
 # agent-code-toolkit
 
 Toolkit aberto e portavel para maquinas que rodam agentes de codigo. Empacota
-tres capacidades que antes viviam espalhadas em `~/.codex`, `~/.claude`,
+quatro capacidades que antes viviam espalhadas em `~/.codex`, `~/.claude`,
 `~/.cursor`, `~/.config/opencode`, `~/.gemini`, `~/.copilot`, `~/.local` e
 `~/bin`:
 
@@ -10,6 +10,7 @@ tres capacidades que antes viviam espalhadas em `~/.codex`, `~/.claude`,
 2. **MANTIS** — guardrail fail-closed de nomes, lint e formato para Python e
    TypeScript, com templates de repositorio e inicializador.
 3. **MCP estrutural** — `ast-grep` e `serena` registrados por motor.
+4. **Segurança Python offline** — MCP stdio para SAST, detecção de segredos e auditoria de dependências com banco local.
 
 Este repositorio e a fonte dos componentes proprios, publicados sob [MIT](LICENSE).
 Dependencias externas conservam suas licencas; veja [avisos de terceiros](THIRD_PARTY_NOTICES.md).
@@ -65,7 +66,7 @@ code-check .
               mantis-init, mantis-guard, code-check, ls-lint, ast-grep, ruff...
   lib/agent-code-toolkit/
               similarity-python/, similarity-typescript/, mantis-guard/,
-              agent-rules/, config-base/
+              agent-rules/, config-base/, mcp-python-security/
   share/agent-code-toolkit/
               manifest/, install/, scripts/, state/
 ```
@@ -110,3 +111,9 @@ Python habilitada (`RUN_SIMILARITY=1`).
 
 [Servidor MCP dedicado e integração com CI](docs/ts-deploy-sec-mcp.md):
 triagem por stdio, scanners em Podman isolado e decisão de promoção separada.
+
+## Segurança Python offline
+
+Use `scan_python_snippet` antes de gravar Python e `scan_python_file` após editar.
+A CI e o hook local usam `sh scripts/check-python-security.sh`. Consulte a
+[preparação e o registro do MCP](docs/python-security.md).

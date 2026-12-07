@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-python-security"
+version = "0.1.0"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "mcp==1.30.0",
+    "ruff==0.17.6",
+    "bandit[toml]==1.8.6",
+    "detect-secrets==1.5.0",
+    "packaging==25.0",
+]
+
+[dependency-groups]
+dev = ["pytest==8.4.2"]
+
+[project.scripts]
+mcp-python-security = "mcp_python_security.server:main"
+
+[tool.ruff]
+extend = "src/mcp_python_security/scanner.toml"
+
+[tool.bandit]
+exclude_dirs = [".venv", "__pycache__"]

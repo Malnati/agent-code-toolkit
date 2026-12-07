@@ -1,0 +1,8 @@
+id: PY_YAML_LOADER
+language: Python
+severity: error
+message: Use yaml.safe_load para entradas externas.
+rule:
+  any:
+    - pattern: yaml.load($DATA, Loader=yaml.Loader)
+    - pattern: yaml.load($DATA, Loader=yaml.UnsafeLoader)

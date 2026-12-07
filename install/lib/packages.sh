@@ -2,7 +2,7 @@
 # Copia os pacotes vendorizados e os executaveis para o prefixo de instalacao.
 # Nao executar diretamente.
 
-TOOLKIT_PACKAGES="similarity-python similarity-typescript mantis-guard agent-rules config-base deploy-sec-mcp py-deploy-sec-mcp ts-deploy-sec-mcp"
+TOOLKIT_PACKAGES="similarity-python similarity-typescript mantis-guard agent-rules config-base deploy-sec-mcp py-deploy-sec-mcp ts-deploy-sec-mcp mcp-python-security"
 TOOLKIT_BINS="analyze-similarity ast-similarity ts-ast-similarity mantis-init mantis-guard code-check"
 
 install_packages() {

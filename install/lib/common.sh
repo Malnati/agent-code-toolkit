@@ -184,6 +184,7 @@ copy_tree() {
         cd "$src" || exit 1
         find . \
             \( -name .venv -o -name node_modules -o -name __pycache__ -o -name .git \
+               -o -name .pytest_cache -o -name .ruff_cache -o -name .mypy_cache \
                -o -name dist -o -name coverage -o -name .report -o -name .install-state -o -name vendor \) -prune -o \
             \( -name '*.pyc' -o -name '.DS_Store' \) -prune -o \
             -type f -print

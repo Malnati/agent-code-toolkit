@@ -24,11 +24,11 @@ LIMIT = 16 * 1024 * 1024
 SAST = "scan_python_sast"
 PYSA = "run_pysa_taint_audit"
 SCA = "audit_python_dependencies"
-SECRETS = "scan_release_secrets"
+LEAK_SCAN = "scan_release_secrets"
 IAC = "verify_deploy_iac"
-CHECKS = (SECRETS, SAST, SCA, IAC, PYSA)
+CHECKS = (LEAK_SCAN, SAST, SCA, IAC, PYSA)
 REMEDIATION = {
-    SECRETS: "Treat detected credentials as exposed and remove them from the candidate.",
+    LEAK_SCAN: "Treat detected credentials as exposed and remove them from the candidate.",
     SAST: "Review blocking Python rules in the audit report.",
     SCA: "Upgrade affected locked packages or review approved exceptions.",
     IAC: "Correct the failing deployment policy checks.",
@@ -304,7 +304,7 @@ class Gate:
             SAST: (self.plan.subpath, self.plan.exclude_tests),
             PYSA: (self.plan.subpath,),
             SCA: (self.plan.lockfile_path, self.plan.generate_sbom),
-            SECRETS: (".", self.plan.scan_git_history),
+            LEAK_SCAN: (".", self.plan.scan_git_history),
             IAC: (self.plan.iac_path,),
         }
         return rich[check]
@@ -358,7 +358,7 @@ class Gate:
             ]
         if check == SCA:
             return self.dependencies()
-        if check == SECRETS:
+        if check == LEAK_SCAN:
             flags = ["--config", POLICY / "gitleaks.toml", "--ignore-gitleaks-allow",
                      "--gitleaks-ignore-path", "/dev/null", "--redact=100", "--no-banner", "--log-level", "error",
                      "--report-format", "json", "--exit-code", "17"]
