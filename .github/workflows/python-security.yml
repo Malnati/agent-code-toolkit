@@ -12,9 +12,6 @@ permissions:
 jobs:
   offline-security:
     runs-on: ubuntu-latest
-    env:
-      PYTHON_SECURITY_TOOL_DIR: ${{ runner.temp }}/security-bin
-      OFFLINE_CACHE_DIR: ${{ runner.temp }}/trivy-cache
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,6 +22,10 @@ jobs:
           version: "0.13.9"
       - name: Prepare pinned analyzers and the local database
         run: |
+          export PYTHON_SECURITY_TOOL_DIR="$RUNNER_TEMP/security-bin"
+          export OFFLINE_CACHE_DIR="$RUNNER_TEMP/trivy-cache"
+          printf 'PYTHON_SECURITY_TOOL_DIR=%s\nOFFLINE_CACHE_DIR=%s\n' \
+            "$PYTHON_SECURITY_TOOL_DIR" "$OFFLINE_CACHE_DIR" >> "$GITHUB_ENV"
           uv sync --locked --python 3.12 --project packages/mcp-python-security
           sh scripts/setup-python-security-tools.sh
       - name: Test and audit in a network namespace without interfaces
