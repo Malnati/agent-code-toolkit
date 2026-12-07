@@ -79,6 +79,66 @@
         "linux-amd64": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
       },
       "license": "Apache-2.0"
+    },
+    {
+      "name": "codex",
+      "version": "0.174.0",
+      "mode": "pin+hash",
+      "url": "https://github.com/openai/codex/releases/download/rust-v0.174.0",
+      "assets": {
+        "linux-amd64": "c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013",
+        "linux-arm64": "9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a"
+      },
+      "filenames": {
+        "linux-amd64": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+        "linux-arm64": "codex-package-aarch64-unknown-linux-musl.tar.gz"
+      },
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "orca",
+      "version": "1.4.295",
+      "mode": "pin+hash",
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.295",
+      "assets": {
+        "linux-amd64": "0b2e07f1a57e141bda30e90a5ba472f3eb98700fd6457bc5c0b332bf90dabbb9",
+        "linux-arm64": "91e54b5a2e3382c61e4087598e614f735ba2ab597e618fe5102896b57c0cb7cf"
+      },
+      "filenames": {
+        "linux-amd64": "orca-server-linux-x64.tar.gz",
+        "linux-arm64": "orca-server-linux-arm64.tar.gz"
+      },
+      "license": "MIT"
+    },
+    {
+      "name": "node",
+      "version": "22.22.0",
+      "mode": "pin+hash",
+      "url": "https://nodejs.org/dist/v22.22.0",
+      "assets": {
+        "linux-amd64": "9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37",
+        "linux-arm64": "1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f"
+      },
+      "filenames": {
+        "linux-amd64": "node-v22.22.0-linux-x64.tar.xz",
+        "linux-arm64": "node-v22.22.0-linux-arm64.tar.xz"
+      },
+      "license": "MIT"
+    },
+    {
+      "name": "uv",
+      "version": "0.13.13",
+      "mode": "pin+hash",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.13.13",
+      "assets": {
+        "linux-amd64": "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9",
+        "linux-arm64": "0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e"
+      },
+      "filenames": {
+        "linux-amd64": "uv-x86_64-unknown-linux-gnu.tar.gz",
+        "linux-arm64": "uv-aarch64-unknown-linux-gnu.tar.gz"
+      },
+      "license": "MIT OR Apache-2.0"
     }
   ]
 }

@@ -1,0 +1,26 @@
+# Codex global configuration and instructions.
+ls:
+  .md: regex:^(AGENTS|AGENTS\.override|[a-z0-9]+(-[a-z0-9]+)*)$
+  .toml: kebab-case
+  .json: kebab-case
+ignore:
+  - auth.json
+  - cache
+  - models_cache.json
+  - slash_command_usage.json
+  - version.json
+  - logs
+  - sessions
+  - archived_sessions
+  - attachments
+  - app-server-control
+  - app-server-daemon
+  - memories
+  - packages
+  - plugins
+  - skills
+  - shell_snapshots
+  - thread-writer-locks
+  - tmp
+  - tui-thread-reference-capabilities
+  - .tmp

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 150,
-  "total_bytes": 803304,
+  "file_count": 155,
+  "total_bytes": 827219,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -82,6 +82,66 @@
         "linux-amd64": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
       },
       "license": "Apache-2.0"
+    },
+    {
+      "name": "codex",
+      "version": "0.174.0",
+      "mode": "pin+hash",
+      "url": "https://github.com/openai/codex/releases/download/rust-v0.174.0",
+      "assets": {
+        "linux-amd64": "c354d08714521549f1b7f68de00c1eceab1672ef621f421e803ba056a7a51013",
+        "linux-arm64": "9f1bb312a958178ac3e08a1cadb39a9f1a7eaa8db49de69108e53c4500a5e90a"
+      },
+      "filenames": {
+        "linux-amd64": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+        "linux-arm64": "codex-package-aarch64-unknown-linux-musl.tar.gz"
+      },
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "orca",
+      "version": "1.4.295",
+      "mode": "pin+hash",
+      "url": "https://github.com/stablyai/orca/releases/download/v1.4.295",
+      "assets": {
+        "linux-amd64": "0b2e07f1a57e141bda30e90a5ba472f3eb98700fd6457bc5c0b332bf90dabbb9",
+        "linux-arm64": "91e54b5a2e3382c61e4087598e614f735ba2ab597e618fe5102896b57c0cb7cf"
+      },
+      "filenames": {
+        "linux-amd64": "orca-server-linux-x64.tar.gz",
+        "linux-arm64": "orca-server-linux-arm64.tar.gz"
+      },
+      "license": "MIT"
+    },
+    {
+      "name": "node",
+      "version": "22.22.0",
+      "mode": "pin+hash",
+      "url": "https://nodejs.org/dist/v22.22.0",
+      "assets": {
+        "linux-amd64": "9aa8e9d2298ab68c600bd6fb86a6c13bce11a4eca1ba9b39d79fa021755d7c37",
+        "linux-arm64": "1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f"
+      },
+      "filenames": {
+        "linux-amd64": "node-v22.22.0-linux-x64.tar.xz",
+        "linux-arm64": "node-v22.22.0-linux-arm64.tar.xz"
+      },
+      "license": "MIT"
+    },
+    {
+      "name": "uv",
+      "version": "0.13.13",
+      "mode": "pin+hash",
+      "url": "https://github.com/astral-sh/uv/releases/download/0.13.13",
+      "assets": {
+        "linux-amd64": "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9",
+        "linux-arm64": "0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e"
+      },
+      "filenames": {
+        "linux-amd64": "uv-x86_64-unknown-linux-gnu.tar.gz",
+        "linux-arm64": "uv-aarch64-unknown-linux-gnu.tar.gz"
+      },
+      "license": "MIT OR Apache-2.0"
     }
   ],
   "files": [
@@ -263,8 +323,8 @@
     },
     {
       "path": "packages/mantis-guard/hook/mantis_repo_guard.py",
-      "sha256": "5bba48d9ea05de5bc2429fd210f16d67889f78df50506ef1a3367a3a7bacf7a7",
-      "bytes": 29576,
+      "sha256": "7f3253bda7fe7b2c56e23f48e01f85baece46100a13a68edae6ca375fe5a9078",
+      "bytes": 29213,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/mantis_repo_guard.py",
@@ -1319,8 +1379,8 @@
     },
     {
       "path": "bin/mantis-guard",
-      "sha256": "36bdfa381771c5284590808cba62095468f56ca418b571e5e0850591d588c0fa",
-      "bytes": 588,
+      "sha256": "4be001a535c6e5dad7973a841c7831c2ae1a5531e5bfe5f228d4d623737729b1",
+      "bytes": 625,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "bin/mantis-guard",
@@ -1351,6 +1411,28 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/assets/codex-orca/.codex.ls-lint.yml",
+      "sha256": "b651ab15e72e5c61a93630d83698fb1ef2342d7e76b6a2b1f925d6876f80bee4",
+      "bytes": 508,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/assets/codex-orca/.codex.ls-lint.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/assets/codex-orca/orca.ls-lint.yml",
+      "sha256": "cf127343d098dc4a8f5fcdeee02b4bb1f746a5411f5335633ad18078c6c49f64",
+      "bytes": 681,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/assets/codex-orca/orca.ls-lint.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/assets/opencode/mantis-guard-plugin.js",
       "sha256": "7c6d98a1e282d668db09f41ab7577dc7411fe6ba66706c059eb7dccb5fa71c7e",
       "bytes": 1410,
@@ -1362,9 +1444,31 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/codex-orca-doctor.py",
+      "sha256": "8c446443f7808204b5a50d19523a4a7ddd9f0425101a83759e1e2dbfca661fce",
+      "bytes": 1319,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/codex-orca-doctor.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/codex-orca-service.py",
+      "sha256": "a44e83432118b92e1a5f340e2ec5e5bb6059c200a96b38b531a41de0c17d0ff9",
+      "bytes": 1088,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/codex-orca-service.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/install.sh",
-      "sha256": "91646a227e48ffad2ad9d2617a2c14f6e5458d5b220c12b187b7e3ce7382e38b",
-      "bytes": 9507,
+      "sha256": "2fa018b301e5aaddbdd4727e8cd3414875089d68d00c8a11b149b31769ff0591",
+      "bytes": 10294,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/install.sh",
@@ -1374,11 +1478,22 @@
     },
     {
       "path": "install/lib/adapters.sh",
-      "sha256": "e49f28ff47f21dd8386264a9c5904a735a5d20556ec667ba9dadcd7544d3eb2f",
-      "bytes": 2477,
+      "sha256": "948c8cb2671a2ea9f1fe0a0c9d5ca339e4bd2573fe4f4ddc5b739048fd7f6281",
+      "bytes": 2825,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/adapters.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/lib/codex-orca.sh",
+      "sha256": "b28ac74bb5fe43f45641fbfd0cabc036a498c8526e7faae9e93c96dcb155dfc4",
+      "bytes": 12770,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/lib/codex-orca.sh",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -1429,8 +1544,8 @@
     },
     {
       "path": "install/mcp_install.py",
-      "sha256": "406f298d899baa3ae4cf049bf75810b3f239f61922b2f4356ff207a2435818dc",
-      "bytes": 34455,
+      "sha256": "f7a2d13eef2290150d11c568854c68bf920579c14682b82b3d162eef9de06ebb",
+      "bytes": 35547,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/mcp_install.py",
@@ -1451,8 +1566,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "476e5e2cbf095e59781be296ccaecbeec93b4206632338cdc1025a2f240c573e",
-      "bytes": 24565,
+      "sha256": "f1494457c1e2777a82ecc11c4b6587cbfff275af4ba858c955fc24c912d56d20",
+      "bytes": 24814,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1495,8 +1610,8 @@
     },
     {
       "path": "docs/agents.md",
-      "sha256": "88b540e6382b648186b2fc86bb1bbf41a8298c969a7408b592c809a8ad31aa8d",
-      "bytes": 5654,
+      "sha256": "3c8d6abbfd40b1d243ce9e9c61a4a28ce1509baf4d374ba0b0cf1ba7ddd4daab",
+      "bytes": 6012,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/agents.md",
@@ -1528,8 +1643,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "6d771d152abfd8ceb3fd92c6cd0e79705bc625676307f3d307a759d3747608d1",
-      "bytes": 5014,
+      "sha256": "583a3713793a55a172a7886ef014dc9a2a7500e72d11200d32b004943773448a",
+      "bytes": 7862,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -1715,8 +1830,8 @@
     },
     {
       "path": "manifest/sources.lock",
-      "sha256": "098eb7653e01490692ef2f200a6f5861cd7e1e7056935ed7e7f00aeebbecdd26",
-      "bytes": 2990,
+      "sha256": "46774ffc08a5fd0146324bc09ec1c7f8e14f44ef42b8c0bd8d34a62875417d57",
+      "bytes": 5183,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "manifest/sources.lock",

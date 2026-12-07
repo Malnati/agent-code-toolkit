@@ -466,7 +466,13 @@ def handle(data, ns, names, agents, home, prefix):
         for name in names:
             live = previous.get(name)
             managed = owned.get(name)
-            if name in owned and live != managed:
+            # Codex adds per-tool approval tables to an existing server.
+            # Verify its managed transport independently of those approvals.
+            transport = live
+            preserve_approvals = engine == "codex" and isinstance(live, dict) and "tools" in live
+            if preserve_approvals and ns.action != "uninstall":
+                transport = {key: value for key, value in live.items() if key != "tools"}
+            if name in owned and transport != managed:
                 raise Refusal(f"Registro alterado ou ausente: {name} em {path.name}. Próximo passo: restaure a entrada gerenciada ou concilie manualmente.")
             if ns.action == "doctor":
                 if name not in previous:
@@ -487,8 +493,14 @@ def handle(data, ns, names, agents, home, prefix):
                 continue
             if name in previous and name not in owned:
                 raise Refusal(f"MCP não gerenciado já existe: {name} em {path.name}. Próximo passo: preserve a entrada manual ou remova-a conscientemente antes de registrar.")
-            desired[name] = new_entry(data, name, engine, ns.scope, prefix, ns.gate_config, repo,
-                                      ns.opencode_version, validate=True, dry_run=ns.dry_run)
+            entry = new_entry(data, name, engine, ns.scope, prefix, ns.gate_config, repo,
+                              ns.opencode_version, validate=True, dry_run=ns.dry_run)
+            if preserve_approvals and managed:
+                if (entry["args"] != managed["args"]
+                    or Path(entry["command"]).resolve() != Path(managed["command"]).resolve()):
+                    raise Refusal(f"Atualização muda o transporte de {name}. Próximo passo: concilie as aprovações do Codex.")
+                continue
+            desired[name] = entry
             owned[name] = desired[name]
         if desired == previous:
             continue
@@ -550,6 +562,8 @@ def handle(data, ns, names, agents, home, prefix):
             raise Refusal("Perfil mudou durante a aprovação. Próximo passo: gere e revise o novo plano.")
         commit_changes(changes, state_dir / "backups")
     if ns.action == "doctor" and pending:
+        if ns.require_ready:
+            raise Refusal(f"Dependências MCP ausentes: {', '.join(sorted(pending))}. Próximo passo: aplique o plano MCP aprovado.")
         summary("AVISO", f"Registro presente; dependências ainda não confirmadas: {', '.join(sorted(pending))}",
                 "prepare o SHA-256 do plano e valide a conexão no cliente")
     elif ns.action == "doctor":
@@ -580,6 +594,7 @@ def cli(argv):
     parser.add_argument("--opencode-version", choices=("1", "2"), default="2")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--require-ready", action="store_true", help="doctor falha se algum runtime MCP estiver ausente")
     parser.add_argument("--yes", action="store_true")
     parser.add_argument("--approve-deps", metavar="SHA-256", help="autoriza somente as dependências do plano revisado")
     parser.add_argument("--deps-dir", type=Path, help="árvore local verificada, sem aquisição pela rede")

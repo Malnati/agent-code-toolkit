@@ -1,0 +1,33 @@
+# Orca global configuration.
+ls:
+  .json: kebab-case
+  .toml: kebab-case
+  .yml: kebab-case
+  .yaml: kebab-case
+ignore:
+  - orca-devices.json
+  - orca-e2ee-keypair.json
+  - orca-secret-protection.json
+  - orca-runtime.json
+  - orca-stats.json
+  - orca-usage-worktree-history.json
+  - orcad-secret-store-*.json
+  - agent-session-recovery.json
+  - mcp-terminal-panes.json
+  - terminal-reattach-paint.json
+  - secrets.env
+  - agent-hooks
+  - agent-session-attachments
+  - agent-session-runtimes
+  - cache
+  - chat-scratch
+  - claude-agent-view
+  - cli
+  - codex-runtime-home
+  - daemon
+  - logs
+  - profiles
+  - provider-processes
+  - sessions
+  - shell-wrappers
+  - terminal-history

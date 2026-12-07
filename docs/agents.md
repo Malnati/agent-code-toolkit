@@ -95,10 +95,17 @@ Antigravity usa o grupo independente `agent-code-toolkit-mantis` em
 O instalador não substitui um grupo preexistente com o mesmo nome e conteúdo
 divergente. Verifique em `/hooks` após reiniciar o agente.
 
-No Orca, registre os servidores pelo painel **Settings → MCP servers**;
-o MANTIS dos motores sob o Orca continua nos hooks nativos desses motores.
-Não adicione hooks de política aos endpoints de estado do Orca. O diretório
-de configuração não ganha validação de nomes por instalar um hook: essa
-parte do MANTIS requer um `.ls-lint.yml` revisado no escopo de destino.
-Não aplique templates de projeto indiscriminadamente aos diretórios reais
-de configuração, nem versione seus bancos, credenciais, logs ou estado.
+O deployment [Codex e Orca](install.md#codex-e-orca-em-servidor-ubuntu)
+registra ast-grep e Serena na configuração global do Codex. Use ast-grep
+para busca estrutural e Serena para navegação semântica. Se ast-grep estiver
+indisponível, interrompa a busca estrutural e confira o registro com
+`install/install.sh mcp doctor --scope user --agents codex --servers ast-grep`
+e o `--prefix` usado na instalação.
+
+O MANTIS executa nos hooks nativos do Codex. O deployment fornece políticas
+para os arquivos de configuração gerenciados em `~/.codex` e
+`~/.config/orca`. Credenciais, sessões, logs, caches e bancos ficam fora
+das regras de nomes. Para edições interceptadas, inclusive `apply_patch`,
+cada arquivo segue a política do destino, mesmo quando o Codex está aberto
+em outro checkout. A cobertura de comandos de shell continua limitada às
+formas que o hook reconhece.

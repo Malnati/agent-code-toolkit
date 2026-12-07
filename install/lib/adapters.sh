@@ -43,8 +43,16 @@ render_all() {
     done
     IFS=$old_ifs
     if [ "$PROFILE" = "full" ]; then
-        # shellcheck disable=SC2086
-        manage_structural_mcp install --yes $extra
+        if [ -n "${CODEX_ORCA_MCP_APPROVAL:-}" ]; then
+            if [ "$DRY_RUN" -eq 1 ]; then
+                manage_structural_mcp install --repo "$HOME" --dry-run --json
+            else
+                manage_structural_mcp install --repo "$HOME" --yes --approve-deps "$CODEX_ORCA_MCP_APPROVAL"
+            fi
+        else
+            # shellcheck disable=SC2086
+            manage_structural_mcp install --yes $extra
+        fi
     fi
 }
 
