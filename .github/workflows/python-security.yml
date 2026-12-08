@@ -46,4 +46,3 @@ jobs:
               packages/mcp-python-security/.venv/bin/python -m pytest -q packages/mcp-python-security/tests
               sh scripts/check-python-security.sh
             '
-            

@@ -46,7 +46,7 @@ install_share() {
             log "[dry-run] copiar $item -> $TOOLKIT_SHARE/$item"
             continue
         fi
-        rm -rf "$TOOLKIT_SHARE/$item"
+        rm -rf "${TOOLKIT_SHARE:?}/$item"
         cp -R "$src" "$TOOLKIT_SHARE/$item"
     done
     if [ "$DRY_RUN" -eq 0 ]; then

@@ -154,7 +154,8 @@ PYTHON
 
 deployment_user() {
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
-    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    export XDG_RUNTIME_DIR
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 
     if [ -n "$deployment_repo" ]; then
@@ -206,7 +207,7 @@ deployment_user() {
 codex_orca() {
     deployment_action=$1
     shift
-    deployment_name= deployment_prefix= deployment_repo= deployment_template= deployment_approval=
+    deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
     deployment_dry=0 deployment_yes=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
@@ -233,7 +234,7 @@ codex_orca() {
     [ "$(detect_os)" = linux ] || die "codex-orca requer Ubuntu com systemd"
     [ -n "$deployment_name" ] || die "--target-user é obrigatório"
     account=$(getent passwd "$deployment_name") || die "Usuário inexistente: $deployment_name"
-    IFS=: read -r deployment_user_name passwd_field deployment_uid group_field gecos_field deployment_home shell_field <<EOF_ACCOUNT
+    IFS=: read -r deployment_user_name _ deployment_uid _ _ deployment_home _ <<EOF_ACCOUNT
 $account
 EOF_ACCOUNT
     [ "$deployment_uid" -gt 0 ] || die "O usuário-alvo precisa ser não root"

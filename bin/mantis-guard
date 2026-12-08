@@ -1,7 +1,7 @@
 #!/bin/sh
 # Guardrail MANTIS fail-closed (PreToolUse/PostToolUse) para Python e TypeScript.
 set -eu
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 PATH="$SCRIPT_DIR:$PATH"
 export PATH
 for candidate in "$SCRIPT_DIR/../lib/agent-code-toolkit/mantis-guard" "$SCRIPT_DIR/../packages/mantis-guard"; do

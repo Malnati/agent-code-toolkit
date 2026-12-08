@@ -12,8 +12,8 @@
 # sessoes, bancos, logs, caches ou segredos.
 set -eu
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd)
 export REPO_ROOT
 
 # The MCP-only path never installs toolchains or touches hooks.
@@ -252,7 +252,6 @@ cmd_install() {
 }
 
 cmd_upgrade() {
-    PROFILE_CHANGED=1
     log "== agent-code-toolkit upgrade =="
     cmd_install
 }

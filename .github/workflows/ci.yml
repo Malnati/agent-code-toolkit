@@ -22,25 +22,7 @@ jobs:
 
       - name: Lint shell scripts (shellcheck)
         shell: bash
-        run: |
-          set -euo pipefail
-          command -v shellcheck >/dev/null 2>&1 || {
-            echo "shellcheck não encontrado no runner" >&2
-            exit 1
-          }
-          find bin install packages scripts tests -type f \( \
-            -name '*.sh' \
-            -o -path 'bin/*' \
-            -o -path 'packages/*/run-isolated' \
-          \) -print0 | while IFS= read -r -d '' file; do
-            first_line="$(head -n 1 "$file" || true)"
-            case "$file:$first_line" in
-              *.sh:* | *:'#!/bin/sh'* | *:'#!/usr/bin/env sh'* | *:'#!/bin/bash'* | *:'#!/usr/bin/env bash'*)
-                echo "Checking $file"
-                shellcheck -S warning -e SC1091 "$file"
-                ;;
-            esac
-          done
+        run: bash .github/scripts/lint-shell.sh
 
       - uses: actions/setup-python@v5
         with:
@@ -146,4 +128,3 @@ jobs:
             --prefix "$test_prefix" --yes
           env -i HOME="$test_home" PATH="$test_prefix/bin:$PATH" \
             python3 install/verify.py --prefix "$test_prefix"
-            

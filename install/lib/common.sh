@@ -159,8 +159,9 @@ parse_common_args() {
     PREFIX=${PREFIX%/}
     TOOLKIT_LIB="$PREFIX/lib/agent-code-toolkit"
     TOOLKIT_SHARE="$PREFIX/share/agent-code-toolkit"
+    # Read by installer scripts that source this file.
+    # shellcheck disable=SC2034
     TOOLKIT_STATE="$TOOLKIT_SHARE/state"
-    PROFILE_CHANGED=0
 }
 
 confirm() {
