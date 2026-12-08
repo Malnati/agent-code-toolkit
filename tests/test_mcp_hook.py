@@ -84,14 +84,15 @@ class RestrictedHookTests(unittest.TestCase):
         self.gnome = self.home / "orca"
         self.gnome.touch(mode=0o700)
         self.config = self.home / "config.toml"
-        self.guard = runpy.run_path(str(GUARD))
+        with patch.object(sys, "path", [str(GUARD.parent), *sys.path]):
+            self.guard = runpy.run_path(str(GUARD))
 
     def invoke(self, command, reason=None, *, phase="pre", **env):
         payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(self.work)}
         stdout, stderr = StringIO(), StringIO()
         with (
             patch.dict(os.environ, {"CODEX_HOME": str(self.home), **env}, clear=True),
-            patch("shutil.which", side_effect=lambda name: {
+            patch("shutil.which", side_effect=lambda name, **kwargs: {
                 "grep": "/usr/bin/grep", "rg": "/usr/bin/rg",
                 "orca-ide": str(self.cli), str(self.cli): str(self.cli),
                 "orca": str(self.gnome), str(self.gnome): str(self.gnome),
@@ -237,6 +238,8 @@ class RestrictedHookTests(unittest.TestCase):
             for flag in ("", " --json"):
                 self.invoke(f"orca-ide {query}{flag}")
         self.invoke("orca-ide status", ORCA_CLI_COMMAND=str(self.cli))
+        self.invoke(f"{self.cli} status", ORCA_CLI_COMMAND=str(self.cli))
+        self.invoke("$ORCA_CLI_COMMAND status", "Próximo passo:", ORCA_CLI_COMMAND=str(self.cli))
         for command in ("orca-ide worktree remove PRIVATE_FIXTURE", "orca-ide --env test status",
                         "orca-ide status --json --json", "orca-ide --json status", "orca status",
                         "orca-ide orchestration status", "orca-ide orchestration run-current --full",

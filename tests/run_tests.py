@@ -108,7 +108,9 @@ class ToolkitTests(unittest.TestCase):
                         "status", "worktree ps", "agent list", "repo list",
                         "orchestration run-current", "skills get <id>",
                     ):
-                        self.assertIn(f"\x60orca-ide {query}\x60", instructions)
+                        self.assertIn(f"\x60{query}\x60", instructions)
+                    self.assertIn("terminal administrativo independente, conectado via SSH", instructions)
+                    self.assertIn("caminho literal da CLI", instructions)
                     self.assertIn("Operator instructions.", instructions)
                     self.assertNotIn("Old instructions:", instructions)
                     before = snapshot(home)

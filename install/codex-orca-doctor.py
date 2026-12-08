@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import selectors
 import shlex
 import subprocess
@@ -11,6 +12,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from codex_orca_runtime import expected_environment, process_environment, unit_state
 from render_config import _codex_home  # pyright: ignore[reportImplicitRelativeImport]
 
 
@@ -126,12 +128,96 @@ def verify_mcp(prefix: Path) -> None:
         print(f"MCP {server} respondeu a initialize e tools/list.")
 
 
+def report_session_cli(prefix: Path, configured: str, search_path: str) -> bool:
+    source = Path(__file__).resolve().parents[1] / "packages/mantis-guard/hook"
+    if not source.is_dir():
+        source = prefix / "lib/agent-code-toolkit/mantis-guard/hook"
+    sys.path.insert(0, str(source))
+    from orca_cli import resolve_orca_cli  # pyright: ignore[reportImplicitRelativeImport]
+
+    selection = resolve_orca_cli(configured, search_path)
+    if selection is None:
+        print("CLI Orca da sessão: consulta indisponível (seleção rejeitada pelo hook).")
+        return False
+    selected, target = selection
+    print(f"CLI Orca da sessão (caminho literal): {shlex.quote(selected)}")
+    if selected != str(target):
+        print(f"CLI Orca da sessão (origem): {str(target)!r}")
+    print(f"CLI Orca da sessão (versão): {version(selected, env={**os.environ, 'PATH': search_path})}")
+    return True
+
+
+def version(executable: str, *, env: dict[str, str] | None = None) -> str:
+    try:
+        output = subprocess.check_output(
+            [executable, "--version"], env=env, text=True, stderr=subprocess.DEVNULL, timeout=5,
+        )
+        if re.fullmatch(r"(?:orca(?:-ide|-dev)? )?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", output.strip()):
+            return output.strip()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return "não comprovada"
+
+
+def report_daemon(prefix: Path) -> bool:
+    try:
+        state = unit_state("/usr/bin/systemctl")
+        print(f"Unidade Orca: {state['LoadState']} / {state['ActiveState']}")
+        if state.get("FragmentPath"):
+            print(f"Arquivo da unidade Orca: {state['FragmentPath']!r}")
+        pid = int(state["MainPID"])
+        if state["ActiveState"] != "active" or pid <= 0:
+            print("Daemon Orca: PID, origem e versão indisponíveis sem um processo ativo.")
+            return False
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError):
+        print("Unidade Orca: estado indisponível no gerenciador de usuário.")
+        return False
+
+    print(f"Daemon Orca (PID principal): {pid}")
+    proc = Path("/proc") / str(pid)
+    daemon_version = "não comprovada"
+    try:
+        executable = (proc / "exe").readlink()
+        print(f"Daemon Orca (executável): {str(executable)!r}")
+        if executable.name.removesuffix(" (deleted)") in {"orca-ide", "orca-dev"}:
+            daemon_version = version(str(proc / "exe"))
+        elif executable.name == "node":
+            # The packaged Linux launcher execs Node with the Orca CLI script.
+            argv = (proc / "cmdline").read_bytes().split(b"\0", 2)
+            script = Path(os.fsdecode(argv[1])) if len(argv) > 1 else Path()
+            if script.is_absolute() and script.parts[-4:] == ("orcad", "out", "cli", "index.js"):
+                print(f"Daemon Orca (script carregado): {str(script)!r}")
+                manifest = script.parents[3] / "VERSION"
+                if manifest.is_file():
+                    for line in manifest.read_text(encoding="utf-8").splitlines():
+                        if re.fullmatch(r"(?:orca|orcad) \d+\.\d+\.\d+(?:[-+][\w.+-]+)?", line):
+                            print(f"Daemon Orca (versão no disco): {line}")
+    except (OSError, ValueError):
+        print("Daemon Orca: origem do processo parcialmente indisponível.")
+    print(f"Daemon Orca (versão em execução): {daemon_version}")
+
+    try:
+        environment = process_environment(pid)
+        if environment == expected_environment(Path.home(), prefix):
+            print("PATH e AGENT_CODE_TOOLKIT_PREFIX do processo Orca validados.")
+            return True
+        print("Daemon Orca: PATH ou AGENT_CODE_TOOLKIT_PREFIX diverge da instalação.")
+    except OSError:
+        print("Daemon Orca: ambiente do processo indisponível.")
+    return False
+
+
 def main() -> int:
     prefix = Path(sys.argv[1])
     codex = _codex_home(Path.home())
+    trust = sys.argv[2:] == ["--trust-installed-hooks"]
+    if not trust:
+        _, _, search_path, configured = sys.argv
+        cli_ready = report_session_cli(prefix, configured, search_path)
+        daemon_ready = report_daemon(prefix)
     try:
-        verify_hooks(prefix, codex, trust=sys.argv[2:] == ["--trust-installed-hooks"])
-        if sys.argv[2:]:
+        verify_hooks(prefix, codex, trust=trust)
+        if trust:
             return 0
         config = tomllib.loads((codex / "config.toml").read_text())
         if config["features"].get("hooks") is not True or config.get("allow_login_shell") is not False:
@@ -152,22 +238,7 @@ def main() -> int:
         print(f"MCP indisponível: {exc}", file=sys.stderr)
         return 1
 
-    try:
-        pid = int(subprocess.check_output(
-            ["/usr/bin/systemctl", "--user", "show", "orca-serve.service", "--property=MainPID", "--value"],
-            text=True,
-            timeout=10,
-        ).strip())
-        environment = (Path("/proc") / str(pid) / "environ").read_bytes().split(b"\x00")
-        expected_path = str(prefix / "bin").encode()
-        if not any(item.startswith(b"PATH=") and item[5:].split(b":")[0] == expected_path for item in environment):
-            raise ValueError("PATH do processo sem o prefixo do toolkit")
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        print(f"Validação Orca pendente: {exc}. Confira o serviço e reinicie-o pelo terminal administrativo.",
-              file=sys.stderr)
-        return 1
-    print("PATH do processo Orca validado.")
-    return 0
+    return 0 if cli_ready and daemon_ready else 1
 
 
 if __name__ == "__main__":

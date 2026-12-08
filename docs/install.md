@@ -36,11 +36,13 @@ O instalador não edita a unidade principal. Um drop-in legado
 se contiver configuração manual, preserve-o e reconcilie o conflito antes de
 repetir a operação.
 
-Com o gerenciador de usuário acessível, o instalador importa só `PATH` e
-`AGENT_CODE_TOOLKIT_PREFIX`, recarrega a configuração e reinicia uma vez
-apenas se a unidade estiver ativa. Sem acesso ao gerenciador, o drop-in é
-gravado e a ativação fica pendente. Falhas de importação, recarga e reinício
-fazem a instalação falhar. `check` e `--dry-run` não alteram o serviço.
+O instalador recarrega a configuração e verifica o ambiente efetivo da unidade
+antes de importar `PATH` e `AGENT_CODE_TOOLKIT_PREFIX`. Um daemon já ativo
+é reiniciado quando essas variáveis divergem. Um conflito com a configuração
+do operador interrompe a aplicação antes do reinício. Se o gerenciador de
+usuário estiver indisponível, o deployment exige que ele seja restabelecido.
+A instalação direta pode gravar o drop-in com ativação pendente.
+`check` e `--dry-run` não alteram o serviço.
 
 Faça login no Codex como o usuário-alvo e use `orca-ide pair` quando quiser
 parear um cliente. Em instalações novas com Codex no prefixo, execute
@@ -50,8 +52,8 @@ administrativo. O serviço novo já inclui o prefixo no ambiente.
 Como o usuário-alvo, confira o estado com um ambiente mínimo:
 
 ```sh
-env PATH=/usr/bin:/bin sh install/install.sh doctor \
-  --deployment codex-orca --target-user dev
+PATH="$HOME/.local/agent-code-toolkit/bin:$PATH" \
+  "$HOME/.local/agent-code-toolkit/bin/toolkit-doctor"
 ```
 
 Para aderir um checkout posteriormente, execute como o usuário-alvo:
@@ -78,8 +80,10 @@ O PreToolUse do perfil mantém as consultas Git e systemd, o diagnóstico
 A versão fixada (1.4.295) usa `orchestration run-current` para a consulta de
 estado do Run; ela não oferece `orchestration status`. A consulta deve usar o executável Orca da sessão
 (`ORCA_CLI_COMMAND`; na ausência, `orca-ide`). O leitor de tela do GNOME
-não é aceito. As instruções geradas incluem o caminho absoluto registrado
-no hook: use esse caminho em vez de depender do PATH do shell da sessão.
+não é aceito. As instruções geradas mostram o caminho absoluto do
+`toolkit-doctor`. Em uma sessão Orca gerenciada, execute esse diagnóstico e
+copie o caminho literal da CLI indicado antes de acrescentar a consulta.
+O diagnóstico usa o ambiente recebido da sessão para resolver essa CLI.
 
 No Linux, as [regras nativas do Codex](https://learn.chatgpt.com/docs/agent-configuration/rules)
 são instaladas apenas quando o perfil restrito usa o home dedicado
@@ -117,12 +121,12 @@ nos `*.config.toml` existentes e nas configurações existentes em
 interrompem a instalação antes de escrever essas configurações. Revise
 `approval_policy` e `sandbox_mode` separadamente: o instalador não os altera.
 
-O doctor verifica o registro, a resposta dos dois MCPs, a confiança dos
-hooks gerenciados no Codex e o PATH do processo Orca. Isso verifica a prontidão administrativa do
-serviço, não a execução de ferramentas em uma sessão nova. Se o PATH do processo
-estiver desatualizado, aguarde o fim das sessões ativas e execute
-`systemctl --user restart orca-serve.service` em um terminal independente.
-Rode o doctor novamente.
+O doctor verifica o registro, a resposta dos dois MCPs e a confiança dos hooks
+gerenciados no Codex. Ele informa a seleção da CLI na sessão e, separadamente,
+o estado da unidade systemd, a origem do processo ativo e as versões
+comprováveis. Aplique o instalador em um terminal administrativo via SSH.
+Ele habilita e inicia a unidade padrão de loopback quando precisa criá-la,
+preserva os arquivos do operador e informa conflitos no ambiente efetivo.
 
 No checkout do toolkit registrado como workspace do Orca, execute
 `python3 tests/validate_codex_orca.py` pelo terminal administrativo. O teste

@@ -80,7 +80,7 @@ EOF_RELEASE
 deployment_doctor() {
     result=0
     log "== Dependências =="
-    for tool in python3 node npm uv codex orca-ide ls-lint ast-grep analyze-similarity mantis-guard ruff basedpyright; do
+    for tool in python3 node npm uv codex ls-lint ast-grep analyze-similarity mantis-guard ruff basedpyright; do
         if ! command -v "$tool"; then
             err "Ausente: $tool"
             result=1
@@ -89,17 +89,11 @@ deployment_doctor() {
     python3 -B "$SCRIPT_DIR/verify.py" --prefix "$deployment_prefix" || result=1
     log "== Registro dos MCPs ast-grep e Serena =="
     deployment_mcp doctor --require-ready || result=1
-    log "== Hooks, prontidão dos MCPs e PATH do Orca =="
-    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" || result=1
+    log "== Hooks, prontidão dos MCPs e diagnóstico Orca =="
+    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" \
+        "$deployment_session_path" "$deployment_session_cli" || result=1
     if need_cmd codex; then
         codex mcp list >/dev/null || result=1
-    fi
-    log "== Serviço Orca =="
-    if systemctl --user is-active --quiet orca-serve.service; then
-        log "orca-serve.service ativo"
-    else
-        err "orca-serve.service inativo ou gerenciador de usuário indisponível"
-        result=1
     fi
     return "$result"
 }
@@ -165,13 +159,7 @@ deployment_user() {
             (set -C; cat "$SCRIPT_DIR/assets/codex-orca/$marker.ls-lint.yml" > "$target/.ls-lint.yml")
         fi
     done
-    if [ ! -f "$HOME/.config/systemd/user/orca-serve.service" ]; then
-        unit=$(systemctl --user show --property=LoadState --value orca-serve.service)
-        if [ "$unit" = not-found ]; then
-            orca-ide serve service install --command "$(command -v orca-ide)" --bind 127.0.0.1 --refuse-public
-        fi
-    fi
-    configure_orca_systemd_path
+    configure_orca_systemd_path --provision
 }
 
 codex_orca() {
@@ -282,6 +270,8 @@ codex_orca_as_user() {
     [ "$(id -u)" != 0 ] || die "A configuração de perfil exige um usuário não root"
     deployment_action=$1 deployment_prefix=$2 deployment_dry=$3
     deployment_approval=$4 deployment_repo=$5 deployment_template=$6
+    deployment_session_path=$PATH
+    deployment_session_cli=${ORCA_CLI_COMMAND-orca-ide}
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
     unset XDG_CONFIG_HOME
     if [ -z "$deployment_repo" ] && [ "$deployment_action" != doctor ]; then
