@@ -1,0 +1,14 @@
+{
+  "source": "689ff8f79fd019e1c4e54ef47a5ce7bde4495547842260f7c18ba4de5fa8a57c",
+  "install_files": {
+    "install/mcp_install.py": "f7a2d13eef2290150d11c568854c68bf920579c14682b82b3d162eef9de06ebb",
+    "install/mcp_dependencies.py": "64957721877978132c511e9c3ad23eab5269d900901beb5ed31a1933c2f7ff3b",
+    "manifest/sources.lock": "46774ffc08a5fd0146324bc09ec1c7f8e14f44ef42b8c0bd8d34a62875417d57"
+  },
+  "runtimes": {
+    "Darwin-arm64": "a82bbb1c3ae495f6be61cc23b746c314a0ac30f101ceb91561512971a61a8a59",
+    "Darwin-x86_64": "f4d8f440dcba2e13fe8f171ba15184d45fa4a477e4142cca81e84f3ade2c2343",
+    "Linux-arm64": "a15d122a5ce38268d3c5e6849874e6312a95bb8ce26f3beec6cd2002f5b6d788",
+    "Linux-x86_64": "729513279b90fcb74e1bd49923ebbb3ded5c4c54fb5a9df896363f1d531fcdf7"
+  }
+}

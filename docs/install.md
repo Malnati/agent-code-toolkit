@@ -72,11 +72,19 @@ A adesão de um checkout Python corrige a seleção ausente, vazia ou dependente
 do download padrão do Pyright. As opções locais de Serena ficam em
 `~/.serena` e `.serena/`, com a configuração do checkout excluída do Git.
 
-O PreToolUse do perfil restringe comandos de shell a formas de consulta Git
-e systemd, `toolkit-doctor` e buscas por texto literal em arquivos explícitos,
-como `rg -F -- 'MANTIS' README.md`. Execute testes e alterações Git em um
-terminal administrativo independente. Se o MCP estrutural estiver
-indisponível, interrompa a busca e confira o registro com `toolkit-doctor`.
+O PreToolUse do perfil mantém as consultas Git e systemd, `toolkit-doctor`
+e apenas três consultas Orca: `status`, `worktree ps` e `agent list`, com
+`--json` opcional. A consulta deve usar o executável Orca da sessão
+(`ORCA_CLI_COMMAND`; na ausência, `orca-ide`). O leitor de tela do GNOME
+não é aceito.
+
+A busca literal usa `grep -F -- padrão arquivo...` ou
+`rg -F -- padrão arquivo...`. Se `RIPGREP_CONFIG_PATH` estiver definido,
+use `rg --no-config -F -- padrão arquivo...`. Cada alvo precisa ser um
+arquivo regular, com extensão `.md`, `.rst`, `.adoc` ou `.log` tanto no
+caminho informado quanto no destino resolvido. Não combine a busca com
+outras chamadas, redirecionamentos ou recursão. Testes e alterações Git
+continuam no terminal administrativo independente.
 
 Para Codex, um hook restrito existente, a unidade Orca ou o marcador
 `~/.config/orca/.ls-lint.yml` também mantêm o modo restrito em instalações e

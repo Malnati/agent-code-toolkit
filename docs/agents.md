@@ -109,3 +109,14 @@ das regras de nomes. Para edições interceptadas, inclusive `apply_patch`,
 cada arquivo segue a política do destino, mesmo quando o Codex está aberto
 em outro checkout. A cobertura de comandos de shell continua limitada às
 formas que o hook reconhece.
+
+Somente no PreToolUse do perfil restrito, a negativa distingue busca por
+padrão sintático (ast-grep), navegação por símbolo ou referência (Serena)
+e análise de segurança. A sugestão de scanner considera a linguagem, o
+artefato e a operação; não trata ferramentas diferentes como equivalentes.
+A razão não repete argumentos, caminhos nem erros da chamada recusada.
+O exemplo de busca por padrão é fictício e só aparece se o registro local
+e a distribuição corresponderem à versão cujo esquema foi verificado.
+Isso não prova que o MCP está disponível na
+sessão. Confira as ferramentas da própria sessão; a negativa permanece
+válida e o hook não inicia servidores.
