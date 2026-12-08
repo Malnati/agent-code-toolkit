@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -205,70 +206,219 @@ def _mantis_claude(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> 
     return [path]
 
 
-def _codex_orca_features(path: Path, dry_run: bool) -> None:
-    current = path.read_text(encoding="utf-8") if path.is_file() else ""
-    features = tomllib.loads(current).get("features", {})
-    wanted = {"hooks": True, "code_mode": False, "code_mode_only": False, "shell_snapshot": False}
-    if all(features.get(key) is value for key, value in wanted.items()):
-        return
+def _codex_notice(message: str) -> None:
+    report = os.environ.get("TOOLKIT_INSTALL_REPORT")
+    if report:
+        with Path(report).open("a", encoding="utf-8") as stream:
+            print(message, file=stream)
+    else:
+        print(message, file=sys.stderr)
 
-    lines = current.splitlines()
-    section = next((index for index, line in enumerate(lines) if line.strip() == "[features]"), None)
-    if section is None:
-        lines.extend(["", "[features]"])
-        section = len(lines) - 1
-    end = next((i for i in range(section + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
-    for key, value in wanted.items():
-        existing = next(
-            (i for i in range(section + 1, end) if lines[i].partition("=")[0].strip() == key), None,
-        )
-        line = f"{key} = {str(value).lower()}"
-        if existing is None:
-            lines.insert(end, line)
-            end += 1
-        else:
-            lines[existing] = line
-    updated = "\n".join(lines).lstrip("\n") + "\n"
-    if not all(tomllib.loads(updated)["features"].get(key) is value for key, value in wanted.items()):
-        raise ValueError(f"Não foi possível aplicar a política Codex em {path}")
-    _write_text(path, updated, dry_run)
+
+class CodexPolicyError(ValueError):
+    """A safe-to-display Codex configuration diagnostic."""
+
+
+def _codex_home(home: Path) -> Path:
+    override = os.environ.get("CODEX_HOME")
+    return Path(override).expanduser().resolve() if override else home / ".codex"
+
+
+def _codex_guard_tokens(hook: Any, prefix: Path, phase: str, *, migrate: bool = True) -> list[str]:
+    if (
+        not isinstance(hook, dict) or hook.get("type", "command") != "command"
+        or not isinstance(hook.get("command"), str)
+    ):
+        return []
+    try:
+        tokens = shlex.split(hook["command"])
+    except ValueError:
+        return []
+    if shlex.join(tokens) != hook["command"]:
+        return []
+    command = tokens[2:] if tokens[:2] == ["python3", "-B"] else tokens
+    if not command or not Path(command[0]).is_absolute():
+        return []
+    launcher = Path(command[0])
+    args = command[1:]
+    at_prefix = launcher.resolve() == (prefix / "bin/mantis-guard").resolve()
+    generated = (
+        migrate and launcher.parts[-2:] == ("bin", "mantis-guard")
+        and hook.get("statusMessage") == "Valida padroes MANTIS do repositorio"
+    )
+    if not (at_prefix or generated):
+        return []
+    normal = ["--phase", phase, "--format", "codex"]
+    if args == normal or (at_prefix and args == normal[:2]):
+        return command
+    if args != [*normal, "--restricted-shell", str(launcher.with_name("toolkit-doctor"))]:
+        return []
+    if at_prefix:
+        return [str(prefix / "bin/mantis-guard"), *normal, "--restricted-shell", str(prefix / "bin/toolkit-doctor")]
+    return command
+
+
+def _codex_restricted(home: Path, prefix: Path, hooks: dict[str, Any]) -> bool:
+    if (
+        os.environ.get("CODEX_ORCA_PROFILE") == "1"
+        or os.environ.get("CODEX_ORCA_MCP_APPROVAL")
+        or (home / ".config/systemd/user/orca-serve.service").is_file()
+        or (home / ".config/orca/.ls-lint.yml").is_file()
+    ):
+        return True
+    return any(
+        "--restricted-shell" in _codex_guard_tokens(hook, prefix, phase)
+        for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post"))
+        if isinstance(hooks.get(event, []), list)
+        for group in hooks.get(event, [])
+        if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+        for hook in group["hooks"]
+    )
+
+
+def _codex_config_update(path: Path) -> str | None:
+    try:
+        current = path.read_bytes().decode("utf-8") if path.exists() else ""
+        parsed = tomllib.loads(current)
+    except (UnicodeError, tomllib.TOMLDecodeError):
+        raise CodexPolicyError(f"TOML inválido em {str(path)!r}") from None
+
+    features = parsed.get("features", {})
+    if not isinstance(features, dict):
+        raise CodexPolicyError(f"chave incompatível em {str(path)!r}: features")
+    wanted = {"hooks": True, "code_mode": False, "code_mode_only": False, "shell_snapshot": False}
+    for key, expected in wanted.items():
+        if key in features and features[key] is not expected:
+            raise CodexPolicyError(f"chave incompatível em {str(path)!r}: features.{key}")
+    if "allow_login_shell" in parsed and parsed["allow_login_shell"] is not False:
+        raise CodexPolicyError(f"chave incompatível em {str(path)!r}: allow_login_shell")
+
+    newline = "\r\n" if "\r\n" in current else "\n"
+    root = "" if "allow_login_shell" in parsed else "allow_login_shell = false" + newline
+    missing = {key: value for key, value in wanted.items() if key not in features}
+    if not missing:
+        return root + current if root else None
+    entries = [f"{key} = {str(value).lower()}" for key, value in missing.items()]
+    block = newline.join(entries) + newline
+    candidates: list[tuple[int, str]] = []
+    if "features" not in parsed:
+        separator = "" if not current or current.endswith("\n") else newline
+        candidates.append((len(current), separator + "[features]" + newline + block))
+    else:
+        offset = 0
+        for line in current.splitlines(keepends=True):
+            offset += len(line)
+            if not line.lstrip().startswith("["):
+                continue
+            try:
+                is_header = tomllib.loads(line) == {"features": {}}
+            except tomllib.TOMLDecodeError:
+                continue
+            if is_header:
+                separator = "" if line.endswith("\n") else newline
+                candidates.append((offset, separator + block))
+        candidates.append((0, "".join(f"features.{entry}{newline}" for entry in entries)))
+        # An existing inline table is sealed: insert inside its closing brace.
+        # Reparse and compare the entire document so braces in strings or in
+        # unrelated inline tables cannot be mistaken for the features table.
+        inline = (", " if features else "") + ", ".join(entries)
+        if any(line.lstrip().startswith(("features", '"features"', "'features'")) for line in current.splitlines()):
+            candidates.extend((match.start(), inline) for match in re.finditer(r"[ \t]*}", current))
+
+    expected = {**parsed, "allow_login_shell": False, "features": {**features, **missing}}
+    reference = json.dumps(expected, sort_keys=True, default=str)
+    for offset, insertion in candidates:
+        updated = root + current[:offset] + insertion + current[offset:]
+        try:
+            if json.dumps(tomllib.loads(updated), sort_keys=True, default=str) == reference:
+                return updated
+        except tomllib.TOMLDecodeError:
+            continue
+    raise CodexPolicyError(f"não foi possível inserir features sem mover chaves em {str(path)!r}")
 
 
 def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    path = home / ".codex" / "hooks.json"
+    codex = _codex_home(home)
+    path = codex / "hooks.json"
     if uninstall and not path.is_file():
         return [path]
-    restricted = bool(os.environ.get("CODEX_ORCA_MCP_APPROVAL")) and not uninstall
-    if restricted:
-        _codex_orca_features(path.with_name("config.toml"), dry_run)
     data = _load_json(path)
+    before = json.dumps(data)
     hooks = data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError(f"JSON inválido em {str(path)!r}: hooks precisa ser objeto")
+    restricted = not uninstall and _codex_restricted(home, prefix, hooks)
+    plans = {}
+    if restricted:
+        destinations = [
+            codex / "config.toml", *sorted(codex.glob("*.config.toml")),
+            *sorted((home / ".orca/bots").glob("*/.codex/config.toml")),
+        ]
+        for destination in destinations:
+            if destination != destinations[0] and not destination.is_file():
+                continue
+            if destination.is_symlink():
+                raise CodexPolicyError(f"destino TOML é um link simbólico: {str(destination)!r}")
+            updated = _codex_config_update(destination)
+            if updated is not None:
+                plans[destination] = updated
+
     for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
-        original = list(hooks.get(event, []))
-        groups = _strip_managed(original, prefix)
-        if not uninstall:
-            command = _guard_command(prefix, phase, "codex")
-            if restricted:
-                command += " --restricted-shell " + shlex.quote(str(prefix / "bin/toolkit-doctor"))
-            managed = {
-                "matcher": "",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": command,
-                        "statusMessage": "Valida padroes MANTIS do repositorio",
-                        "timeout": 15,
-                    }
-                ],
-            }
-            if managed in original:
-                # Orca can add its own hooks after the MANTIS group.
-                index = original.index(managed)
-                groups.insert(len(_strip_managed(original[:index], prefix)), managed)
-            else:
-                groups.append(managed)
-        hooks[event] = groups
-    _write_json(path, data, dry_run)
+        if not isinstance(hooks.get(event, []), list):
+            raise ValueError(f"JSON inválido em {str(path)!r}: {event} precisa ser lista")
+        command = _guard_command(prefix, phase, "codex")
+        if restricted:
+            command += " --restricted-shell " + shlex.quote(str(prefix / "bin/toolkit-doctor"))
+        desired = shlex.split(command)
+        managed = {
+            "type": "command", "command": command,
+            "statusMessage": "Valida padroes MANTIS do repositorio", "timeout": 15,
+        }
+        # Prefer an already correct command to avoid invalidating its trust
+        # when an outdated duplicate appears earlier in the list.
+        groups = hooks.get(event, [])
+        recognized = {
+            (i, j): tokens
+            for i, group in enumerate(groups)
+            if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+            for j, hook in enumerate(group["hooks"])
+            if (tokens := _codex_guard_tokens(hook, prefix, phase, migrate=not uninstall))
+        }
+        if uninstall and not recognized:
+            continue
+        exact = next(
+            ((i, j) for (i, j), tokens in recognized.items() if tokens == desired and not groups[i].get("matcher")),
+            None,
+        )
+        first = next(iter(recognized), None)
+        kept = []
+        for i, group in enumerate(groups):
+            if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
+                kept.append(group)
+                continue
+            items = []
+            for j, hook in enumerate(group["hooks"]):
+                if (i, j) not in recognized:
+                    items.append(hook)
+                elif not uninstall and (i, j) == exact:
+                    items.append(hook)
+                elif not uninstall and exact is None and (i, j) == first:
+                    if not group.get("matcher"):
+                        items.append(managed)
+                    else:
+                        if items:
+                            kept.append({**group, "hooks": items})
+                            items = []
+                        kept.append({"matcher": "", "hooks": [managed]})
+            if items or not group["hooks"]:
+                kept.append({**group, "hooks": items})
+        if not uninstall and first is None:
+            kept.append({"matcher": "", "hooks": [managed]})
+        hooks[event] = kept
+    for destination, updated in plans.items():
+        _write_text(destination, updated, dry_run)
+    if json.dumps(data) != before:
+        _write_json(path, data, dry_run)
     return [path]
 
 
@@ -446,7 +596,7 @@ RULES_FILES = {
 }
 
 
-def _render_rules(engine: str, home: Path, uninstall: bool, dry_run: bool) -> list[Path]:
+def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
     if engine == "cursor":
         path = home / ".cursor" / "rules" / "agent-code-toolkit.mdc"
         if uninstall:
@@ -465,12 +615,14 @@ def _render_rules(engine: str, home: Path, uninstall: bool, dry_run: bool) -> li
         _write_text(path, body, dry_run)
         return [path]
     directory, filename = RULES_FILES[engine]
-    path = home / directory / filename
+    path = (_codex_home(home) if engine == "codex" else home / directory) / filename
     if uninstall:
         _remove_text_block(path, dry_run)
     else:
         body = RULES_BODY
-        if engine == "codex" and os.environ.get("CODEX_ORCA_MCP_APPROVAL"):
+        if engine == "codex" and _codex_restricted(
+            home, prefix, _load_json(path.with_name("hooks.json")).get("hooks", {})
+        ):
             body = body.replace(END_MARKER, (
                 "- O shell desta sessão permite consultas Git e systemd, `toolkit-doctor` e "
                 "`rg -F -- 'texto' README.md` em arquivos explícitos de documentação ou logs.\n"
@@ -639,7 +791,7 @@ def _render_mcp(engine: str, home: Path, prefix: Path, uninstall: bool, dry_run:
         return _mcp_opencode(
             home / ".config" / "opencode" / "opencode.json", entries, prefix, uninstall, dry_run
         )
-    return _mcp_codex(home / ".codex" / "config.toml", entries, prefix, uninstall, dry_run)
+    return _mcp_codex(_codex_home(home) / "config.toml", entries, prefix, uninstall, dry_run)
 
 
 def _record_state(
@@ -684,7 +836,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.mode == "mantis":
             files = MANTIS_HANDLERS[args.engine](home, prefix, args.uninstall, args.dry_run)
-            files += _render_rules(args.engine, home, args.uninstall, args.dry_run)
+            files += _render_rules(args.engine, home, prefix, args.uninstall, args.dry_run)
         else:
             files = _render_mcp(args.engine, home, prefix, args.uninstall, args.dry_run)
         _record_state(
@@ -695,6 +847,9 @@ def main(argv: list[str] | None = None) -> int:
             args.uninstall,
             args.dry_run,
         )
+    except CodexPolicyError as exc:
+        _codex_notice(f"ERRO: {exc}. Próximo passo: revise a configuração Codex manualmente.")
+        return 2
     except (TypeError, ValueError) as exc:
         return _die(str(exc), "corrija o arquivo JSON/TOML manualmente e reexecute o instalador")
     except OSError as exc:

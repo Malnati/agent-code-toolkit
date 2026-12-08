@@ -35,6 +35,7 @@ passed=0
 failed=
 report_step sintaxe syntax_check
 report_step lint-shell sh "$SCRIPT_DIR/test-shell-lint.sh"
+report_step orca-service sh "$SCRIPT_DIR/test-orca-service.sh"
 report_step MANTIS python3 -B "$REPO_ROOT/packages/mantis-guard/hook/mantis_repo_guard.py" --self-test
 report_step toolkit python3 -B "$SCRIPT_DIR/run_tests.py"
 report_step instalador-MCP python3 -B -m unittest discover -s "$SCRIPT_DIR" -p 'test_mcp_install.py'
