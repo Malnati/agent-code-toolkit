@@ -21,6 +21,18 @@ require_cmd() {
 
 detect_os() { uname -s | tr '[:upper:]' '[:lower:]'; }
 
+configure_orca_systemd_path() {
+    [ "$(detect_os)" = linux ] || return 0
+    _orca_uid=$(id -u)
+    [ "$_orca_uid" != 0 ] || return 0
+    [ -f "$HOME/.config/systemd/user/orca-serve.service" ] || return 0
+    if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$_orca_uid" ]; then
+        XDG_RUNTIME_DIR="/run/user/$_orca_uid"
+        export XDG_RUNTIME_DIR
+    fi
+    python3 -B "$SCRIPT_DIR/codex-orca-service.py" "${deployment_prefix:-$PREFIX}"
+}
+
 detect_arch() {
     case "$(uname -m)" in
         arm64 | aarch64) printf 'arm64\n' ;;

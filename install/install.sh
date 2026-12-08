@@ -62,7 +62,14 @@ if [ "${1-}" != "--toolkit-internal" ]; then
         check | doctor) ;;
         *) printf '%s\n' '[ERRO] Comando inválido. Próximo passo: consulte --help.' >&2; exit 2 ;;
     esac
-    if sh "$0" --toolkit-internal "$@" >/dev/null 2>&1; then
+    report=$(mktemp)
+    trap 'rm -f -- "$report"' EXIT
+    status=0
+    TOOLKIT_INSTALL_REPORT="$report" sh "$0" --toolkit-internal "$@" >/dev/null 2>&1 || status=$?
+    if [ -s "$report" ]; then
+        cat "$report" >&2
+    fi
+    if [ "$status" -eq 0 ]; then
         case "$picked:$simulate" in
             *:1) next='revise a seleção e aplique com --yes' ;;
             install:* | upgrade:*) next='reinicie o agente e rode doctor' ;;
@@ -73,7 +80,6 @@ if [ "${1-}" != "--toolkit-internal" ]; then
         printf '[LOG] %s concluído. Próximo passo: %s.\n' "$picked" "$next"
         exit 0
     else
-        status=$?
         printf '[ERRO] %s não concluído (código %s). Próximo passo: consulte --help, confira pré-requisitos e repita com --dry-run.\n' "$picked" "$status" >&2
         exit "$status"
     fi
@@ -248,6 +254,9 @@ cmd_install() {
         return 0
     fi
     python3 -B "$REPO_ROOT/install/verify.py" --prefix "$PREFIX"
+    if [ "${TOOLKIT_DEFER_ORCA_SERVICE:-0}" != 1 ]; then
+        configure_orca_systemd_path
+    fi
     log "Proximo passo: reinicie os agentes para carregar hooks/MCP; rode install/install.sh doctor."
 }
 
