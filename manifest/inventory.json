@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 160,
-  "total_bytes": 899186,
+  "total_bytes": 899987,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1621,8 +1621,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "b681239ce7086aa7aa58e532dfd09cbb82d395d113a164e2a0737dc359920dd5",
-      "bytes": 35776,
+      "sha256": "24795620e906f8429091530389e566b811441b634aca3564c10d3483691488c0",
+      "bytes": 36288,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1698,8 +1698,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "50aaaabb3536a546d95fb24fcb4fe99841b255af6edc4472509ebdb9de09bb0d",
-      "bytes": 12521,
+      "sha256": "9063cae175c1408b1ae7005cae8113ba609c37448d30201ac1c96c942c9d517b",
+      "bytes": 12810,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",

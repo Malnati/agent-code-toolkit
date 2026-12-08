@@ -658,9 +658,16 @@ def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_ru
         if engine == "codex" and _codex_restricted(
             home, prefix, _load_json(path.with_name("hooks.json")).get("hooks", {})
         ):
+            doctor = shlex.quote(str(prefix / "bin/toolkit-doctor"))
             body = body.replace(END_MARKER, (
-                "- O shell desta sessão permite consultas Git e systemd, `toolkit-doctor` e "
+                "- O shell desta sessão permite consultas Git e systemd e "
                 "`rg -F -- 'texto' README.md` em arquivos explícitos de documentação ou logs.\n"
+                "- Execute o diagnóstico pelo caminho registrado no hook, sem argumentos:\n\n"
+                "```sh\n" + doctor + "\n```\n\n"
+                "- Na sessão Orca, use `orca-ide status`, `orca-ide worktree ps`, "
+                "`orca-ide agent list`, `orca-ide repo list`, "
+                "`orca-ide orchestration run-current` ou `orca-ide skills get <id>`. "
+                "Essas consultas aceitam `--json`; não use `orca` no Linux.\n"
                 "- Execute testes e alterações Git em um terminal administrativo independente.\n"
                 + END_MARKER
             ))

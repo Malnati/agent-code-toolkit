@@ -72,13 +72,14 @@ A adesão de um checkout Python corrige a seleção ausente, vazia ou dependente
 do download padrão do Pyright. As opções locais de Serena ficam em
 `~/.serena` e `.serena/`, com a configuração do checkout excluída do Git.
 
-O PreToolUse do perfil mantém as consultas Git e systemd, `toolkit-doctor`
-e as consultas Orca `status`, `worktree ps`, `agent list`, `repo list`,
+O PreToolUse do perfil mantém as consultas Git e systemd, o diagnóstico
+`<prefixo>/bin/toolkit-doctor` sem argumentos e as consultas Orca `status`, `worktree ps`, `agent list`, `repo list`,
 `orchestration run-current` e `skills get <id>`, com `--json` opcional.
 A versão fixada (1.4.295) usa `orchestration run-current` para a consulta de
 estado do Run; ela não oferece `orchestration status`. A consulta deve usar o executável Orca da sessão
 (`ORCA_CLI_COMMAND`; na ausência, `orca-ide`). O leitor de tela do GNOME
-não é aceito.
+não é aceito. As instruções geradas incluem o caminho absoluto registrado
+no hook: use esse caminho em vez de depender do PATH do shell da sessão.
 
 No Linux, as [regras nativas do Codex](https://learn.chatgpt.com/docs/agent-configuration/rules)
 são instaladas apenas quando o perfil restrito usa o home dedicado
@@ -117,7 +118,8 @@ interrompem a instalação antes de escrever essas configurações. Revise
 `approval_policy` e `sandbox_mode` separadamente: o instalador não os altera.
 
 O doctor verifica o registro, a resposta dos dois MCPs, a confiança dos
-hooks gerenciados no Codex e o PATH do processo Orca. Se o PATH do processo
+hooks gerenciados no Codex e o PATH do processo Orca. Isso verifica a prontidão administrativa do
+serviço, não a execução de ferramentas em uma sessão nova. Se o PATH do processo
 estiver desatualizado, aguarde o fim das sessões ativas e execute
 `systemctl --user restart orca-serve.service` em um terminal independente.
 Rode o doctor novamente.

@@ -81,6 +81,50 @@ def config_files(home: Path) -> list[Path]:
 
 
 class ToolkitTests(unittest.TestCase):
+    def test_restricted_rules_name_the_registered_diagnostic_and_orca_queries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            codex = home / ".codex"
+            codex.mkdir()
+            rules = codex / "AGENTS.md"
+            prefix = home / "toolkit with spaces"
+            for previous in (
+                "Operator instructions.\n",
+                "Operator instructions.\n\n<!-- BEGIN agent-code-toolkit -->\n"
+                "Old instructions: run toolkit-doctor.\n<!-- END agent-code-toolkit -->\n",
+            ):
+                with self.subTest(previous=previous):
+                    rules.write_text(previous)
+                    result = run_render(home, "codex", "mantis", "--prefix", str(prefix), restricted=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    hook = json.loads((codex / "hooks.json").read_text())
+                    registered = hook["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+                    doctor = shlex.split(registered)[-1]
+                    self.assertEqual(doctor, str(prefix / "bin/toolkit-doctor"))
+                    instructions = rules.read_text()
+                    self.assertIn(f"\n{shlex.quote(doctor)}\n", instructions)
+                    self.assertIn("sem argumentos", instructions)
+                    for query in (
+                        "status", "worktree ps", "agent list", "repo list",
+                        "orchestration run-current", "skills get <id>",
+                    ):
+                        self.assertIn(f"\x60orca-ide {query}\x60", instructions)
+                    self.assertIn("Operator instructions.", instructions)
+                    self.assertNotIn("Old instructions:", instructions)
+                    before = snapshot(home)
+                    reapplied = run_render(home, "codex", "mantis", "--prefix", str(prefix), restricted=True)
+                    self.assertEqual(reapplied.returncode, 0, reapplied.stderr)
+                    self.assertEqual(snapshot(home), before)
+
+    def test_default_codex_rules_do_not_gain_restricted_session_instructions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            result = run_render(home, "codex", "mantis")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            body = (home / ".codex/AGENTS.md").read_text()
+            self.assertNotIn("toolkit-doctor", body)
+            self.assertNotIn("orca-ide", body)
+
     def test_restricted_upgrade_preserves_commands_order_and_trust(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
