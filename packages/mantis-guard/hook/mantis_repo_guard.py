@@ -32,6 +32,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from orca_cli import RESTRICTED_META, resolve_orca_cli
+
 TIMEOUT_SECONDS = 15
 STRUCTURAL_CLI = {"ast-grep", "sg", "semgrep", "comby", "grit", "gritql", "ruleguard"}
 SHELL_PREFIXES = {"env", "sudo", "rtk", "command", "exec", "time", "nice", "nohup"}
@@ -233,7 +235,6 @@ RESTRICTED_ORCA = (
     "status, worktree ps, agent list, repo list, orchestration run-current ou skills get <id>, "
     "com --json opcional."
 )
-RESTRICTED_META = re.compile(r"[\x00-\x1f\x60\x7f$\\<>|&;()*?\[\]{}~#!]")
 ORCA_QUERIES = {("status",), ("worktree", "ps"), ("agent", "list"),
                 ("repo", "list"), ("orchestration", "run-current")}
 ORCA_SKILL_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
@@ -309,29 +310,21 @@ def _ast_grep_example_available(cwd: Path, doctor: Path) -> bool:
 
 
 def _orca_query_allowed(executable: str, flags: list[str], configured: str) -> bool:
-    if not configured or (not Path(configured).is_absolute() and Path(configured).name != configured):
-        return False
     query = tuple(flags[:-1] if flags[-1:] == ["--json"] else flags)
     skill = len(query) == 3 and query[:2] == ("skills", "get") and ORCA_SKILL_ID.fullmatch(query[2])
     if query not in ORCA_QUERIES and not skill:
         return False
-    try:
-        selected = shutil.which(configured)
-        if not selected or executable not in {configured, Path(configured).name, selected}:
-            return False
-        called = shutil.which(executable)
-        if not called or not all(Path(item).is_absolute() for item in (selected, called)):
-            return False
-        target = Path(selected).resolve(strict=True)
-        if Path(called).resolve(strict=True) != target:
-            return False
-        # Never accept a bare or renamed link to the GNOME 'orca' binary.
-        return target.is_file() and (
-            target.name in {"orca-ide", "orca-dev"}
-            or target.parts[-5:] == ("Orca.app", "Contents", "Resources", "bin", "orca")
-        )
-    except (OSError, RuntimeError, ValueError):
+    search_path = os.environ.get("TOOLKIT_HOOK_PATH", os.environ.get("PATH", os.defpath))
+    selection = resolve_orca_cli(configured, search_path)
+    if selection is None:
         return False
+    selected, target = selection
+    if executable == selected:
+        return True
+    if executable != Path(configured).name:
+        return False
+    called = resolve_orca_cli(executable, search_path)
+    return called is not None and called[1] == target
 
 
 def _restricted_diagnosis(words: list[str], cwd: Path, doctor: Path, orca: str) -> str:

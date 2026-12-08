@@ -662,13 +662,15 @@ def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_ru
             body = body.replace(END_MARKER, (
                 "- O shell desta sessão permite consultas Git e systemd e "
                 "`rg -F -- 'texto' README.md` em arquivos explícitos de documentação ou logs.\n"
-                "- Execute o diagnóstico pelo caminho registrado no hook, sem argumentos:\n\n"
+                "- Na sessão Orca gerenciada, execute o diagnóstico instalado sem argumentos.\n\n"
                 "```sh\n" + doctor + "\n```\n\n"
-                "- Na sessão Orca, use `orca-ide status`, `orca-ide worktree ps`, "
-                "`orca-ide agent list`, `orca-ide repo list`, "
-                "`orca-ide orchestration run-current` ou `orca-ide skills get <id>`. "
-                "Essas consultas aceitam `--json`; não use `orca` no Linux.\n"
-                "- Execute testes e alterações Git em um terminal administrativo independente.\n"
+                "- Copie o caminho literal da CLI informado pelo diagnóstico e acrescente uma consulta "
+                "permitida. Use "
+                "`status`, `worktree ps`, `agent list`, `repo list`, "
+                "`orchestration run-current` ou `skills get <id>`, com `--json` opcional. "
+                "Se a consulta estiver indisponível, encaminhe o diagnóstico ao operador.\n"
+                "- Use um terminal administrativo independente, conectado via SSH, para executar "
+                "testes, fazer alterações Git e administrar o serviço.\n"
                 + END_MARKER
             ))
         _upsert_text_block(path, body, dry_run)

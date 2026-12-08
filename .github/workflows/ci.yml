@@ -10,6 +10,27 @@ permissions:
   contents: read
 
 jobs:
+  codex-orca:
+    name: Codex/Orca deployment (Ubuntu 24.04)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Exercise the official installer with systemd
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          chmod 0755 "$work"
+          mkdir "$work/published" "$work/current"
+          git archive "$BASE_SHA" | tar -x -C "$work/published"
+          git archive HEAD | tar -x -C "$work/current"
+          sudo sh "$work/current/tests/test-codex-orca-deployment.sh" "$work"
+
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
