@@ -1,0 +1,22 @@
+# Managed by the restricted Linux Codex/Orca installer.
+prefix_rule(
+    pattern = [["orca", "/usr/bin/orca"]],
+    decision = "forbidden",
+    justification = "Use the session's orca-ide for supported read-only queries; bare orca can launch GNOME Orca.",
+    match = ["orca status", "/usr/bin/orca status"],
+    not_match = ["orca-ide status"],
+)
+prefix_rule(
+    pattern = ["grep", "-R"],
+    decision = "forbidden",
+    justification = "Use explicit text files with grep -F --, or check the session's structural search tools.",
+    match = ["grep -R example ."],
+    not_match = ["grep -F -- example notes.md"],
+)
+prefix_rule(
+    pattern = ["rg", "-t", "py"],
+    decision = "forbidden",
+    justification = "For Python syntax use ast-grep; for symbols use Serena. Check availability in this session.",
+    match = ["rg -t py example ."],
+    not_match = ["rg -F -- example notes.md"],
+)

@@ -107,8 +107,9 @@ para os arquivos de configuração gerenciados em `~/.codex` e
 `~/.config/orca`. Credenciais, sessões, logs, caches e bancos ficam fora
 das regras de nomes. Para edições interceptadas, inclusive `apply_patch`,
 cada arquivo segue a política do destino, mesmo quando o Codex está aberto
-em outro checkout. A cobertura de comandos de shell continua limitada às
-formas que o hook reconhece.
+em outro checkout. No perfil restrito, o PreToolUse recusa edições fora da
+worktree e em destinos protegidos. Validações de nome, formato e estilo
+ocorrem após a gravação. Os outros perfis e motores mantêm seus hooks anteriores.
 
 Somente no PreToolUse do perfil restrito, a negativa distingue busca por
 padrão sintático (ast-grep), navegação por símbolo ou referência (Serena)
@@ -120,3 +121,15 @@ e a distribuição corresponderem à versão cujo esquema foi verificado.
 Isso não prova que o MCP está disponível na
 sessão. Confira as ferramentas da própria sessão; a negativa permanece
 válida e o hook não inicia servidores.
+
+O PostToolUse verifica os arquivos das edições observadas. O Stop também
+verifica alterações no índice e na worktree, incluindo renomes, exclusões e
+arquivos novos não ignorados. Ambos reusam `code-check` em um espelho temporário
+sem executar configuração JavaScript, scripts ou plugins do checkout.
+O modo de hook aceita as regras declarativas `.ls-lint.yml` e o layout
+`sgconfig.yml` dos templates, Ruff isolado e opções estáticas de Prettier em
+`.prettierrc.json`; a validação completa (incluindo ESLint, plugins e layouts
+personalizados) continua na CI isolada. Falha de infraestrutura, limite de
+tempo ou configuração obrigatória não suportada resulta em validação
+incompleta, nunca em aprovação. O Stop pede no máximo uma rodada de correção
+por turno, e nenhum hook desfaz uma edição.

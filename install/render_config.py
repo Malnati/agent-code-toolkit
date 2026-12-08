@@ -337,10 +337,33 @@ def _codex_config_update(path: Path) -> str | None:
     raise CodexPolicyError(f"não foi possível inserir features sem mover chaves em {str(path)!r}")
 
 
+def _restricted_native_rules(home: Path, codex: Path, restricted: bool, uninstall: bool) -> tuple[Path, str] | None:
+    dedicated = home.resolve() / ".codex-mantis"
+    if sys.platform != "linux" or codex != dedicated:
+        return None
+    if dedicated.is_symlink() or (home / ".codex").resolve() == dedicated:
+        raise CodexPolicyError("CODEX_HOME do perfil restrito precisa ser exclusivo")
+    path = dedicated / "rules/mantis-restricted.rules"
+    source = Path(__file__).resolve().parent / "assets/codex-orca/mantis-restricted.rules"
+    if not (restricted or uninstall):
+        return None
+    if path.parent.is_symlink() or path.is_symlink():
+        raise CodexPolicyError("destino das regras nativas não pode ser um link simbólico")
+    content = source.read_text(encoding="utf-8")
+    if path.exists() and (not path.is_file() or path.read_text(encoding="utf-8") != content):
+        if uninstall:
+            return None
+        raise CodexPolicyError("arquivo de regras nativas conflitante em CODEX_HOME")
+    return path, content
+
+
 def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
     codex = _codex_home(home)
     path = codex / "hooks.json"
     if uninstall and not path.is_file():
+        native = _restricted_native_rules(home, codex, False, True)
+        if native and not dry_run:
+            native[0].unlink(missing_ok=True)
         return [path]
     data = _load_json(path)
     before = json.dumps(data)
@@ -348,11 +371,12 @@ def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> l
     if not isinstance(hooks, dict):
         raise ValueError(f"JSON inválido em {str(path)!r}: hooks precisa ser objeto")
     restricted = not uninstall and _codex_restricted(home, prefix, hooks)
+    native = _restricted_native_rules(home, codex, restricted, uninstall)
     plans = {}
     if restricted:
         destinations = [
             codex / "config.toml", *sorted(codex.glob("*.config.toml")),
-            *sorted((home / ".orca/bots").glob("*/.codex/config.toml")),
+            *([] if native else sorted((home / ".orca/bots").glob("*/.codex/config.toml"))),
         ]
         for destination in destinations:
             if destination != destinations[0] and not destination.is_file():
@@ -363,7 +387,10 @@ def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> l
             if updated is not None:
                 plans[destination] = updated
 
-    for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
+    events = [("PreToolUse", "pre"), ("PostToolUse", "post")]
+    if restricted or uninstall and "Stop" in hooks:
+        events.append(("Stop", "stop"))
+    for event, phase in events:
         if not isinstance(hooks.get(event, []), list):
             raise ValueError(f"JSON inválido em {str(path)!r}: {event} precisa ser lista")
         command = _guard_command(prefix, phase, "codex")
@@ -419,6 +446,14 @@ def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> l
         _write_text(destination, updated, dry_run)
     if json.dumps(data) != before:
         _write_json(path, data, dry_run)
+    if native:
+        destination, content = native
+        if uninstall:
+            if not dry_run:
+                destination.unlink(missing_ok=True)
+        else:
+            _write_text(destination, content, dry_run)
+        return [path, destination]
     return [path]
 
 

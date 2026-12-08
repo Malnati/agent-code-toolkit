@@ -50,7 +50,7 @@ def verify_hooks(prefix: Path, codex: Path, trust: bool) -> None:
             guard, "--phase", phase, "--format", "codex",
             "--restricted-shell", str(prefix / "bin/toolkit-doctor"),
         ])
-        for event, phase in (("preToolUse", "pre"), ("postToolUse", "post"))
+        for event, phase in (("preToolUse", "pre"), ("postToolUse", "post"), ("stop", "stop"))
     }
     request = {"id": 0, "method": "initialize", "params": {"clientInfo": {"name": "toolkit-doctor", "version": "1"}}}
     with subprocess.Popen(
@@ -74,7 +74,7 @@ def verify_hooks(prefix: Path, codex: Path, trust: bool) -> None:
                     ):
                         managed[event] = hook
             if managed.keys() != expected.keys():
-                raise ValueError("PreToolUse restrito ou PostToolUse ausente no runtime Codex")
+                raise ValueError("Hook restrito PreToolUse, PostToolUse ou Stop ausente no runtime Codex")
 
             edits = []
             for hook in managed.values():
@@ -144,7 +144,7 @@ def main() -> int:
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(f"Política Codex/Orca inválida: {exc}", file=sys.stderr)
         return 1
-    print("Hook restrito e PostToolUse ativos no runtime Codex. Políticas globais presentes.")
+    print("Hooks restritos PreToolUse, PostToolUse e Stop ativos no runtime Codex. Políticas globais presentes.")
 
     try:
         verify_mcp(prefix)

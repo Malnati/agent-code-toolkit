@@ -129,9 +129,7 @@ deployment_user() {
 
     if [ -n "$deployment_repo" ]; then
         checkout=$(git -C "$deployment_repo" rev-parse --show-toplevel)
-        if [ -e "$checkout/.ls-lint.yml" ] || [ -L "$checkout/.ls-lint.yml" ]; then
-            log "Preservando $checkout/.ls-lint.yml"
-        elif [ "$deployment_dry" = 1 ]; then
+        if [ "$deployment_dry" = 1 ]; then
             "$REPO_ROOT/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template" --dry-run
         else
             "$deployment_prefix/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template"

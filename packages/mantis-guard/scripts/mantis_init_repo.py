@@ -13,6 +13,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_ROOT = REPO_ROOT / "templates"
 TEMPLATE_DIRS = {"python": "mantis-python", "typescript": "mantis-typescript"}
+GUIDANCE = REPO_ROOT.parent / "agent-rules/mantis-codex-orca.section.md"
+BEGIN = "<!-- BEGIN MANTIS-CODEX-ORCA -->"
+END = "<!-- END MANTIS-CODEX-ORCA -->"
 
 ADAPT_EXISTING_FILES = (
     ".ls-lint.yml",
@@ -68,6 +71,32 @@ def _iter_template_files(profile: str, template_root: Path) -> list[Path]:
     )
 
 
+def _guidance(target: Path, template_root: Path, scaffold: bool) -> tuple[bytes, bytes]:
+    dest = target / "AGENTS.md"
+    if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+        raise ValueError("AGENTS.md")
+    original = dest.read_bytes() if dest.is_file() else b""
+    base = original
+    if not dest.is_file() and scaffold:
+        base = (template_root / "AGENTS.md").read_bytes()
+    source = GUIDANCE.read_text(encoding="utf-8").strip()
+    newline = b"\r\n" if b"\r\n" in base else b"\n"
+    block = newline.join(line.encode() for line in (BEGIN, source, END))
+    start, end = BEGIN.encode(), END.encode()
+    if start not in base and end not in base:
+        separator = b"" if not base else newline if base.endswith(b"\n") else newline * 2
+        return original, base + separator + block + newline
+    if base.count(start) != 1 or base.count(end) != 1:
+        raise ValueError("AGENTS.md")
+    lines = base.splitlines(keepends=True)
+    first = next((i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == start), -1)
+    last = next((i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == end), -1)
+    if first < 0 or last <= first:
+        raise ValueError("AGENTS.md")
+    trailing = lines[last][len(end):]
+    return original, b"".join(lines[:first]) + block + trailing + b"".join(lines[last + 1:])
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     template_root = TEMPLATES_ROOT / TEMPLATE_DIRS[args.template]
@@ -79,12 +108,25 @@ def main(argv: list[str] | None = None) -> int:
         print("[ERRO] Template ausente. Próximo passo: restaure o pacote MANTIS no prefixo usado.", file=sys.stderr)
         return 1
 
-    created = 0
-    preserved = 0
-    updated = 0
+    try:
+        original, guidance = _guidance(target, template_root, args.profile == "strict-mantis")
+    except ValueError:
+        print("[ERRO] AGENTS.md não foi atualizado. Próximo passo: resolva marcadores MANTIS "
+              "conflitantes ou use um arquivo regular.", file=sys.stderr)
+        return 1
+    agents = target / "AGENTS.md"
+    exists = agents.exists()
+    created = int(not exists)
+    updated = int(exists and original != guidance)
+    preserved = int(exists and original == guidance)
+    if not args.dry_run and original != guidance:
+        agents.write_bytes(guidance)
+
 
     for src in _iter_template_files(args.profile, template_root):
         rel = src.relative_to(template_root)
+        if rel == Path("AGENTS.md"):
+            continue
         dest = target / rel
         if dest.exists() and not args.force:
             preserved += 1
@@ -95,8 +137,6 @@ def main(argv: list[str] | None = None) -> int:
             content = src.read_text(encoding="utf-8")
             if rel == Path(".serena/project.yml"):
                 content = content.replace("mantis-python-template", target.resolve().name)
-            if rel == Path("AGENTS.md"):
-                content = content.replace("MANTIS Python", f"MANTIS {args.template.title()}")
             dest.write_text(content, encoding="utf-8")
         if action == "CRIADO":
             created += 1

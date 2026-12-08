@@ -152,6 +152,7 @@ class RestrictedHookTests(unittest.TestCase):
             ("ast-grep -p PRIVATE_FIXTURE > file.log", "ast-grep"),
             ("cd src && ctags PRIVATE_FIXTURE", "Serena"),
             ("rg -n PRIVATE_FIXTURE example.py", "arquivos textuais"),
+            ("find . -name PRIVATE_FIXTURE", "Serena"),
             ("tool-PRIVATE_FIXTURE --x", "comando não reconhecido"),
         ):
             with self.subTest(command=command):
@@ -231,12 +232,16 @@ class RestrictedHookTests(unittest.TestCase):
                 self.assertNotIn("Exemplo", explanation)
 
     def test_orca_queries_and_denials(self):
-        for query in ("status", "worktree ps", "agent list"):
+        for query in ("status", "worktree ps", "agent list", "repo list",
+                      "orchestration run-current", "skills get orca-cli"):
             for flag in ("", " --json"):
                 self.invoke(f"orca-ide {query}{flag}")
         self.invoke("orca-ide status", ORCA_CLI_COMMAND=str(self.cli))
         for command in ("orca-ide worktree remove PRIVATE_FIXTURE", "orca-ide --env test status",
-                        "orca-ide status --json --json", "orca-ide --json status", "orca status"):
+                        "orca-ide status --json --json", "orca-ide --json status", "orca status",
+                        "orca-ide orchestration status", "orca-ide orchestration run-current --full",
+                        "orca-ide skills get --help", "orca-ide skills get orca-cli --full",
+                        "orca-ide skills get ../orca-cli", "orca-ide repo list extra"):
             with self.subTest(command=command):
                 self.invoke(command, "Orca")
         self.invoke("orca-ide status", "Orca", ORCA_CLI_COMMAND="missing")
