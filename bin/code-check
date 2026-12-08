@@ -8,9 +8,14 @@ correspondente; ferramenta configurada mas ausente no PATH conta como falha com
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 TIMEOUT_SECONDS = 300
@@ -93,7 +98,182 @@ def _run(label: str, cmd: list[str], root: Path) -> tuple[bool, str]:
     return proc.returncode == 0, f"código {proc.returncode}"
 
 
+HOOK_LIMIT = 12 << 20
+HOOK_TIMEOUT = 10
+TYPESCRIPT = {".ts", ".tsx", ".mts", ".cts"}
+AST_LAYOUT = "ruleDirs:\n  - .rules"
+
+
+def _shadow_copy(root: Path, rel: Path, shadow: Path, budget: int) -> int:
+    source = root / rel
+    if source.resolve(strict=True) != source or not source.is_file():
+        raise ValueError("not a regular worktree file")
+    with source.open("rb") as stream:
+        data = stream.read(budget + 1)
+    if len(data) > budget:
+        raise ValueError("snapshot budget")
+    dest = shadow / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    return budget - len(data)
+
+
+def _hook_path(root: Path) -> str:
+    trusted = []
+    for item in os.get_exec_path():
+        path = Path(item)
+        if path.is_absolute() and not path.resolve().is_relative_to(root):
+            trusted.append(str(path))
+    return os.pathsep.join(trusted)
+
+
+def _hook_run(
+    rule: str, args: list[str], root: Path, shadow: Path, env: dict[str, str], deadline: float,
+) -> subprocess.CompletedProcess[str]:
+    executable = shutil.which(rule, path=env["PATH"])
+    if not executable or Path(executable).resolve(strict=True).is_relative_to(root):
+        raise ValueError("untrusted executable")
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError
+    return subprocess.run(
+        [executable, *args], cwd=shadow, env=env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=left, text=True, check=False,
+    )
+
+
+def _hook_diagnostic(
+    result: subprocess.CompletedProcess[str], rule: str, paths: list[str], shadow: Path,
+) -> list[tuple[str, str]]:
+    if result.returncode == 0:
+        return []
+    if result.returncode != 1:
+        raise ValueError("checker exit")
+    if rule == "ls-lint":
+        matches = []
+        for line in (result.stdout + result.stderr).splitlines():
+            name, separator, message = line.partition(" failed for ")
+            if not separator or not message:
+                raise ValueError("ls-lint result")
+            matches.extend(path for path in paths if path == name or path.startswith(name + "/"))
+        if matches:
+            return [(rule, path) for path in sorted(set(matches))]
+    elif rule in {"ruff", "ast-grep"}:
+        rows = json.loads(result.stdout)
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("checker report")
+        matches = set()
+        for row in rows:
+            file_key, rule_key = ("filename", "code") if rule == "ruff" else ("file", "ruleId")
+            filename = (shadow / row[file_key]).relative_to(shadow).as_posix()
+            code = row[rule_key]
+            if filename not in paths or not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", code):
+                raise ValueError("checker report")
+            matches.add((f"{rule}:{code}", filename))
+        return sorted(matches)
+    elif rule == "prettier" and "[warn]" in result.stderr and "[error]" not in result.stderr:
+        matches = [path for path in paths if f"[warn] {path}\n" in result.stderr]
+        if matches:
+            return [(rule, path) for path in matches]
+    raise ValueError("checker result")
+
+
+def _hook_check(root: Path, relpaths: list[str]) -> int:
+    deadline = time.monotonic() + HOOK_TIMEOUT
+    label = "ls-lint"
+    try:
+        targets = sorted(set(relpaths))
+        if not targets or any(Path(path).is_absolute() or ".." in Path(path).parts
+                              or any(ord(char) < 32 for char in path) for path in targets):
+            raise ValueError("worktree paths")
+        with tempfile.TemporaryDirectory(prefix="mantis-check-") as directory:
+            shadow = Path(directory).resolve()
+            env = {"PATH": _hook_path(root), "HOME": directory, "TMPDIR": directory,
+                   "NO_COLOR": "1", "LC_ALL": "C.UTF-8"}
+            remaining = _shadow_copy(root, Path(".ls-lint.yml"), shadow, HOOK_LIMIT)
+            py, ts = [], []
+            for filename in targets:
+                path = Path(filename)
+                source = root / path
+                if source.resolve() != source:
+                    raise ValueError("symlink")
+                if not source.exists():
+                    continue  # Deletions are part of the inventory, not made into shadow files.
+                if not source.is_file():
+                    raise ValueError("worktree file")
+                if path.suffix in {".py", ".pyi"} | TYPESCRIPT:
+                    remaining = _shadow_copy(root, path, shadow, remaining)
+                    (ts if path.suffix in TYPESCRIPT else py).append(filename)
+                else:
+                    dest = shadow / path
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.touch()
+
+            checks = [("ls-lint", [], targets)]
+            if py:
+                checks.append(("ruff", ["check", "--isolated", "--no-cache", "--select",
+                                        "E,F,W,I,ASYNC,PTH,TID", "--line-length", "100", "--output-format", "json", "--", *py], py))
+            if ts and (_has_any(root, PRETTIER_CONFIG_NAMES) or _package_json_has_key(root, "prettier")):
+                label = "prettier"
+                # Check static JSON only. JavaScript configs, npm plugins, and custom ESLint
+                # live in CI, never in the edit hook.
+                config = Path(".prettierrc.json")
+                config_path = root / config
+                if not config_path.exists() or config_path.is_symlink():
+                    raise ValueError("prettier configuration")
+                remaining = _shadow_copy(root, config, shadow, remaining)
+                if not isinstance(options := json.loads((shadow / config).read_bytes()), dict) or (
+                    set(options) - {"semi", "singleQuote", "trailingComma", "printWidth", "tabWidth",
+                                    "useTabs", "endOfLine", "arrowParens", "bracketSpacing", "quoteProps"}
+                ):
+                    raise ValueError("prettier options")
+                checks.append(("prettier", ["--check", "--no-editorconfig", "--config",
+                                            str(shadow / config), "--", *ts], ts))
+            if (py or ts) and ((root / "sgconfig.yml").exists() or (root / ".rules").exists()):
+                label = "ast-grep"
+                config = Path("sgconfig.yml")
+                remaining = _shadow_copy(root, config, shadow, remaining)
+                if (shadow / config).read_text(encoding="utf-8").strip() != AST_LAYOUT:
+                    raise ValueError("ast-grep configuration")
+                rules = root / ".rules"
+                if rules.resolve(strict=True) != rules or not rules.is_dir():
+                    raise ValueError("ast-grep rule directory")
+                count = 0
+                for rule_file in sorted(rules.iterdir()):
+                    if rule_file.suffix in {".yml", ".yaml"}:
+                        remaining = _shadow_copy(root, rule_file.relative_to(root), shadow, remaining)
+                        count += 1
+                    elif rule_file.is_dir() or rule_file.is_symlink():
+                        raise ValueError("unsupported AST rule layout")
+                if not count:
+                    raise ValueError("required AST rules missing")
+                checks.append(("ast-grep", ["scan", "--json=compact", "--",
+                                            *[f"./{path}" for path in py + ts]], py + ts))
+
+            diagnostics = []
+            incomplete = False
+            for label, args, paths in checks:
+                try:
+                    result = _hook_run(label, args, root, shadow, env, deadline)
+                    diagnostics.extend(f"{rule} {path}" for rule, path in _hook_diagnostic(result, label, paths, shadow))
+                except (KeyError, OSError, RuntimeError, TypeError, ValueError, subprocess.SubprocessError):
+                    diagnostics.append(f"{label} .")
+                    incomplete = True
+            if diagnostics:
+                print("\n".join(diagnostics[:8]))
+            return 2 if incomplete else int(bool(diagnostics))
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError, subprocess.SubprocessError):
+        print(f"{label} .")
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv[:1] == ["--hook"]:
+        if len(argv) < 4 or argv[2] != "--":
+            return 2
+        return _hook_check(Path(argv[1]).resolve(), argv[3:])
     parser = argparse.ArgumentParser(description="Bateria MANTIS de validacao.")
     parser.add_argument("target", nargs="?", default=".", help="Raiz do repositorio alvo.")
     parser.add_argument("--verbose", action="store_true", help="Opção legada; não exibe traces nem saída bruta.")

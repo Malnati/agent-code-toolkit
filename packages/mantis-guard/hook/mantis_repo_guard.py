@@ -21,10 +21,12 @@ import os
 import platform
 import re
 import shlex
+import stat
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import unittest
 from pathlib import Path
@@ -228,10 +230,13 @@ RESTRICTED_SEARCH = (
 )
 RESTRICTED_ORCA = (
     "A consulta Orca não foi executada. Próximo passo: confira o executável da sessão e use somente "
-    "status, worktree ps ou agent list, com --json opcional."
+    "status, worktree ps, agent list, repo list, orchestration run-current ou skills get <id>, "
+    "com --json opcional."
 )
 RESTRICTED_META = re.compile(r"[\x00-\x1f\x60\x7f$\\<>|&;()*?\[\]{}~#!]")
-ORCA_QUERIES = {("status",), ("worktree", "ps"), ("agent", "list")}
+ORCA_QUERIES = {("status",), ("worktree", "ps"), ("agent", "list"),
+                ("repo", "list"), ("orchestration", "run-current")}
+ORCA_SKILL_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
 SECURITY_CLI = {"bandit", "ruff", "semgrep", "pip-audit", "trivy", "gitleaks", "checkov", "oxlint"}
 
 # Schema verified against the pinned ast-grep-mcp distribution.
@@ -307,7 +312,8 @@ def _orca_query_allowed(executable: str, flags: list[str], configured: str) -> b
     if not configured or (not Path(configured).is_absolute() and Path(configured).name != configured):
         return False
     query = tuple(flags[:-1] if flags[-1:] == ["--json"] else flags)
-    if query not in ORCA_QUERIES:
+    skill = len(query) == 3 and query[:2] == ("skills", "get") and ORCA_SKILL_ID.fullmatch(query[2])
+    if query not in ORCA_QUERIES and not skill:
         return False
     try:
         selected = shutil.which(configured)
@@ -355,13 +361,15 @@ def _restricted_diagnosis(words: list[str], cwd: Path, doctor: Path, orca: str) 
             "A análise não foi executada. Próximo passo: confira nesta sessão uma ferramenta de "
             "segurança que cubra a mesma linguagem, artefato e operação."
         )
+        if tool in {"trivy", "gitleaks", "checkov", "oxlint"}:
+            return reason + " Para release TypeScript, imagem ou contêiner, confira o gate e seu escopo declarado."
         if tool == "bandit":
             if len(flags) == 1 and not flags[0].startswith("-") and Path(flags[0]).suffix in {".py", ".pyi"}:
                 return reason + " Para arquivo Python, verifique scan_python_file."
             if len(flags) == 2 and flags[0] == "-r" and not flags[1].startswith("-") and not Path(flags[1]).suffix:
                 return reason + " Para análise estática de projeto Python, verifique o escopo de scan_python_project."
         return reason
-    if tool in {"rg", "grep"}:
+    if tool in {"rg", "grep", "find"}:
         return RESTRICTED_SEARCH
     if tool in {"git", "systemctl", "toolkit-doctor"}:
         return (
@@ -398,13 +406,22 @@ def _diagnostic_words(command: str) -> list[str]:
     return segment
 
 
-def _restricted_result(error: str | None) -> str | None:
-    if error is None:
-        return None
-    return (
-        "A chamada não foi executada porque não passou pela validação do repositório. "
-        "Próximo passo: confira as regras do repositório antes de repetir a operação."
-    )
+def _worktree_root(cwd: Path) -> Path | None:
+    base = cwd.resolve(strict=True)
+    return next((path for path in (base, *base.parents) if (path / ".git").exists()), None)
+
+
+def _restricted_targets(args: dict[str, Any]) -> set[str]:
+    paths = {path for path, _ in _extract_write_targets(args)}
+    patch = args.get("patch") or args.get("input") or args.get("command")
+    if isinstance(patch, str):
+        paths.update(re.findall(r"^\*\*\* Delete File:[ \t]*(.+)$", patch, flags=re.MULTILINE))
+    edits = args.get("edits")
+    if isinstance(edits, list):
+        for item in edits:
+            if isinstance(item, dict):
+                paths.update(path for path, _ in _extract_write_targets(item))
+    return {path.strip() for path in paths if path.strip()}
 
 
 def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> str | None:
@@ -414,22 +431,26 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
         return RESTRICTED_DENIAL
     args = _resolve_tool_input(payload)
     if name in WRITE_TOOL_NAMES:
-        paths = [raw_path for raw_path, _ in _extract_write_targets(args)]
-        patch = args.get("patch") or args.get("input") or args.get("command")
-        if isinstance(patch, str):
-            paths.extend(re.findall(r"^\*\*\* Delete File:[ \t]*(.+)$", patch, flags=re.MULTILINE))
-        prefix = doctor.parent.parent.resolve()
+        paths = _restricted_targets(args)
         home = Path.home()
-        protected = {
-            home / ".serena/serena_config.yml",
-            home / ".config/systemd/user/orca-serve.service",
-        }
         try:
+            root = _worktree_root(cwd) or _find_repo_root(cwd)
+            if root is None or not paths:
+                return RESTRICTED_DENIAL
+            prefix = doctor.parent.parent.resolve()
+            codex = Path(os.environ.get("CODEX_HOME") or home / ".codex").expanduser().resolve()
+            protected = {home / ".serena/serena_config.yml", home / ".config/systemd/user/orca-serve.service"}
             for path in paths:
-                target = (cwd / path.strip()).resolve()
+                raw = cwd / path
+                target = raw.resolve()
                 if (
-                    target.is_relative_to(prefix)
+                    not target.is_relative_to(root)
+                    or target == root
+                    or target.is_relative_to(prefix)
+                    or target.is_relative_to(codex)
                     or target in protected
+                    or ".git" in raw.parts
+                    or ".git" in target.relative_to(root).parts
                     or target.parent.name == ".codex" and target.name in {"config.toml", "hooks.json"}
                     or "orca-serve.service.d" in target.parts
                 ):
@@ -956,9 +977,148 @@ def _validate_post_write(repo_root: Path, cwd: Path, write_targets: list[tuple[s
     return None
 
 
+MAX_CHECK_BYTES = 64 << 20
+CHECK_SECONDS = 12
+CHECK_RULES = {"ls-lint", "ast-grep", "ruff", "prettier"}
+
+
+def _git_paths(root: Path, *args: str, timeout: float) -> list[bytes]:
+    # Only index/tree enumeration; never ask Git to compare the worktree using clean filters.
+    result = subprocess.run(
+        ["/usr/bin/git", "-c", "core.fsmonitor=false", "-C", str(root), *args],
+        env={"PATH": os.defpath, "HOME": str(root), "GIT_CONFIG_NOSYSTEM": "1",
+             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_OPTIONAL_LOCKS": "0"},
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        timeout=timeout, check=True,
+    )
+    if len(result.stdout) > 4 << 20:
+        raise ValueError("git inventory")
+    return result.stdout.rstrip(b"\0").split(b"\0") if result.stdout else []
+
+
+def _changed_paths(root: Path, remaining: Any) -> set[Path]:
+    staged = _git_paths(
+        root, "diff", "--cached", "--name-only", "--no-renames", "--no-ext-diff",
+        "--no-textconv", "-z", "--", timeout=remaining(),
+    )
+    untracked = _git_paths(root, "ls-files", "--others", "--exclude-standard", "-z", timeout=remaining())
+    changed = {Path(os.fsdecode(raw)) for raw in staged + untracked}
+    budget = MAX_CHECK_BYTES
+    for entry in _git_paths(root, "ls-files", "--stage", "-z", timeout=remaining()):
+        remaining()
+        metadata, raw = entry.split(b"\t", 1)
+        mode, oid, stage = metadata.split()
+        rel = Path(os.fsdecode(raw))
+        if stage != b"0" or rel.is_absolute() or ".." in rel.parts:
+            raise ValueError("git index")
+        path = root / rel
+        if mode == b"160000":  # A submodule has its own worktree.
+            continue
+        if not path.resolve().is_relative_to(root) or not path.exists() or path.is_symlink():
+            changed.add(rel)
+            continue
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("non-regular changed path")
+        budget -= info.st_size
+        if budget < 0:
+            raise ValueError("git budget")
+        data = _read_local_evidence(path, info.st_size)
+        algo = "sha1" if len(oid) == 40 else "sha256"
+        blob = b"blob " + str(len(data)).encode() + b"\0" + data
+        if hashlib.new(algo, blob, usedforsecurity=False).hexdigest().encode() != oid or (
+            (mode == b"100755") != bool(info.st_mode & stat.S_IXUSR)
+        ):
+            changed.add(rel)
+    return changed
+
+
+def _restricted_validate(payload: dict[str, Any], cwd: Path, checker: Path, phase: str) -> str | None:
+    deadline = time.monotonic() + CHECK_SECONDS
+
+    def remaining() -> float:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        return left
+
+    incomplete = "Validação incompleta (code-check, .). Próximo passo: confira as dependências e repita code-check."
+    if phase == "post" and _resolve_tool_name(payload) not in WRITE_TOOL_NAMES:
+        return None
+    try:
+        worktree = _worktree_root(cwd)
+        root = worktree or _find_repo_root(cwd)
+        if root is None:
+            return None
+        marker = root / ".ls-lint.yml"
+        if phase == "stop":
+            if not marker.exists() and worktree is None:
+                return None
+            if worktree is None:
+                return incomplete
+            if not marker.exists() and not _git_paths(
+                root, "ls-files", "-z", "--", ".ls-lint.yml", timeout=remaining(),
+            ) and not _git_paths(root, "diff", "--cached", "--name-only", "--no-ext-diff", "--no-textconv",
+                "-z", "--", ".ls-lint.yml", timeout=remaining()):
+                return None
+            paths = _changed_paths(root, remaining)
+        else:
+            raw_paths = _restricted_targets(_resolve_tool_input(payload))
+            candidates = (cwd / path for path in raw_paths)
+            paths = {(path.parent.resolve() / path.name).relative_to(root) for path in candidates}
+            if not marker.exists() and Path(".ls-lint.yml") not in paths:
+                return None
+        if not paths:
+            return None
+        if any(path.is_absolute() or ".." in path.parts or ".git" in path.parts for path in paths):
+            return incomplete
+        safe_path = os.pathsep.join(item for item in os.get_exec_path()
+                                    if Path(item).is_absolute() and not Path(item).resolve().is_relative_to(root))
+        result = subprocess.run(
+            [str(checker), "--hook", str(root), "--", *sorted(str(path) for path in paths)],
+            cwd=checker.parent, env={"PATH": safe_path, "HOME": str(Path.home())},
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, timeout=remaining(), check=False,
+        )
+        if result.returncode == 0 and not result.stdout:
+            return None
+        if result.returncode not in {1, 2}:
+            return incomplete
+        diagnostics = []
+        for line in result.stdout.splitlines()[:8]:
+            rule, _, filename = line.partition(" ")
+            checker_name, _, code = rule.partition(":")
+            if (checker_name not in CHECK_RULES or (code and not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", code))
+                    or (filename != "." and Path(filename) not in paths)):
+                return incomplete
+            path = json.dumps(filename, ensure_ascii=True)
+            diagnostics.append(f"{rule} ({path})")
+        if result.returncode == 2:
+            return ("Validação incompleta: " + ", ".join(diagnostics) + ". Próximo passo: "
+                    "confira as dependências ou configurações e repita code-check.") if diagnostics else incomplete
+        if diagnostics:
+            return "MANTIS: " + ", ".join(diagnostics) + ". Próximo passo: corrija e repita code-check."
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+        return incomplete
+    return incomplete
+
+
+def _restricted_feedback(phase: str, payload: dict[str, Any], diagnostic: str | None) -> int:
+    response: dict[str, Any] = {}
+    if diagnostic:
+        if phase == "stop" and payload.get("stop_hook_active") is False:
+            response = {"decision": "block", "reason": diagnostic}
+        else:
+            response = {"systemMessage": diagnostic}
+            if phase == "post":
+                response["hookSpecificOutput"] = {"hookEventName": "PostToolUse", "additionalContext": diagnostic}
+    print(json.dumps(response, ensure_ascii=False))
+    return 0
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Guardrail fail-closed MANTIS (PreToolUse/PostToolUse).")
-    parser.add_argument("--phase", choices=("pre", "post"), default="pre")
+    parser.add_argument("--phase", choices=("pre", "post", "stop"), default="pre")
     parser.add_argument("--format", choices=("stderr", "cursor", "codex", "copilot", "antigravity"), default="stderr")
     parser.add_argument("--cwd", default="")
     parser.add_argument("--restricted-shell", type=Path, metavar="DOCTOR")
@@ -970,7 +1130,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.self_test:
         return self_test()
-    restricted_pre = args.phase == "pre" and args.format == "codex" and args.restricted_shell is not None
+    restricted = args.format == "codex" and args.restricted_shell is not None
+    restricted_pre = args.phase == "pre" and restricted
 
     raw_stdin = sys.stdin.read()
     if not raw_stdin.strip():
@@ -979,6 +1140,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             loaded = json.loads(raw_stdin)
         except ValueError as exc:
+            if restricted and not restricted_pre:
+                return _restricted_feedback(args.phase, {}, "Validação incompleta (evento, .). "
+                                            "Próximo passo: confira a integração do hook.")
             err_msg = _format_error(
                 "payload JSON invalido recebido pelo hook.",
                 str(exc),
@@ -988,6 +1152,9 @@ def main(argv: list[str] | None = None) -> int:
                 fmt=args.format, phase=args.phase, error_message=RESTRICTED_DENIAL if restricted_pre else err_msg,
             )
         if not isinstance(loaded, dict):
+            if restricted and not restricted_pre:
+                return _restricted_feedback(args.phase, {}, "Validação incompleta (evento, .). "
+                                            "Próximo passo: confira a integração do hook.")
             err_msg = _format_error(
                 "payload JSON do hook deve ser um objeto.",
                 f"tipo recebido: {type(loaded).__name__}",
@@ -1009,15 +1176,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if restricted_pre:
         err_msg = _restricted_preflight(payload, cwd, args.restricted_shell)
-        if err_msg is None:
-            try:
-                err_msg = _restricted_result(_handle_pre(payload, cwd))
-            except (OSError, RuntimeError, ValueError):
-                err_msg = RESTRICTED_DENIAL
+    elif restricted and args.restricted_shell:
+        return _restricted_feedback(args.phase, payload, _restricted_validate(
+            payload, cwd, args.restricted_shell.with_name("code-check"), args.phase,
+        ))
     elif args.phase == "pre":
         err_msg = _mcp_preflight(payload) or _handle_pre(payload, cwd)
-    elif args.restricted_shell and _resolve_tool_name(payload) in SHELL_TOOL_NAMES:
-        err_msg = None
     else:
         err_msg = _handle_post(payload, cwd)
     return _emit_decision(fmt=args.format, phase=args.phase, error_message=err_msg)

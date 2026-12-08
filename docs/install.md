@@ -63,9 +63,9 @@ sh install/install.sh install --deployment codex-orca --target-user dev \
   --repo /caminho/do/checkout --template python --yes
 ```
 
-Use `typescript` para o template TypeScript. O instalador usa `mantis-init`
-no modo `adapt-existing` quando o checkout ainda não tem `.ls-lint.yml`.
-Qualquer política existente é preservada.
+Use `typescript` para o template TypeScript. O instalador sempre usa `mantis-init`
+em modo `adapt-existing`. Preserva a política existente e sincroniza apenas o
+bloco MANTIS no `AGENTS.md` raiz, mesmo quando `.ls-lint.yml` já existe.
 
 Serena passa a preferir o BasedPyright do prefixo na descoberta de Python.
 A adesão de um checkout Python corrige a seleção ausente, vazia ou dependente
@@ -73,10 +73,29 @@ do download padrão do Pyright. As opções locais de Serena ficam em
 `~/.serena` e `.serena/`, com a configuração do checkout excluída do Git.
 
 O PreToolUse do perfil mantém as consultas Git e systemd, `toolkit-doctor`
-e apenas três consultas Orca: `status`, `worktree ps` e `agent list`, com
-`--json` opcional. A consulta deve usar o executável Orca da sessão
+e as consultas Orca `status`, `worktree ps`, `agent list`, `repo list`,
+`orchestration run-current` e `skills get <id>`, com `--json` opcional.
+A versão fixada (1.4.295) usa `orchestration run-current` para a consulta de
+estado do Run; ela não oferece `orchestration status`. A consulta deve usar o executável Orca da sessão
 (`ORCA_CLI_COMMAND`; na ausência, `orca-ide`). O leitor de tela do GNOME
 não é aceito.
+
+No Linux, as [regras nativas do Codex](https://learn.chatgpt.com/docs/agent-configuration/rules)
+são instaladas apenas quando o perfil restrito usa o home dedicado
+`CODEX_HOME="$HOME/.codex-mantis"`. Não aponte o perfil padrão para esse
+diretório. Homes legados ou compartilhados não recebem o arquivo: nesses
+homes, o PreToolUse continua decidindo pelo contexto completo da chamada.
+Para preparar o home dedicado sem alterar o serviço Orca, pré-visualize o
+renderizador com o prefixo instalado:
+
+```sh
+CODEX_HOME="$HOME/.codex-mantis" CODEX_ORCA_PROFILE=1 \
+  python3 -B install/render_config.py --engine codex --prefix "<prefixo>" --dry-run
+```
+
+Remova `--dry-run` para gravar a configuração no home dedicado. A sessão
+restrita precisa usar esse mesmo `CODEX_HOME` e carregar os hooks e os
+servidores MCP desse home. O renderizador não muda o serviço nem migra contas.
 
 A busca literal usa `grep -F -- padrão arquivo...` ou
 `rg -F -- padrão arquivo...`. Se `RIPGREP_CONFIG_PATH` estiver definido,
