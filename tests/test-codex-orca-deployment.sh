@@ -98,7 +98,7 @@ grep -F 'CLI Orca da sessão (versão): 9.8.7' "$work/doctor"
 grep -F 'Unidade Orca: loaded / inactive' "$work/doctor"
 
 operator="/home/$upgrade/.config/systemd/user/orca-serve.service"
-mkdir -p "$operator.d"
+as_user "$upgrade" mkdir -p "$operator.d"
 cat >"$operator" <<'UNIT'
 [Service]
 ExecStart=/usr/bin/sleep infinity
