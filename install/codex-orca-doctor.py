@@ -11,6 +11,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from render_config import _codex_home  # pyright: ignore[reportImplicitRelativeImport]
+
 
 def rpc(
     process: subprocess.Popen[bytes], requests: list[dict[str, Any]], *, seconds: int = 20,
@@ -85,8 +87,6 @@ def verify_hooks(prefix: Path, codex: Path, trust: bool) -> None:
                     "value": {"enabled": True, "trusted_hash": hook["currentHash"]},
                     "mergeStrategy": "upsert",
                 })
-            if trust and tomllib.loads((codex / "config.toml").read_text()).get("allow_login_shell") is not False:
-                edits.append({"keyPath": "allow_login_shell", "value": False, "mergeStrategy": "upsert"})
             if edits:
                 result = rpc(process, [{
                     "id": 2, "method": "config/batchWrite", "params": {
@@ -128,7 +128,7 @@ def verify_mcp(prefix: Path) -> None:
 
 def main() -> int:
     prefix = Path(sys.argv[1])
-    codex = Path.home() / ".codex"
+    codex = _codex_home(Path.home())
     try:
         verify_hooks(prefix, codex, trust=sys.argv[2:] == ["--trust-installed-hooks"])
         if sys.argv[2:]:

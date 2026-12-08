@@ -25,8 +25,23 @@ ausente. O mesmo hash vale para `upgrade` se a seleção e os destinos
 forem idênticos.
 
 Em instalações novas, a unidade de usuário `orca-serve.service` escuta em
-`127.0.0.1`, com linger habilitado para continuar após logout. Uma unidade
-existente recebe o prefixo no ambiente na próxima inicialização do serviço.
+`127.0.0.1`, com linger habilitado para continuar após logout. O deployment
+e a instalação direta em Linux usam o mesmo drop-in
+`~/.config/systemd/user/orca-serve.service.d/10-agent-code-toolkit.conf`.
+A instalação direta só configura uma unidade existente, como usuário não
+root. O PATH põe o `bin` do prefixo em primeiro lugar, seguido por
+`~/.local/bin`, `~/.npm-global/bin` e pelos diretórios do sistema.
+O instalador não edita a unidade principal. Um drop-in legado
+`99-agent-code-toolkit-path.conf` no formato gerado pelo toolkit é removido;
+se contiver configuração manual, preserve-o e reconcilie o conflito antes de
+repetir a operação.
+
+Com o gerenciador de usuário acessível, o instalador importa só `PATH` e
+`AGENT_CODE_TOOLKIT_PREFIX`, recarrega a configuração e reinicia uma vez
+apenas se a unidade estiver ativa. Sem acesso ao gerenciador, o drop-in é
+gravado e a ativação fica pendente. Falhas de importação, recarga e reinício
+fazem a instalação falhar. `check` e `--dry-run` não alteram o serviço.
+
 Faça login no Codex como o usuário-alvo e use `orca-ide pair` quando quiser
 parear um cliente. Em instalações novas com Codex no prefixo, execute
 `<prefixo>/bin/codex login` ou inclua esse diretório no `PATH` do terminal
@@ -62,6 +77,17 @@ e systemd, `toolkit-doctor` e buscas por texto literal em arquivos explícitos,
 como `rg -F -- 'MANTIS' README.md`. Execute testes e alterações Git em um
 terminal administrativo independente. Se o MCP estrutural estiver
 indisponível, interrompa a busca e confira o registro com `toolkit-doctor`.
+
+Para Codex, um hook restrito existente, a unidade Orca ou o marcador
+`~/.config/orca/.ls-lint.yml` também mantêm o modo restrito em instalações e
+upgrades comuns. Os hooks serão registrados no `$CODEX_HOME` (por padrão
+`~/.codex`). Os comandos existentes no mesmo prefixo e seus registros de
+confiança são preservados; revise novos comandos em `/hooks` antes de confiar.
+O instalador só acrescenta as chaves de política ausentes no `config.toml`,
+nos `*.config.toml` existentes e nas configurações existentes em
+`~/.orca/bots/*/.codex/config.toml`. TOML inválido ou chave incompatível
+interrompem a instalação antes de escrever essas configurações. Revise
+`approval_policy` e `sandbox_mode` separadamente: o instalador não os altera.
 
 O doctor verifica o registro, a resposta dos dois MCPs, a confiança dos
 hooks gerenciados no Codex e o PATH do processo Orca. Se o PATH do processo
@@ -112,6 +138,12 @@ preserva hooks externos e configuracoes Codex fora das entradas gerenciadas.
 A desinstalacao remove arquivos e entradas gerenciados pelo toolkit. Ferramentas
 externas pinadas permanecem no prefixo para preservar outros usos. Backups e
 dados externos nao sao removidos.
+
+Valide scripts POSIX com `sh .github/scripts/lint-shell.sh`. O linter usa
+`shellcheck -s sh` nos `.sh` versionados e nos lançadores de shell de
+`bin/` e dos pacotes, inclusive quando o caminho contém espaços ou quebras
+de linha. Execute `sh tests/run.sh` para os testes offline; a validação de
+sessão `tests/validate_codex_orca.py` continua separada.
 
 ## Instalação só de MCP
 

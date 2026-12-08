@@ -12,37 +12,6 @@ deployment_mcp() {
         --repo "$HOME" --prefix "$deployment_prefix" --agents codex --servers ast-grep,serena "$@"
 }
 
-configure_orca_systemd_path() {
-    _prefix=${deployment_prefix:-${PREFIX:-"$HOME/.local/agent-code-toolkit"}}
-    _prefix_bin="$_prefix/bin"
-    _user_local_bin="$HOME/.local/bin"
-    _npm_global_bin="$HOME/.npm-global/bin"
-    _unit_dir="$HOME/.config/systemd/user"
-    _dropin_dir="$_unit_dir/orca-serve.service.d"
-    _dropin_file="$_dropin_dir/10-agent-code-toolkit.conf"
-
-    if [ ! -f "$_unit_dir/orca-serve.service" ] && ! command -v orca-ide >/dev/null 2>&1; then
-        return 0
-    fi
-
-    mkdir -p "$_dropin_dir"
-    cat > "$_dropin_file" <<EOF
-[Service]
-Environment="PATH=$_prefix_bin:$_user_local_bin:$_npm_global_bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-Environment="AGENT_CODE_TOOLKIT_PREFIX=$_prefix"
-EOF
-
-    if [ -n "${XDG_RUNTIME_DIR:-}" ] || [ -d "/run/user/$(id -u)" ]; then
-        XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-"/run/user/$(id -u)"}
-        export XDG_RUNTIME_DIR
-        systemctl --user import-environment PATH AGENT_CODE_TOOLKIT_PREFIX 2>/dev/null || true
-        systemctl --user daemon-reload 2>/dev/null || true
-        if systemctl --user is-active --quiet orca-serve.service 2>/dev/null; then
-            systemctl --user restart orca-serve.service 2>/dev/null || true
-        fi
-    fi
-}
-
 deployment_release() (
     name=$1
     executable=$2
@@ -182,26 +151,29 @@ deployment_user() {
         return
     fi
 
-    CODEX_ORCA_MCP_APPROVAL="$deployment_approval" \
+    CODEX_ORCA_PROFILE=1 CODEX_ORCA_MCP_APPROVAL="$deployment_approval" \
+        TOOLKIT_DEFER_ORCA_SERVICE=1 \
         sh "$SCRIPT_DIR/install.sh" --toolkit-internal "$deployment_action" \
         --prefix "$deployment_prefix" --profile full --agents codex --yes
     deployment_serena
     python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" --trust-installed-hooks
-    for target in "$HOME/.codex" "$HOME/.config/orca"; do
+    for target in "${CODEX_HOME:-"$HOME/.codex"}" "$HOME/.config/orca"; do
         mkdir -p "$target"
         if [ ! -e "$target/.ls-lint.yml" ] && [ ! -L "$target/.ls-lint.yml" ]; then
-            (set -C; cat "$SCRIPT_DIR/assets/codex-orca/${target##*/}.ls-lint.yml" > "$target/.ls-lint.yml")
+            case "$target" in
+                "$HOME/.config/orca") marker=orca ;;
+                *) marker=.codex ;;
+            esac
+            (set -C; cat "$SCRIPT_DIR/assets/codex-orca/$marker.ls-lint.yml" > "$target/.ls-lint.yml")
         fi
     done
-    unit=$(systemctl --user show --property=LoadState --value orca-serve.service)
-    if [ "$unit" = not-found ]; then
-        orca-ide serve service install --command "$(command -v orca-ide)" --bind 127.0.0.1 --refuse-public
+    if [ ! -f "$HOME/.config/systemd/user/orca-serve.service" ]; then
+        unit=$(systemctl --user show --property=LoadState --value orca-serve.service)
+        if [ "$unit" = not-found ]; then
+            orca-ide serve service install --command "$(command -v orca-ide)" --bind 127.0.0.1 --refuse-public
+        fi
     fi
-    environment=$(systemctl --user show --property=Environment --value orca-serve.service)
-    printf '%s\n' "$environment" | python3 -B "$SCRIPT_DIR/codex-orca-service.py" "$deployment_prefix"
-    systemctl --user daemon-reload
     configure_orca_systemd_path
-    deployment_doctor
 }
 
 codex_orca() {
@@ -313,8 +285,10 @@ codex_orca_as_user() {
     deployment_action=$1 deployment_prefix=$2 deployment_dry=$3
     deployment_approval=$4 deployment_repo=$5 deployment_template=$6
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
-    unset CODEX_HOME XDG_CONFIG_HOME
+    unset XDG_CONFIG_HOME
     if [ -z "$deployment_repo" ] && [ "$deployment_action" != doctor ]; then
+        CODEX_ORCA_PROFILE=1 python3 -B "$SCRIPT_DIR/render_config.py" --engine codex \
+            --prefix "$deployment_prefix" --home "$HOME" --dry-run >/dev/null
         if [ "$deployment_dry" = 0 ] && [ -n "$deployment_approval" ]; then
             [ "$(realpath -m -- "$deployment_prefix")" = "$deployment_prefix" ] || die "Use um prefixo sem links simbólicos"
             expected=$(deployment_plan | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha256"])')

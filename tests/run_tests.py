@@ -22,8 +22,16 @@ ENGINES = ("claude", "codex", "opencode", "cursor", "copilot", "gemini")
 
 
 def run_render(
-    home: Path, engine: str, mode: str, *extra: str
+    home: Path, engine: str, mode: str, *extra: str,
+    codex_home: Path | None = None, restricted: bool = False,
 ) -> subprocess.CompletedProcess[str]:
+    env = {key: value for key, value in os.environ.items() if key not in {
+        "CODEX_HOME", "CODEX_ORCA_MCP_APPROVAL", "CODEX_ORCA_PROFILE", "TOOLKIT_INSTALL_REPORT",
+    }}
+    if codex_home is not None:
+        env["CODEX_HOME"] = str(codex_home)
+    if restricted:
+        env["CODEX_ORCA_PROFILE"] = "1"
     return subprocess.run(
         [
             sys.executable,
@@ -41,6 +49,7 @@ def run_render(
         ],
         capture_output=True,
         text=True,
+        env=env,
         check=False,
     )
 
@@ -72,6 +81,116 @@ def config_files(home: Path) -> list[Path]:
 
 
 class ToolkitTests(unittest.TestCase):
+    def test_restricted_upgrade_preserves_commands_order_and_trust(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            codex = home / ".codex"
+            codex.mkdir()
+            config = codex / "config.toml"
+            config.write_text('[hooks.state."example"]\nenabled = true\ntrusted_hash = "sha256:fixture"\n')
+            marker = home / ".config/orca/.ls-lint.yml"
+            marker.parent.mkdir(parents=True)
+            marker.touch()
+            first = run_render(home, "codex", "mantis")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            path = codex / "hooks.json"
+            data = json.loads(path.read_text())
+            third_party = {"type": "command", "command": "/opt/operator/check"}
+            for event in ("PreToolUse", "PostToolUse"):
+                items = data["hooks"][event]
+                command = items[0]["hooks"][0]["command"]
+                self.assertTrue(command.endswith(f"--restricted-shell {home.resolve()}/prefix/bin/toolkit-doctor"))
+                items[0]["hooks"].append(third_party)
+                items.append({"matcher": "Bash", "hooks": [third_party]})
+            path.write_text(json.dumps(data))
+            hooks_before = path.read_bytes()
+            marker.unlink()
+            before = config.read_bytes()
+            again = run_render(home, "codex", "mantis")
+            self.assertEqual(again.returncode, 0, again.stderr)
+            self.assertEqual(path.read_bytes(), hooks_before)
+            self.assertEqual(config.read_bytes(), before)
+            self.assertTrue(tomllib.loads(before.decode())["hooks"]["state"]["example"]["enabled"])
+
+    def test_cross_prefix_upgrade_replaces_only_toolkit_hooks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            self.assertEqual(run_render(home, "codex", "mantis").returncode, 0)
+            path = home / ".codex/hooks.json"
+            self.assertFalse(path.with_name("config.toml").exists())
+            data = json.loads(path.read_text())
+            third_party = {"type": "command", "command": "/opt/other/bin/mantis-guard --phase pre --format codex"}
+            original = data["hooks"]["PreToolUse"][0]["hooks"]
+            self.assertNotIn("--restricted-shell", original[0]["command"])
+            original.insert(0, third_party)
+            original.append(original[-1].copy())
+            path.write_text(json.dumps(data))
+            other_prefix = home / "second-prefix"
+            result = run_render(home, "codex", "mantis", "--prefix", str(other_prefix), restricted=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            hooks = json.loads(path.read_text())["hooks"]
+            self.assertEqual(hooks["PreToolUse"][0]["hooks"][0], third_party)
+            self.assertEqual(len(hooks["PreToolUse"][0]["hooks"]), 2)
+            for event in ("PreToolUse", "PostToolUse"):
+                command = hooks[event][0]["hooks"][-1]["command"]
+                self.assertEqual(shlex.split(command)[0], str(other_prefix / "bin/mantis-guard"))
+                self.assertEqual(shlex.split(command)[-1], str(other_prefix / "bin/toolkit-doctor"))
+
+    def test_restricted_toml_fills_existing_destinations_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            codex = home / "custom"
+            bot = home / ".orca/bots/one/.codex"
+            unit = home / ".config/systemd/user/orca-serve.service"
+            unit.parent.mkdir(parents=True)
+            unit.touch()
+            codex.mkdir()
+            bot.mkdir(parents=True)
+            originals = {
+                codex / "config.toml": '# comment\r\napproval_policy = "never"\r\n'
+                'sandbox_mode = "read-only"\r\n[ "features" ] # keep\r\nhooks = true\r\n[other]\r\nx = 1\r\n',
+                codex / "fixture.config.toml": 'features.other = true\n',
+                bot / "config.toml": 'features = { other = true }\n',
+            }
+            for path, body in originals.items():
+                path.write_bytes(body.encode())
+            first = run_render(home, "codex", "mantis", codex_home=codex)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            before = snapshot(home)
+            self.assertEqual(run_render(home, "codex", "mantis", codex_home=codex).returncode, 0)
+            self.assertEqual(snapshot(home), before)
+            self.assertTrue((codex / "hooks.json").is_file())
+            self.assertFalse((home / ".codex").exists())
+            expected = {"hooks": True, "code_mode": False, "code_mode_only": False, "shell_snapshot": False}
+            for path in originals:
+                parsed = tomllib.loads(path.read_text())
+                self.assertIs(parsed["allow_login_shell"], False)
+                self.assertEqual({key: parsed["features"][key] for key in expected}, expected)
+            self.assertIn(b'[ "features" ] # keep\r\n', (codex / "config.toml").read_bytes())
+            self.assertIn(b'sandbox_mode = "read-only"\r\n', (codex / "config.toml").read_bytes())
+
+    def test_restricted_toml_preflight_rejects_all_writes(self) -> None:
+        for invalid, location, diagnostic in (
+            ("[broken", "profile", "TOML inválido"),
+            ("[features]\nhooks = false", "bot", "features.hooks"),
+            ('allow_login_shell = "fixture-value"', "bot", "allow_login_shell"),
+        ):
+            with self.subTest(location=location, diagnostic=diagnostic), tempfile.TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                codex = home / ".codex"
+                bot = home / ".orca/bots/example/.codex"
+                codex.mkdir()
+                bot.mkdir(parents=True)
+                target = codex / "other.config.toml" if location == "profile" else bot / "config.toml"
+                target.write_text(invalid)
+                before = snapshot(home)
+                result = run_render(home, "codex", "mantis", restricted=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(str(target), result.stderr)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertNotIn("fixture-value", result.stderr)
+                self.assertEqual(snapshot(home), before)
+
     def test_external_hooks_survive_install_reinstall_and_uninstall(self) -> None:
         for engine, rel, event, grouped in (
             ("codex", ".codex/hooks.json", "PreToolUse", True),
