@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 157,
-  "total_bytes": 863301,
+  "file_count": 158,
+  "total_bytes": 874932,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -322,9 +322,20 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/mantis-guard/hook/ast-grep-router-evidence.json",
+      "sha256": "97309888f6c9a8cd07d8b2e4b8241b060e0edd202d704b6a3c121935a6a2919d",
+      "bytes": 778,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/hook/ast-grep-router-evidence.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "packages/mantis-guard/hook/mantis_repo_guard.py",
-      "sha256": "b8d53582c2c6eb15a9316e0de86377e228ccd99822c672d6f7113b17ebea5e2e",
-      "bytes": 34363,
+      "sha256": "409671d58e349605906c9277353677e14bfa3d6ea977daa2510d46caa1fb3f06",
+      "bytes": 44114,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/mantis_repo_guard.py",
@@ -1632,8 +1643,8 @@
     },
     {
       "path": "docs/agents.md",
-      "sha256": "3c8d6abbfd40b1d243ce9e9c61a4a28ce1509baf4d374ba0b0cf1ba7ddd4daab",
-      "bytes": 6012,
+      "sha256": "3e6bb491be67d847a07f29444c0c19d1f79567b09d8df7014597d0e39a649e32",
+      "bytes": 6705,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/agents.md",
@@ -1665,8 +1676,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "d413da5085f81a4a0bf9b7c77e55a44c26f715669e3af68d46fc42f5d778db3b",
-      "bytes": 11002,
+      "sha256": "bf28829d50cb8e42cc68cceac0b7ff1511a6921ca508e9ba3aeb7abb7fe31187",
+      "bytes": 11411,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",

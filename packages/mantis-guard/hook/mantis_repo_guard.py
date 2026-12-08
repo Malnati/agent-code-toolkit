@@ -15,14 +15,17 @@ Protocolo de saida:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from typing import Any
@@ -215,11 +218,193 @@ def _resolve_tool_input(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 RESTRICTED_DENIAL = (
-    "[ERRO] Execução bloqueada pelo perfil Codex/Orca. "
-    "Próximo passo: use o MCP ast-grep para busca estrutural e Serena para navegação semântica. "
-    "Se o MCP estiver indisponível, interrompa a busca e confira o registro com toolkit-doctor. "
-    "Use um terminal administrativo independente para testes e alterações Git."
+    "A chamada não foi executada no perfil restrito. "
+    "Próximo passo: confira nesta sessão quais ferramentas e permissões estão disponíveis."
 )
+RESTRICTED_SEARCH = (
+    "A busca literal não foi executada. Próximo passo: limite a busca literal a arquivos textuais "
+    "regulares e explícitos, sem redirecionamento ou composição. Para código, confira nesta sessão "
+    "o MCP ast-grep para padrões sintáticos ou Serena para símbolos e referências."
+)
+RESTRICTED_ORCA = (
+    "A consulta Orca não foi executada. Próximo passo: confira o executável da sessão e use somente "
+    "status, worktree ps ou agent list, com --json opcional."
+)
+RESTRICTED_META = re.compile(r"[\x00-\x1f\x60\x7f$\\<>|&;()*?\[\]{}~#!]")
+ORCA_QUERIES = {("status",), ("worktree", "ps"), ("agent", "list")}
+SECURITY_CLI = {"bandit", "ruff", "semgrep", "pip-audit", "trivy", "gitleaks", "checkov", "oxlint"}
+
+# Schema verified against the pinned ast-grep-mcp distribution.
+AST_GREP_EVIDENCE = Path(__file__).with_name("ast-grep-router-evidence.json")
+AST_GREP_EXAMPLE = {
+    "project_folder": "/projeto-ficticio", "pattern": "def exemplo(): pass", "language": "python",
+}
+
+
+def _read_local_evidence(path: Path, limit: int) -> bytes:
+    if not path.is_file():
+        raise ValueError("not a regular file")
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("oversized evidence")
+    return data
+
+
+def _ast_grep_example_available(cwd: Path, doctor: Path) -> bool:
+    """Verify local registration and the version that supplied the example schema."""
+    try:
+        prefix = doctor.parent.parent.resolve(strict=True)
+        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
+        config = (home / "config.toml").resolve(strict=True)
+        workspace = cwd.resolve(strict=True)
+        for root in (workspace, *workspace.parents):
+            other = root / ".codex/config.toml"
+            if (other.exists() or other.is_symlink()) and other != config:
+                return False
+        settings = tomllib.loads(_read_local_evidence(config, 256 << 10).decode())
+        if "profile" in settings or "profiles" in settings or os.environ.get("CODEX_PROFILE"):
+            return False
+        entry = settings.get("mcp_servers", {}).get("ast-grep", {})
+        helper = prefix / "share/agent-code-toolkit/install/mcp_install.py"
+        if (
+            set(entry) - {"command", "args", "enabled", "enabled_tools", "disabled_tools"}
+            or entry.get("enabled", True) is not True
+            or entry.get("enabled_tools", ["find_code"]) != ["find_code"]
+            or entry.get("disabled_tools", []) != []
+            or entry.get("args") != ["-B", str(helper), "_launch-tool", "ast-grep", str(prefix), "agent"]
+        ):
+            return False
+        command = Path(entry["command"])
+        if not command.is_absolute() or command.resolve(strict=True) != Path(sys.executable).resolve(strict=True):
+            return False
+        distribution = json.loads(_read_local_evidence(AST_GREP_EVIDENCE, 16 << 10))
+        toolkit = helper.parent.parent
+        for relative, digest in distribution["install_files"].items():
+            path = toolkit / relative
+            if path.resolve(strict=True) != path or hashlib.sha256(
+                _read_local_evidence(path, 512 << 10)
+            ).hexdigest() != digest:
+                return False
+
+        machine = platform.machine()
+        arch = {"aarch64": "arm64", "amd64": "x86_64"}.get(machine, machine)
+        release = distribution["runtimes"][f"{platform.system()}-{arch}"]
+        runtime = prefix / "share/agent-code-toolkit/state/mcp-dependencies/ast-grep" / release
+        source = runtime / "source/main.py"
+        return (
+            all(path.resolve(strict=True) == path for path in (runtime, source))
+            and _read_local_evidence(runtime / "ready", 80).strip() == release.encode()
+            and all(path.is_file() and os.access(path, os.X_OK)
+                    for path in (runtime / "venv/bin/python", runtime / "bin/ast-grep"))
+            and hashlib.sha256(_read_local_evidence(source, 128 << 10)).hexdigest() == distribution["source"]
+        )
+    except (AttributeError, KeyError, OSError, TypeError, ValueError, RuntimeError):
+        return False
+
+
+def _orca_query_allowed(executable: str, flags: list[str], configured: str) -> bool:
+    if not configured or (not Path(configured).is_absolute() and Path(configured).name != configured):
+        return False
+    query = tuple(flags[:-1] if flags[-1:] == ["--json"] else flags)
+    if query not in ORCA_QUERIES:
+        return False
+    try:
+        selected = shutil.which(configured)
+        if not selected or executable not in {configured, Path(configured).name, selected}:
+            return False
+        called = shutil.which(executable)
+        if not called or not all(Path(item).is_absolute() for item in (selected, called)):
+            return False
+        target = Path(selected).resolve(strict=True)
+        if Path(called).resolve(strict=True) != target:
+            return False
+        # Never accept a bare or renamed link to the GNOME 'orca' binary.
+        return target.is_file() and (
+            target.name in {"orca-ide", "orca-dev"}
+            or target.parts[-5:] == ("Orca.app", "Contents", "Resources", "bin", "orca")
+        )
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def _restricted_diagnosis(words: list[str], cwd: Path, doctor: Path, orca: str) -> str:
+    if not words:
+        return RESTRICTED_DENIAL
+    tool = Path(words[0]).name
+    flags = words[1:]
+    if tool in {"orca", "orca-ide", "orca-dev", Path(orca).name}:
+        return RESTRICTED_ORCA
+    if tool in STRUCTURAL_CLI - {"semgrep"} or tool == "tree-sitter" and flags[:1] == ["query"] or (
+        tool in {"rg", "grep"} and any("$$$" in arg for arg in flags)
+    ):
+        reason = (
+            "A busca por padrão sintático não foi executada. Próximo passo: confira nesta sessão "
+            "se o MCP ast-grep oferece busca por padrão ou regra."
+        )
+        if _ast_grep_example_available(cwd, doctor):
+            reason += " Exemplo fictício de find_code: " + json.dumps(AST_GREP_EXAMPLE, ensure_ascii=False) + "."
+        return reason
+    if tool in {"ctags", "etags", "cscope"}:
+        return (
+            "A consulta por símbolo ou referência não foi executada. Próximo passo: confira nesta "
+            "sessão se Serena oferece a navegação semântica necessária."
+        )
+    if tool in SECURITY_CLI:
+        reason = (
+            "A análise não foi executada. Próximo passo: confira nesta sessão uma ferramenta de "
+            "segurança que cubra a mesma linguagem, artefato e operação."
+        )
+        if tool == "bandit":
+            if len(flags) == 1 and not flags[0].startswith("-") and Path(flags[0]).suffix in {".py", ".pyi"}:
+                return reason + " Para arquivo Python, verifique scan_python_file."
+            if len(flags) == 2 and flags[0] == "-r" and not flags[1].startswith("-") and not Path(flags[1]).suffix:
+                return reason + " Para análise estática de projeto Python, verifique o escopo de scan_python_project."
+        return reason
+    if tool in {"rg", "grep"}:
+        return RESTRICTED_SEARCH
+    if tool in {"git", "systemctl", "toolkit-doctor"}:
+        return (
+            f"A chamada a {tool} não foi executada. Próximo passo: confira as consultas permitidas "
+            "neste perfil."
+        )
+    return (
+        "A chamada de um comando não reconhecido não foi executada. Próximo passo: confira "
+        "as ferramentas disponíveis nesta sessão para a operação pretendida."
+    )
+
+
+def _diagnostic_words(command: str) -> list[str]:
+    """Identify a command for explanation only; never use these tokens to authorize."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars="();|&<>\n")
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    segment: list[str] = []
+    try:
+        for token in lexer:
+            if token and all(char in "();|&<>\n" for char in token):
+                if segment and segment[0] != "cd":
+                    break
+                segment.clear()
+            elif segment or not (
+                Path(token).name in SHELL_PREFIXES
+                or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", token)
+                or token.startswith("-")
+            ):
+                segment.append(token)
+    except ValueError:
+        pass
+    return segment
+
+
+def _restricted_result(error: str | None) -> str | None:
+    if error is None:
+        return None
+    return (
+        "A chamada não foi executada porque não passou pela validação do repositório. "
+        "Próximo passo: confira as regras do repositório antes de repetir a operação."
+    )
 
 
 def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> str | None:
@@ -249,7 +434,7 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
                     or "orca-serve.service.d" in target.parts
                 ):
                     return RESTRICTED_DENIAL
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError, ValueError):
             return RESTRICTED_DENIAL
         return None
     if name not in SHELL_TOOL_NAMES:
@@ -260,33 +445,44 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
         return RESTRICTED_DENIAL
     if args.get("tty") or args.get("login"):
         return RESTRICTED_DENIAL
-    command = args.get("cmd", args.get("command", args.get("CommandLine")))
-    if not isinstance(command, str) or re.search(r"[\x00-\x1f\x7f`$\\<>|&;()*?\[\]{}~#!]", command):
+    command_keys = {"cmd", "command", "CommandLine"} & args.keys()
+    if len(command_keys) != 1:
         return RESTRICTED_DENIAL
+    command = args[next(iter(command_keys))]
+    if not isinstance(command, str) or len(command) > 65536:
+        return RESTRICTED_DENIAL
+    orca = os.environ.get("ORCA_CLI_COMMAND", "orca-ide")
+    if RESTRICTED_META.search(command):
+        return _restricted_diagnosis(_diagnostic_words(command), cwd, doctor, orca)
     try:
         words = shlex.split(command)
     except ValueError:
-        return RESTRICTED_DENIAL
+        return _restricted_diagnosis(_diagnostic_words(command), cwd, doctor, orca)
     if not words:
         return RESTRICTED_DENIAL
     executable, *flags = words
     if executable in {str(doctor), "toolkit-doctor"} and not flags:
         return None if shutil.which(executable) == str(doctor) else RESTRICTED_DENIAL
+    if Path(executable).name in {"orca", "orca-ide", "orca-dev", Path(orca).name}:
+        return None if _orca_query_allowed(executable, flags, orca) else RESTRICTED_ORCA
 
     tool = Path(executable).name
     system_tool = f"/usr/bin/{tool}"
     if executable not in {tool, system_tool, f"/bin/{tool}"}:
-        return RESTRICTED_DENIAL
+        return _restricted_diagnosis(words, cwd, doctor, orca)
     located = shutil.which(executable)
     if located is None:
-        return RESTRICTED_DENIAL
-    binary = Path(located).resolve()
+        return _restricted_diagnosis(words, cwd, doctor, orca)
+    try:
+        binary = Path(located).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return _restricted_diagnosis(words, cwd, doctor, orca)
     # Codex prepends its bundled ripgrep to PATH, including in the hook process.
     bundled_rg = tool == "rg" and binary.match("*/codex-path/rg") and (
         (binary.parent.parent / "bin/codex").is_file() or (binary.parent.parent / "codex/codex").is_file()
     )
     if binary != Path(system_tool) and not bundled_rg:
-        return RESTRICTED_DENIAL
+        return _restricted_diagnosis(words, cwd, doctor, orca)
 
     if tool == "git" and flags in (
         ["--no-pager", "branch", "--list"], ["branch", "--show-current"], ["remote", "-v"],
@@ -301,27 +497,27 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
         return None
     if tool == "rg" and os.environ.get("RIPGREP_CONFIG_PATH"):
         if flags[:1] != ["--no-config"]:
-            return RESTRICTED_DENIAL
+            return RESTRICTED_SEARCH
         flags = flags[1:]
     if tool not in {"rg", "grep"} or len(flags) < 4 or flags[:2] != ["-F", "--"]:
-        return RESTRICTED_DENIAL
+        return _restricted_diagnosis(words, cwd, doctor, orca)
 
     workdir = args.get("workdir", cwd)
     if not isinstance(workdir, (str, Path)):
-        return RESTRICTED_DENIAL
+        return RESTRICTED_SEARCH
     base = cwd / workdir
     for operand in flags[3:]:
         if operand.startswith("-"):
-            return RESTRICTED_DENIAL
+            return RESTRICTED_SEARCH
         path = base / operand
         try:
             resolved = path.resolve(strict=True)
-        except (OSError, RuntimeError):
-            return RESTRICTED_DENIAL
-        if not resolved.is_file() or any(
-            item.suffix.lower() not in {".md", ".rst", ".adoc", ".log"} for item in (path, resolved)
-        ):
-            return RESTRICTED_DENIAL
+            if not resolved.is_file() or any(
+                item.suffix.lower() not in {".md", ".rst", ".adoc", ".log"} for item in (path, resolved)
+            ):
+                return RESTRICTED_SEARCH
+        except (OSError, RuntimeError, ValueError):
+            return RESTRICTED_SEARCH
     return None
 
 
@@ -774,6 +970,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.self_test:
         return self_test()
+    restricted_pre = args.phase == "pre" and args.format == "codex" and args.restricted_shell is not None
 
     raw_stdin = sys.stdin.read()
     if not raw_stdin.strip():
@@ -787,7 +984,9 @@ def main(argv: list[str] | None = None) -> int:
                 str(exc),
                 "verifique a integracao do hook no motor e envie JSON valido na entrada padrao.",
             )
-            return _emit_decision(fmt=args.format, phase=args.phase, error_message=err_msg)
+            return _emit_decision(
+                fmt=args.format, phase=args.phase, error_message=RESTRICTED_DENIAL if restricted_pre else err_msg,
+            )
         if not isinstance(loaded, dict):
             err_msg = _format_error(
                 "payload JSON do hook deve ser um objeto.",
@@ -808,12 +1007,15 @@ def main(argv: list[str] | None = None) -> int:
     cwd_str = args.cwd or str(payload.get("cwd") or "") or os.getcwd()
     cwd = Path(cwd_str)
 
-    if args.phase == "pre":
-        error = (
-            _restricted_preflight(payload, cwd, args.restricted_shell)
-            if args.restricted_shell else _mcp_preflight(payload)
-        )
-        err_msg = error or _handle_pre(payload, cwd)
+    if restricted_pre:
+        err_msg = _restricted_preflight(payload, cwd, args.restricted_shell)
+        if err_msg is None:
+            try:
+                err_msg = _restricted_result(_handle_pre(payload, cwd))
+            except (OSError, RuntimeError, ValueError):
+                err_msg = RESTRICTED_DENIAL
+    elif args.phase == "pre":
+        err_msg = _mcp_preflight(payload) or _handle_pre(payload, cwd)
     elif args.restricted_shell and _resolve_tool_name(payload) in SHELL_TOOL_NAMES:
         err_msg = None
     else:
