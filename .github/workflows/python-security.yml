@@ -14,12 +14,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Lint Python security shell scripts
+        run: |
+          shellcheck -s sh -S warning \
+            scripts/setup-python-security-tools.sh \
+            scripts/check-python-security.sh
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: astral-sh/setup-uv@v5
         with:
           version: "0.13.9"
+
       - name: Prepare pinned analyzers and the local database
         run: |
           export PYTHON_SECURITY_TOOL_DIR="$RUNNER_TEMP/security-bin"
@@ -28,6 +37,7 @@ jobs:
             "$PYTHON_SECURITY_TOOL_DIR" "$OFFLINE_CACHE_DIR" >> "$GITHUB_ENV"
           uv sync --locked --python 3.12 --project packages/mcp-python-security
           sh scripts/setup-python-security-tools.sh
+
       - name: Test and audit in a network namespace without interfaces
         run: |
           sudo --preserve-env=PYTHON_SECURITY_TOOL_DIR,OFFLINE_CACHE_DIR \

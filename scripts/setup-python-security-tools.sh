@@ -2,7 +2,7 @@
 # Online provisioning only. Bring the resulting directory and DB to offline hosts.
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 : "${PYTHON_SECURITY_TOOL_DIR:?Defina um diretório absoluto para os binários}"
 : "${OFFLINE_CACHE_DIR:?Defina um diretório absoluto para o banco Trivy}"
 case "$PYTHON_SECURITY_TOOL_DIR:$OFFLINE_CACHE_DIR" in

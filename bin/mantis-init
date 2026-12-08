@@ -1,7 +1,7 @@
 #!/bin/sh
 # Shim: inicializador de repositorios MANTIS (Python ou TypeScript).
 set -eu
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 for candidate in "$SCRIPT_DIR/../lib/agent-code-toolkit" "$SCRIPT_DIR/../packages"; do
     if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
         exec python3 -B "$candidate/mantis-guard/scripts/mantis_init_repo.py" "$@"

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 server="$root/packages/mcp-python-security/.venv/bin/mcp-python-security"
 if [ ! -x "$server" ]; then
     echo "Prepare o ambiente descrito em docs/python-security.md." >&2

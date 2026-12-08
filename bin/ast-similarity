@@ -1,5 +1,5 @@
 #!/bin/sh
 # Shim: analise de similaridade estrutural para Python.
 set -eu
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 exec python3 -B "$SCRIPT_DIR/analyze-similarity" --lang py "$@"

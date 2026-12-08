@@ -12,6 +12,37 @@ deployment_mcp() {
         --repo "$HOME" --prefix "$deployment_prefix" --agents codex --servers ast-grep,serena "$@"
 }
 
+configure_orca_systemd_path() {
+    _prefix=${deployment_prefix:-${PREFIX:-"$HOME/.local/agent-code-toolkit"}}
+    _prefix_bin="$_prefix/bin"
+    _user_local_bin="$HOME/.local/bin"
+    _npm_global_bin="$HOME/.npm-global/bin"
+    _unit_dir="$HOME/.config/systemd/user"
+    _dropin_dir="$_unit_dir/orca-serve.service.d"
+    _dropin_file="$_dropin_dir/10-agent-code-toolkit.conf"
+
+    if [ ! -f "$_unit_dir/orca-serve.service" ] && ! command -v orca-ide >/dev/null 2>&1; then
+        return 0
+    fi
+
+    mkdir -p "$_dropin_dir"
+    cat > "$_dropin_file" <<EOF
+[Service]
+Environment="PATH=$_prefix_bin:$_user_local_bin:$_npm_global_bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="AGENT_CODE_TOOLKIT_PREFIX=$_prefix"
+EOF
+
+    if [ -n "${XDG_RUNTIME_DIR:-}" ] || [ -d "/run/user/$(id -u)" ]; then
+        XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-"/run/user/$(id -u)"}
+        export XDG_RUNTIME_DIR
+        systemctl --user import-environment PATH AGENT_CODE_TOOLKIT_PREFIX 2>/dev/null || true
+        systemctl --user daemon-reload 2>/dev/null || true
+        if systemctl --user is-active --quiet orca-serve.service 2>/dev/null; then
+            systemctl --user restart orca-serve.service 2>/dev/null || true
+        fi
+    fi
+}
+
 deployment_release() (
     name=$1
     executable=$2
@@ -123,7 +154,8 @@ PYTHON
 
 deployment_user() {
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
-    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    export XDG_RUNTIME_DIR
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 
     if [ -n "$deployment_repo" ]; then
@@ -168,13 +200,14 @@ deployment_user() {
     environment=$(systemctl --user show --property=Environment --value orca-serve.service)
     printf '%s\n' "$environment" | python3 -B "$SCRIPT_DIR/codex-orca-service.py" "$deployment_prefix"
     systemctl --user daemon-reload
+    configure_orca_systemd_path
     deployment_doctor
 }
 
 codex_orca() {
     deployment_action=$1
     shift
-    deployment_name= deployment_prefix= deployment_repo= deployment_template= deployment_approval=
+    deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
     deployment_dry=0 deployment_yes=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
@@ -201,7 +234,7 @@ codex_orca() {
     [ "$(detect_os)" = linux ] || die "codex-orca requer Ubuntu com systemd"
     [ -n "$deployment_name" ] || die "--target-user é obrigatório"
     account=$(getent passwd "$deployment_name") || die "Usuário inexistente: $deployment_name"
-    IFS=: read -r deployment_user_name passwd_field deployment_uid group_field gecos_field deployment_home shell_field <<EOF_ACCOUNT
+    IFS=: read -r deployment_user_name _ deployment_uid _ _ deployment_home _ <<EOF_ACCOUNT
 $account
 EOF_ACCOUNT
     [ "$deployment_uid" -gt 0 ] || die "O usuário-alvo precisa ser não root"
