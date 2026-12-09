@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 163,
-  "total_bytes": 935940,
+  "file_count": 166,
+  "total_bytes": 955001,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1807,6 +1807,39 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "docs/specs/01-contratos-e-politica.md",
+      "sha256": "3b36f016479220db41990cea6943e4f12a6a02218f706c4414fe248bc6464f8f",
+      "bytes": 6201,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/specs/01-contratos-e-politica.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "docs/specs/02-instalacao-e-aceite.md",
+      "sha256": "d72364fecd9d0f0819c3d5876112f85e6db44b8bbc73039f0751914310e72d3b",
+      "bytes": 5891,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/specs/02-instalacao-e-aceite.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "docs/specs/matriz-de-aceite.md",
+      "sha256": "4f0a07a65f475104252c1ad03a7ac5bbcd3359f53f39a8426d8ffeb76d1fba62",
+      "bytes": 6635,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/specs/matriz-de-aceite.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "docs/ts-deploy-sec-mcp.md",
       "sha256": "6bc0bcefb83e4d5fdb0699c45f414a7301d64cba9a181ece2a5a3f4605e9150e",
       "bytes": 7630,
@@ -1863,8 +1896,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "b05620ccfe8ff09ecc548d33d5fa8c1a8944711d17acf07adde6bdab4222d90d",
-      "bytes": 4919,
+      "sha256": "8415bf6c0b7e24877b509d4564fdcb8d9aff0de6251cc6da3fe816dfa1048303",
+      "bytes": 5253,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "AGENTS.md",
