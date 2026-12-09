@@ -178,7 +178,7 @@ def _hook_diagnostic(
     raise ValueError("checker result")
 
 
-def _hook_check(root: Path, relpaths: list[str]) -> int:
+def _hook_check(root: Path, relpaths: list[str], *, require_files: bool = False) -> int:
     deadline = time.monotonic() + HOOK_TIMEOUT
     label = "ls-lint"
     try:
@@ -198,6 +198,8 @@ def _hook_check(root: Path, relpaths: list[str]) -> int:
                 if source.resolve() != source:
                     raise ValueError("symlink")
                 if not source.exists():
+                    if require_files:
+                        raise ValueError("workspace inventory changed")
                     continue  # Deletions are part of the inventory, not made into shadow files.
                 if not source.is_file():
                     raise ValueError("worktree file")
@@ -260,7 +262,7 @@ def _hook_check(root: Path, relpaths: list[str]) -> int:
                     diagnostics.append(f"{label} .")
                     incomplete = True
             if diagnostics:
-                print("\n".join(diagnostics[:8]))
+                print("\n".join(diagnostics if require_files else diagnostics[:8]))
             return 2 if incomplete else int(bool(diagnostics))
     except (KeyError, OSError, RuntimeError, TypeError, ValueError, subprocess.SubprocessError):
         print(f"{label} .")
@@ -270,6 +272,16 @@ def _hook_check(root: Path, relpaths: list[str]) -> int:
 def main(argv: list[str] | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
+    if argv[:1] == ["--hook-stdin"]:
+        try:
+            if len(argv) != 2:
+                return 2
+            paths = json.load(sys.stdin)
+            if not isinstance(paths, list) or any(not isinstance(path, str) for path in paths):
+                return 2
+            return _hook_check(Path(argv[1]).resolve(strict=True), paths, require_files=True)
+        except (OSError, ValueError, RuntimeError):
+            return 2
     if argv[:1] == ["--hook"]:
         if len(argv) < 4 or argv[2] != "--":
             return 2

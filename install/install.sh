@@ -118,6 +118,8 @@ Opcoes:
   --agents LISTA      Lista CSV: claude,codex,opencode,cursor,copilot,antigravity.
   --deployment codex-orca --target-user USUARIO
                       Ubuntu headless com Codex e Orca. Veja docs/install.md.
+  --workspace-root DIR
+                      Raiz absoluta dos checkouts para install e upgrade codex-orca.
   --repo DIR --template python|typescript
                       Adesão de checkout ao MANTIS no deployment codex-orca.
   --approve-deps SHA  Aplica o plano de dependências MCP revisado.

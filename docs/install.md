@@ -24,6 +24,14 @@ SHA-256 em `manifest/sources.lock`. Python 3.13 para os MCPs vem do uv quando
 ausente. O mesmo hash vale para `upgrade` se a seleção e os destinos
 forem idênticos.
 
+Para habilitar a validação de checkouts, passe `--workspace-root /srv/workspaces`
+ao `install` ou `upgrade`. Use o caminho absoluto do diretório que contém
+os checkouts como filhos diretos. O plano mostra a raiz selecionada, e a
+aplicação confere se a conta-alvo consegue listar e acessar esse diretório.
+O prefixo gerenciado guarda a raiz em
+`share/agent-code-toolkit/state/workspace-root`. Um upgrade sem a opção
+preserva a raiz configurada.
+
 Em instalações novas, a unidade de usuário `orca-serve.service` escuta em
 `127.0.0.1`, com linger habilitado para continuar após logout. O deployment
 e a instalação direta em Linux usam o mesmo drop-in
@@ -81,9 +89,29 @@ A versão fixada (1.4.295) usa `orchestration run-current` para a consulta de
 estado do Run; ela não oferece `orchestration status`. A consulta deve usar o executável Orca da sessão
 (`ORCA_CLI_COMMAND`; na ausência, `orca-ide`). O leitor de tela do GNOME
 não é aceito. As instruções geradas mostram o caminho absoluto do
-`toolkit-doctor`. Em uma sessão Orca gerenciada, execute esse diagnóstico e
-copie o caminho literal da CLI indicado antes de acrescentar a consulta.
-O diagnóstico usa o ambiente recebido da sessão para resolver essa CLI.
+`toolkit-doctor`. No Linux, o hook e o doctor aceitam o lançador gerenciado
+em `~/.orca/cli/bin/orca` quando `ORCA_CLI_COMMAND` contém seu caminho
+absoluto. Ambos conferem a estrutura do lançador e os arquivos do runtime
+em `~/.orca-remote` antes da primeira execução. Copie o caminho literal
+informado pelo doctor para fazer as consultas autorizadas.
+
+Para validar um diretório a partir do bot, use o caminho literal do
+diagnóstico, inclusive quando `repo list` estiver vazio:
+
+```sh
+/home/dev/.local/agent-code-toolkit/bin/toolkit-doctor --workspace Aneety/framey --path docs/team/draft
+```
+
+O diagnóstico consulta o remoto GitHub `origin` local de cada checkout sob a raiz
+configurada. Ele mostra o slug canônico e, quando só o nome do repositório
+coincide em um único checkout, identifica o resultado como candidato. Use o
+slug canônico nas próximas consultas. A validação usa a política da raiz Git
+e inventaria os arquivos do diretório solicitado em uma área temporária.
+O código `0` indica validação concluída, `1` indica infrações e `2` indica
+que a validação não pôde ser executada. Se o diretório estiver indisponível,
+o diagnóstico informa o slug canônico e o caminho relativo solicitado.
+Confira esse caminho dentro do checkout localizado. Se houver infrações, abra uma
+sessão no checkout autorizado para corrigir os caminhos indicados e repetir a checagem.
 
 No Linux, as [regras nativas do Codex](https://learn.chatgpt.com/docs/agent-configuration/rules)
 são instaladas apenas quando o perfil restrito usa o home dedicado
@@ -121,10 +149,10 @@ nos `*.config.toml` existentes e nas configurações existentes em
 interrompem a instalação antes de escrever essas configurações. Revise
 `approval_policy` e `sandbox_mode` separadamente: o instalador não os altera.
 
-O doctor verifica o registro, a resposta dos dois MCPs e a confiança dos hooks
-gerenciados no Codex. Ele informa a seleção da CLI na sessão e, separadamente,
-o estado da unidade systemd, a origem do processo ativo e as versões
-comprováveis. Aplique o instalador em um terminal administrativo via SSH.
+O doctor verifica o registro, a resposta de cada MCP e a confiança dos hooks
+gerenciados no Codex. Ele informa a seleção da CLI, a confirmação da sua
+versão, o estado da unidade systemd e a origem do processo ativo. Aplique
+o instalador em um terminal administrativo via SSH.
 Ele habilita e inicia a unidade padrão de loopback quando precisa criá-la,
 preserva os arquivos do operador e informa conflitos no ambiente efetivo.
 
