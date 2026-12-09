@@ -1,16 +1,61 @@
-# W1-ENTRADA — Fronteira Orca/Codex
+# W1 — Registro de proveniência do host Orca pareado
 
-**Estado:** componente local de admissão exercitado com fixtures. **IN-02 e
-X-01 não validados no Orca pareado**; IN-01 não está ativo no fluxo real. Esta
-entrega não congela W1, não altera instalações e não libera W1-ROTA/W1-EFEITO.
+**Escopo:** este registro identifica o artefato do **host Orca instalado e
+pareado** com o cliente local. O `agent-code-toolkit` não é o artefato pareado:
+seu `HEAD`, remoto, tags e releases não identificam o build do host.
 
-## Mapa de fonte, não prova pareada
+Uma referência de código pública pode orientar a análise, mas não é prova do
+que foi instalado. **Uma tag pública ou a versão reportada, sozinha, não prova
+a revisão instalada.**
 
-O status do ambiente pareado informou `1.4.299`, sem SHA de build. A
-referência abaixo é a tag pública `v1.4.299` no commit `b6a24704a9b6c1449045e8c37a91cd07b0c4f848`;
-correspondência com o binário remoto ainda não demonstrada. O cliente desktop
-local informou `1.4.301`; não inferimos que a versão do cliente determine a
-do host ou seus caminhos ativos.
+## Registro preenchível
+
+Preencha com informação observada ou documentada, não inferida. Mantenha
+`não definido` em cada dado ausente. Use identificador opaco para o host e
+links sem credenciais. Não inclua segredos, dados de pareamento nem conteúdo
+bruto de sessões ou anexos.
+
+| Campo | Valor | O que registrar |
+| --- | --- | --- |
+| `data_hora_utc` | não definido | Instante da coleta em UTC. |
+| `host_identificador_opaco` | não definido | Identificador que permita correlacionar o host sem expor sua identidade. |
+| `artefato_tipo` | não definido | Tipo do artefato do host, como binário, pacote ou imagem. |
+| `artefato_id_ou_digest` | não definido | Identificador imutável ou digest do artefato efetivamente instalado no host pareado. |
+| `artefato_como_obtido` | não definido | Método e origem da coleta do ID/digest no host pareado. |
+| `versao_reportada` | não definido | Versão exibida pelo host, não a do cliente local. |
+| `como_obtida` | não definido | Origem da versão reportada pelo host. |
+| `host_orca_source_repo` | não definido | URL canônica do repositório autorizado a gerar o build do host. Se não for `stablyai/orca`, identifique explicitamente o repositório efetivo. |
+| `host_orca_ref` | não definido | SHA completo do commit-fonte ou tag/release com link que permita confirmar o commit correspondente. |
+| `links_proveniencia` | não definido | Links para registros auditáveis de CI, release, atestado, manifesto ou instalação que liguem o ID/digest instalado ao repositório e à revisão. |
+| `verificacao_realizada` | não definido | O que foi comparado, qual evidência foi consultada e se o mesmo ID/digest consta na coleta e no registro de origem. |
+| `status` | não definido | Classificação após a revisão: `verificavel` ou `nao_verificavel`. |
+| `motivo_bloqueio` | não definido | Se `nao_verificavel`, indique o elo ausente, inacessível ou divergente. |
+| `responsavel_repo_homologacao` | não definido | Se `nao_verificavel`, identifique quem controla o repositório do host para homologação. Se desconhecido, mantenha `não definido` e solicite a identificação ao operador do pareamento. |
+
+## Critério de decisão
+
+- **`verificavel`:** a coleta identifica o artefato instalado no host pareado
+  e a evidência auditável liga **o mesmo ID/digest** ao repositório canônico
+  autorizado e à revisão que gerou o build.
+- **`nao_verificavel`:** falta algum elo, a evidência não pode ser conferida
+  ou o ID/digest do registro não corresponde ao instalado. Preencha
+  `motivo_bloqueio` e indique o responsável pela homologação do repositório.
+
+Proveniência verificável identifica a origem do build. Não comprova, por si
+só, o comportamento de sessão nova ou retomada, anexo, handoff ou callback.
+Consulte o [procedimento de pareamento W1](install.md#w1-proveniencia-e-pareamento).
+
+## Mapa técnico de W1-ENTRADA
+
+**Referência pública, não prova do host pareado.** O mapa usa o código da
+[tag pública `v1.4.299` de `stablyai/orca`](https://github.com/stablyai/orca/tree/b6a24704a9b6c1449045e8c37a91cd07b0c4f848).
+Os links fixam a revisão consultada, não identificam a versão, o SHA ou o
+digest do host pareado, nem demonstram quais caminhos estão ativos nele.
+
+**Estado:** a [biblioteca de admissão](../src/orca_intake/intake.py) foi
+exercitada apenas com [fixtures locais](../tests/test_orca_intake.py). IN-01
+não está ativo no fluxo real; IN-02 e X-01 não foram validados no Orca pareado.
+Isso não congela W1 nem libera W1-ROTA/W1-EFEITO.
 
 | Entrada | Produtor e identidade candidata | Ponto observado na fonte da tag | Consumidor |
 | --- | --- | --- | --- |
@@ -26,40 +71,3 @@ cobrir cada superfície gerenciada ou recusá-la nesse perfil antes da entrega.
 Um hook no provedor ou no `turn/start` perderia, por exemplo, uma resposta
 a uma solicitação pendente. Não basta usar o journal existente como se
 provasse todos os caminhos.
-
-## Contrato de integração da fixture
-
-- [Biblioteca de admissão](../src/orca_intake/intake.py), sem registro
-  no inventário distribuído, no instalador ou como MCP. A integração **ainda precisa** ser
-  feita em PR separado no Orca. O componente não classifica nem autoriza.
-- O adaptador injeta `Context` a partir do contexto autenticado e do workspace
-  autorizado, nunca do conteúdo. A origem identifica o namespace estável do
-  produtor; IDs são opacos e não carregam nomes de arquivo ou prompts.
-- O adaptador valida o acesso ao objeto imutável e ao pai antes de chamar a
-  biblioteca. Passa referência opaca `object:<id>` e uma impressão digital
-  autenticada, estável por reentrega, em 64 hexadecimais minúsculos. A chave
-  e a resolução do original ficam fora do journal. O componente não recebe
-  conteúdo bruto e não valida por si só a custódia do objeto.
-- Anexo, handoff e callback precisam de pai registrado no mesmo workspace;
-  anexo e callback também na mesma sessão. Handoff pode cruzar sessões no
-  mesmo workspace, se o adaptador autorizou a relação. Uma reentrega usa
-  a mesma chave (origem, sessão, ID do evento), referência e vínculo.
-- `Journal.deliver` só chama o consumidor se a transação fez a primeira
-  inserção. A base SQLite vive num diretório privado e canônico, local ao
-  host e preparado pelo operador do serviço. A biblioteca não cria o
-  diretório, nem expõe porta ou credencial.
-- Entre o commit e o efeito pode haver interrupção: a repetição ainda não
-  reenvia. O recibo devolve identidade, não confirma entrega. Resultado
-  incerto exige reconciliação independente; não crie novo ID para rearmar
-  o mesmo efeito.
-- A fixture cobre cada tipo com ordem, repetição, divergência, gravação
-  interrompida e concorrência. Também cobre vínculos inválidos, envelope
-  inválido, diretório não privado e perda da resposta do consumidor. Consulte
-  [os testes](../tests/test_orca_intake.py).
-
-**Próximo passo:** confirmar SHA e proveniência do host pareado e identificar
-o repositório gravável que produz seu artefato. No PR separado, ligar as
-entradas (inclusive anexo pai/filho antes de qualquer consumo) ao registro
-obrigatório e correlacionar produtor, commit e consumidor por ID. Rodar
-X-01 apenas em workspace descartável autorizado; não substituir a prova
-pareada por fixture, chamada voluntária ou versão exibida no status.

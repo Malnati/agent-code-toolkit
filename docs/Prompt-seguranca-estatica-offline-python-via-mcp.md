@@ -1,5 +1,9 @@
 # **Servidor MCP DevSecOps Python**
 
+Esta proposta de segurança estática não é evidência sobre o Orca instalado
+no host pareado; essa evidência pertence ao
+[registro de proveniência W1](w1-orca-intake.md).
+
 Documento de especificação, escopo e plano de execução para implementação do servidor Model Context Protocol (MCP) de análise estática de segurança, operando 100% offline (air-gapped) com foco em baixo consumo de tokens e resposta determinística.
 
 ---

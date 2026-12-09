@@ -1,5 +1,9 @@
 # Verificação offline de releases Python
 
+O aceite de uma release Python por este gate não comprova a origem do Orca
+instalado no host pareado; consulte o
+[registro de proveniência W1](w1-orca-intake.md).
+
 O pacote [py-deploy-sec-mcp](../packages/py-deploy-sec-mcp/) oferece seis
 ferramentas tipadas em MCP stdio e um comando independente para o gate de CI.
 Não existe ferramenta de shell, comando arbitrário, servidor HTTP ou montagem

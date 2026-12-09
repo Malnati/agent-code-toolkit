@@ -1,5 +1,9 @@
 # Aceite do inventário e do registro MCP
 
+Os testes deste documento validam o inventário e o registro MCP do toolkit,
+não a proveniência do Orca instalado no host pareado; consulte o
+[registro W1](w1-orca-intake.md).
+
 O produto é aprovado somente se os testes unitários verificarem os efeitos e
 saídas, não apenas o código de saída. Os testes usam HOME e Git descartáveis,
 um executável Podman simulado e respostas controladas dos scanners. Nenhum

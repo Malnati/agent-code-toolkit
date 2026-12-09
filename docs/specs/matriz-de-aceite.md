@@ -44,9 +44,8 @@ o **pedido** negado não vira sucesso. Para liberar W1, confirme todos os
 cenários aplicáveis da fatia e a ligação da entrada Orca até o relatório.
 O teste de fixture não marca O-03 como aprovado.
 
-Para X-01, o [mapa de fronteiras](../w1-orca-intake.md) separa a fixture local
+Para X-01, o [mapa de fronteiras](../w1-orca-intake.md#mapa-técnico-de-w1-entrada) separa a fixture local
 da prova do Orca pareado. A fixture não altera o veredito do fluxo real.
-
 
 ### Registro de execução
 

@@ -1,5 +1,13 @@
 # Integracao por motor
 
+## Escopo e terminologia de integração (atenção)
+
+[Pareamento W1](install.md#w1-proveniencia-e-pareamento) é a ligação entre
+cliente Orca local e host Orca instalado. Salvo menção explícita, as
+integrações abaixo tratam do toolkit e de seus motores: pacote, imagem ou
+commit do toolkit não identificam o artefato pareado. Use o
+[registro de proveniência do host](w1-orca-intake.md) para essa identificação.
+
 Todos os motores recebem o guard MANTIS e o bloco de regras. O perfil `full`
 adiciona MCP `ast-grep` e `serena`. MCPs opcionais sao configurados pelo usuario.
 
