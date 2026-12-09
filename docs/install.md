@@ -164,6 +164,50 @@ de busca estrutural pelo shell foi bloqueada antes da execução. Consulte
 arquivos descartáveis no checkout, em `~/.codex` e em `~/.config/orca`.
 Consulte [Integração com agentes](agents.md) para o escopo.
 
+<a name="w1-proveniencia-e-pareamento"></a>
+
+## Proveniência e pareamento — cliente Orca local ↔ host Orca (W1)
+
+No W1, o pareamento liga o cliente Orca local ao serviço Orca de um host.
+Esta worktree é referência do `agent-code-toolkit`, não fonte do host
+pareado. Use o [registro de proveniência W1](w1-orca-intake.md), sem inferir
+a origem do host a partir da versão do cliente ou do checkout do toolkit.
+
+Distinga quatro elementos:
+
+1. **Remoto canônico:** repositório autorizado a gerar o build do host.
+2. **SHA do commit-fonte:** revisão usada no build. Uma tag ou release com
+   link deve permitir conferir qual é esse commit.
+3. **ID/digest instalado:** identidade imutável do artefato em uso no host
+   pareado, não seu número de versão.
+4. **Registro auditável:** evidência que liga esse mesmo ID/digest instalado
+   ao remoto canônico e ao SHA do commit-fonte.
+
+### Checklist W1
+
+- [ ] Identificar o host por referência opaca e registrar o instante em UTC.
+- [ ] Registrar o tipo e o ID/digest do artefato instalado, o método de coleta,
+      a versão reportada pelo host e como foi obtida.
+- [ ] Conferir a URL do repositório autorizado, a revisão e a correspondência
+      do ID/digest instalado com a evidência de origem. Marcar
+      `nao_verificavel` se faltar um elo ou se houver divergência.
+- [ ] Separar a proveniência do aceite operacional. Para validar o fluxo no
+      Orca pareado, identificar evidência distinta de sessão nova, retomada
+      de sessão, anexo associado ao envio, handoff entregue ao destinatário
+      técnico e callback correlacionado com a operação de origem. Uma prova
+      de uma superfície não comprova as demais.
+
+### Resposta-modelo técnica para tickets
+
+- **A — Artefato instalado:** tipo, ID/digest e método de coleta no host
+  pareado; versão reportada e como foi obtida.
+- **B — Proveniência:** repositório canônico e revisão; link de CI, release,
+  atestado, manifesto ou registro de instalação que vincule o mesmo ID/digest
+  de A à fonte e à revisão.
+- **C — Se não verificável:** `nao_verificavel`, motivo, identificador opaco
+  do host e responsável pelo repositório do host para homologação. Marcar
+  dados ausentes como `não definido`. Não incluir segredos.
+
 ## Instalação portátil
 
 Requer Python 3.12+, Node.js 22.18+, npm, uv, curl, tar e unzip.
