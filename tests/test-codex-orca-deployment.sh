@@ -19,13 +19,17 @@ unit() {
 }
 
 plan() {
-    sh "$1/install/install.sh" "$2" --deployment codex-orca --target-user "$3" --dry-run >"$work/plan"
+    source=$1 action=$2 account=$3
+    shift 3
+    sh "$source/install/install.sh" "$action" --deployment codex-orca --target-user "$account" --dry-run "$@" >"$work/plan"
     sed -n '/^{/,$p' "$work/plan" | jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))'
 }
 
 apply() {
-    approval=$(plan "$1" "$2" "$3")
-    sh "$1/install/install.sh" "$2" --deployment codex-orca --target-user "$3" --yes --approve-deps "$approval"
+    source=$1 action=$2 account=$3
+    shift 3
+    approval=$(plan "$source" "$action" "$account" "$@")
+    sh "$source/install/install.sh" "$action" --deployment codex-orca --target-user "$account" --yes --approve-deps "$approval" "$@"
 }
 
 useradd --create-home "$fresh"
@@ -33,10 +37,21 @@ useradd --create-home "$upgrade"
 fresh_home="/home/$fresh"
 prefix="$fresh_home/.local/agent-code-toolkit"
 fresh_unit="$fresh_home/.config/systemd/user/orca-serve.service"
-plan "$work/current" install "$fresh"
+workspaces="$fresh_home/workspaces"
+checkout="$workspaces/framey"
+as_user "$fresh" mkdir -p "$checkout/docs/team/draft"
+as_user "$fresh" git -C "$checkout" init -q
+as_user "$fresh" git -C "$checkout" remote add origin https://github.com/Aneety/framey.git
+as_user "$fresh" sh -c 'printf "ls:\n  .md: kebab-case\n" >"$1/.ls-lint.yml" && touch "$1/docs/team/draft/good-name.md"' sh "$checkout"
+as_user "$fresh" git -C "$checkout" add -- .
+as_user "$fresh" git -C "$checkout" -c user.name=Fixture -c user.email=fixture@example.com commit -qm fixture
+plan "$work/current" install "$fresh" --workspace-root "$workspaces"
+grep -F "Raiz de workspaces '$workspaces'" "$work/plan"
 [ ! -e "$prefix" ]
 [ ! -e "$fresh_unit" ]
-apply "$work/current" install "$fresh"
+apply "$work/current" install "$fresh" --workspace-root "$workspaces"
+config="$prefix/share/agent-code-toolkit/state/workspace-root"
+[ "$(cat "$config")" = "$workspaces" ]
 unit "$fresh" is-enabled --quiet
 unit "$fresh" is-active --quiet
 grep -F -- '--bind 127.0.0.1 --refuse-public' "$fresh_unit"
@@ -45,6 +60,7 @@ invocation=$(unit "$fresh" show -p InvocationID --value)
 drop="$fresh_unit.d/10-agent-code-toolkit.conf"
 drop_stat=$(stat -c '%i %y' "$drop")
 apply "$work/current" upgrade "$fresh"
+[ "$(cat "$config")" = "$workspaces" ]
 [ "$(unit "$fresh" show -p InvocationID --value)" = "$invocation" ]
 [ "$(stat -c '%i %y' "$drop")" = "$drop_stat" ]
 
@@ -62,6 +78,18 @@ chmod 0755 "$session/orca-dev"
 ln -s orca-dev "$session/orca-ide"
 ln -s orca-dev "$session/selected cli"
 doctor="$prefix/bin/toolkit-doctor"
+index_before=$(sha256sum "$checkout/.git/index")
+as_user "$fresh" "$doctor" --workspace Aneeety/framey --path docs/team/draft >"$work/workspace-doctor"
+grep -F 'candidato Aneety/framey' "$work/workspace-doctor"
+grep -F 'validado, sem alterações necessárias' "$work/workspace-doctor"
+[ "$(sha256sum "$checkout/.git/index")" = "$index_before" ]
+[ -z "$(as_user "$fresh" git -C "$checkout" status --porcelain)" ]
+as_user "$fresh" touch "$checkout/docs/team/draft/Invalid_Name.md"
+status=0
+as_user "$fresh" "$doctor" --workspace Aneety/framey --path docs/team/draft >"$work/workspace-doctor" || status=$?
+[ "$status" = 1 ]
+grep -F 'docs/team/draft/Invalid_Name.md' "$work/workspace-doctor"
+as_user "$fresh" rm "$checkout/docs/team/draft/Invalid_Name.md"
 as_user "$fresh" env PATH="$session:$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/doctor"
 grep -F "CLI Orca da sessão (caminho literal): $session/orca-ide" "$work/doctor"
 grep -F 'CLI Orca da sessão (versão): 9.8.7' "$work/doctor"
@@ -78,11 +106,14 @@ hook() {
 
 as_user "$fresh" env PATH="$session:$prefix/bin:/usr/bin:/bin" \
     "ORCA_CLI_COMMAND=$session/selected cli" "$doctor" >"$work/doctor"
-literal=$(sed -n 's/^CLI Orca da sessão (caminho literal): //p' "$work/doctor")
+literal=$(sed -n 's/^\[INFORMAÇÃO\] CLI Orca da sessão (caminho literal): //p' "$work/doctor")
 [ "$literal" = "'$session/selected cli'" ]
 hook "$literal status" | jq -e '. == {}'
+hook "$doctor --workspace Aneety/framey --path docs/team/draft" | jq -e '. == {}'
 [ "$(as_user "$fresh" "$session/selected cli" status)" = session-cli ]
-for blocked in '$ORCA_CLI_COMMAND status' "$prefix/bin/orca-ide status" "$literal worktree remove test"; do
+for blocked in '$ORCA_CLI_COMMAND status' "$prefix/bin/orca-ide status" "$literal worktree remove test" \
+    "$doctor --workspace Aneety/framey --path docs/team/draft --extra" \
+    "$doctor --workspace Aneety/framey --path docs/team/draft && true"; do
     hook "$blocked" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
 done
 if as_user "$fresh" env ORCA_CLI_COMMAND=absent "$doctor" >"$work/doctor"; then

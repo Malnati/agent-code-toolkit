@@ -5,6 +5,11 @@ deployment_plan() {
     deployment_mcp install --dry-run --json
 }
 
+deployment_workspace() {
+    /usr/bin/python3 -IB "$SCRIPT_DIR/codex-orca-workspace.py" "$deployment_prefix" \
+        --configure "$1" "$deployment_workspace_root"
+}
+
 deployment_mcp() {
     action=$1
     shift
@@ -138,6 +143,7 @@ deployment_user() {
         return
     fi
     if [ "$deployment_dry" = 1 ] || [ -z "$deployment_approval" ]; then
+        deployment_workspace plan
         deployment_plan
         [ "$deployment_dry" = 1 ] || die "Use --approve-deps com o SHA-256 do plano acima."
         return
@@ -160,13 +166,14 @@ deployment_user() {
         fi
     done
     configure_orca_systemd_path --provision
+    deployment_workspace save
 }
 
 codex_orca() {
     deployment_action=$1
     shift
     deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
-    deployment_dry=0 deployment_yes=0
+    deployment_dry=0 deployment_yes=0 deployment_workspace_root=''
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --dry-run) deployment_dry=1; shift; continue ;;
@@ -178,6 +185,11 @@ codex_orca() {
             --target-user) deployment_name=$2 ;;
             --prefix) deployment_prefix=$2 ;;
             --repo) deployment_repo=$2 ;;
+            --workspace-root)
+                case "$2" in
+                    /*) deployment_workspace_root=$2 ;;
+                    *) die "Raiz de workspaces inválida." "informe um diretório absoluto com --workspace-root" ;;
+                esac ;;
             --template) deployment_template=$2 ;;
             --approve-deps) deployment_approval=$2 ;;
             *) die "Opção inválida para codex-orca: $1" ;;
@@ -189,6 +201,12 @@ codex_orca() {
         install | upgrade | doctor) ;;
         *) die "codex-orca aceita check, install, upgrade e doctor" ;;
     esac
+    if [ -n "$deployment_workspace_root" ]; then
+        case "$deployment_action:$deployment_repo" in
+            install: | upgrade:) ;;
+            *) die "--workspace-root fora de install ou upgrade." "use o deployment codex-orca sem --repo" ;;
+        esac
+    fi
     [ "$(detect_os)" = linux ] || die "codex-orca requer Ubuntu com systemd"
     [ -n "$deployment_name" ] || die "--target-user é obrigatório"
     account=$(getent passwd "$deployment_name") || die "Usuário inexistente: $deployment_name"
@@ -258,18 +276,19 @@ EOF_ACCOUNT
             HOME="$deployment_home" USER="$deployment_user_name" LOGNAME="$deployment_user_name" \
             PATH=/usr/local/bin:/usr/bin:/bin sh "$SCRIPT_DIR/install.sh" --codex-orca-user \
             "$deployment_action" "$deployment_prefix" "$deployment_dry" \
-            "$deployment_approval" "$deployment_repo" "$deployment_template"
+            "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
     fi
     HOME=$deployment_home
     export HOME
     codex_orca_as_user "$deployment_action" "$deployment_prefix" "$deployment_dry" \
-        "$deployment_approval" "$deployment_repo" "$deployment_template"
+        "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
 }
 
 codex_orca_as_user() {
     [ "$(id -u)" != 0 ] || die "A configuração de perfil exige um usuário não root"
     deployment_action=$1 deployment_prefix=$2 deployment_dry=$3
     deployment_approval=$4 deployment_repo=$5 deployment_template=$6
+    deployment_workspace_root=${7-}
     deployment_session_path=$PATH
     deployment_session_cli=${ORCA_CLI_COMMAND-orca-ide}
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
@@ -284,6 +303,7 @@ codex_orca_as_user() {
             mkdir -p "$deployment_prefix"
             exec 9>"$deployment_prefix/.deployment.lock"
             flock 9
+            deployment_workspace check
         else
             deployment_dry=1
         fi

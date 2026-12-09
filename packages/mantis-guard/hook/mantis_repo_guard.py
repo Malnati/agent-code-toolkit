@@ -231,12 +231,13 @@ RESTRICTED_SEARCH = (
     "o MCP ast-grep para padrões sintáticos ou Serena para símbolos e referências."
 )
 RESTRICTED_ORCA = (
-    "A consulta Orca não foi executada. Próximo passo: confira o executável da sessão e use somente "
+    "[AVISO] A consulta Orca não foi executada. Próximo passo: use o caminho literal da sessão e somente "
     "status, worktree ps, agent list, repo list, orchestration run-current ou skills get <id>, "
     "com --json opcional."
 )
 ORCA_QUERIES = {("status",), ("worktree", "ps"), ("agent", "list"),
                 ("repo", "list"), ("orchestration", "run-current")}
+WORKSPACE_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 ORCA_SKILL_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
 SECURITY_CLI = {"bandit", "ruff", "semgrep", "pip-audit", "trivy", "gitleaks", "checkov", "oxlint"}
 
@@ -321,7 +322,7 @@ def _orca_query_allowed(executable: str, flags: list[str], configured: str) -> b
     selected, target = selection
     if executable == selected:
         return True
-    if executable != Path(configured).name:
+    if executable == "orca" or executable != Path(configured).name:
         return False
     called = resolve_orca_cli(executable, search_path)
     return called is not None and called[1] == target
@@ -475,6 +476,12 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
     if not words:
         return RESTRICTED_DENIAL
     executable, *flags = words
+    if executable == str(doctor) and flags[:1] == ["--workspace"]:
+        if (len(flags) == 4 and WORKSPACE_SLUG.fullmatch(flags[1]) and flags[2] == "--path"
+                and flags[3] and not flags[3].startswith("-") and shutil.which(executable) == str(doctor)):
+            return None
+        return ("[AVISO] Diagnóstico de workspace recusado. Próximo passo: use o caminho literal de "
+                "toolkit-doctor com --workspace organização/repo --path diretório-relativo.")
     if executable in {str(doctor), "toolkit-doctor"} and not flags:
         return None if shutil.which(executable) == str(doctor) else RESTRICTED_DENIAL
     if Path(executable).name in {"orca", "orca-ide", "orca-dev", Path(orca).name}:

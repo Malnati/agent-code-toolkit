@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 162,
-  "total_bytes": 910261,
+  "file_count": 163,
+  "total_bytes": 935940,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -345,8 +345,8 @@
     },
     {
       "path": "packages/mantis-guard/hook/mantis_repo_guard.py",
-      "sha256": "bf04a021a31ee18d4e020e518f3a59369777e9cbc6d832cf26c15536e668852f",
-      "bytes": 51845,
+      "sha256": "c7818133fdea5dea46968f831926645605a5b3a1e20a2957b681fbb4f6842888",
+      "bytes": 52449,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/mantis_repo_guard.py",
@@ -356,8 +356,8 @@
     },
     {
       "path": "packages/mantis-guard/hook/orca_cli.py",
-      "sha256": "1ad50df77677d6410f4586c3efd38087fae8692b33c110f685c9278e1d10ee12",
-      "bytes": 1052,
+      "sha256": "7c960ea40d77e0f6ac9f928aa6d0cc4828432f59c13f36ad6570828aa44428e8",
+      "bytes": 3542,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/hook/orca_cli.py",
@@ -1401,8 +1401,8 @@
     },
     {
       "path": "bin/code-check",
-      "sha256": "e4d10214b3cef5c19e94b633ad4f7e57df2096f0cbb06b2cc5732ff8f450865a",
-      "bytes": 13087,
+      "sha256": "25167e899c4139ee1a89dc07d28eaee2235b4642f4867999da4e70c4ffc9627c",
+      "bytes": 13698,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "bin/code-check",
@@ -1434,8 +1434,8 @@
     },
     {
       "path": "bin/toolkit-doctor",
-      "sha256": "f0aefb338b72d9e05a2fb77cf390fc44013e65464fd2717002099777bdb424a4",
-      "bytes": 224,
+      "sha256": "c77f5c9d9977a5e8d737c662edce269cf01e0fc448c5ee4b0b8e77782313bff0",
+      "bytes": 612,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "bin/toolkit-doctor",
@@ -1500,8 +1500,8 @@
     },
     {
       "path": "install/codex-orca-doctor.py",
-      "sha256": "761f2358ffa458c5a63b5f883e5de7d093c370724711115f5cedf1de5b7b4860",
-      "bytes": 11114,
+      "sha256": "7ea5e2a3728ba3c8f0e625f0b81c5eb8b9d21d4e805a7c3690761bc175f0b647",
+      "bytes": 12829,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/codex-orca-doctor.py",
@@ -1532,6 +1532,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/codex-orca-workspace.py",
+      "sha256": "d6430499337f0266f4ceb8191917afda222ac615ddda32d8316e5973e51a5e0d",
+      "bytes": 11986,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/codex-orca-workspace.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/codex_orca_runtime.py",
       "sha256": "b2514ef9976ae693057d0437e2bc266e7ca536257828f62dffb78085d480f476",
       "bytes": 1356,
@@ -1544,8 +1555,8 @@
     },
     {
       "path": "install/install.sh",
-      "sha256": "6187f0adfb11873d3db0a4004af52d2a408148ee427b305273dd6a6f93e8b90d",
-      "bytes": 10560,
+      "sha256": "ab2f0d6395e43975a528d9de8fb60231d33fc319d36268c2c561337b3da52717",
+      "bytes": 10668,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/install.sh",
@@ -1566,8 +1577,8 @@
     },
     {
       "path": "install/lib/codex-orca.sh",
-      "sha256": "33eeae4c0193995d1f797b6350e05f9d79521df69e87d95dc23c6d6e9025b6bb",
-      "bytes": 13149,
+      "sha256": "1fc808b087660e09c0cf751582ae341e5a9f4874a6090a1ca252157f3aed788b",
+      "bytes": 14067,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-orca.sh",
@@ -1643,8 +1654,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "e562676e3a944616c1d76ef1e08d4ffd42e3e32cecd9598fcf669297d4e181f2",
-      "bytes": 36451,
+      "sha256": "01d53139ebaaa8ca3680fc89e25f2243a4e81649eb832a29fd5ebcb5a82b2d76",
+      "bytes": 37353,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1720,8 +1731,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "75299b1671b3de66c7d015304de46af5d4a474f26721fa51375118090fd15b68",
-      "bytes": 13120,
+      "sha256": "fdbf926e5b685a32ed5c30cc0e597d14ae0c799c2da5614aef001ab8c30fa8b6",
+      "bytes": 14731,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -1852,8 +1863,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "2ddef8441e0b791d3934fcc8df7de8a55c4c41276043384f1fd2b9270e749004",
-      "bytes": 573,
+      "sha256": "b05620ccfe8ff09ecc548d33d5fa8c1a8944711d17acf07adde6bdab4222d90d",
+      "bytes": 4919,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "AGENTS.md",
