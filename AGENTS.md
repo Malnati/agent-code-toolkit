@@ -24,9 +24,11 @@ prevalecem. Na dúvida de escopo, não ampliar permissões nem alcance.
 
 - Use as [specs de contratos](docs/specs/01-contratos-e-politica.md) e
   [instalação](docs/specs/02-instalacao-e-aceite.md) e a
-  [matriz de aceite](docs/specs/matriz-de-aceite.md). Atualize requisitos,
-  testes e referências juntos. Mantenha instruções derivadas, presets e
-  memória como referências à revisão canônica, não cópias independentes.
+  [matriz de aceite](docs/specs/matriz-de-aceite.md). Antes de despachar ou
+  integrar, confira as portas e os modelos do [runbook](docs/toolkit-runbook.md).
+  Atualize requisitos, testes e referências juntos. Mantenha instruções
+  derivadas, presets e memória como referências à revisão canônica, não
+  cópias independentes.
 - O Codex líder controla o DAG, os contratos compartilhados e a integração.
   Só delegue pelo Orca após o pré-voo obrigatório. Cada worker de escrita
   precisa de worktree e escopo próprios. Preserve trabalho humano e branches

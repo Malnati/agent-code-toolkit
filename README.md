@@ -93,6 +93,7 @@ e [como registrar apenas os MCPs escolhidos](docs/install.md#instalação-só-de
 - [Verificação offline de releases via MCP](docs/deploy-sec-mcp.md)
 - [Instalacao macOS/Ubuntu](docs/install.md)
 - [Integracao por motor](docs/agents.md)
+- [Entrega do perfil gerenciado Codex/Orca](docs/toolkit-runbook.md)
 - [Inventario e drift](docs/inventory.md)
 - [Pins e atualizacao](docs/pinning.md)
 - [Fontes dos componentes](docs/sources.md)

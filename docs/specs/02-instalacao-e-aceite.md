@@ -1,6 +1,6 @@
 # Spec 02 — Instalação, orquestração e aceite
 
-**Estado:** baseline de implementação, sem ativação nesta onda.
+**Estado:** contratos de execução e aceite; publicação desta onda não ativa o perfil.
 [Instruções](../../AGENTS.md) · [Contratos](01-contratos-e-politica.md) ·
 [Matriz](matriz-de-aceite.md).
 
@@ -61,28 +61,18 @@
     - <ação segura ou linha de intervenção autorizada, quando necessária>
   ```
 
-## DAG e divisão
+## Dependências de entrega
 
 | Onda | Depende de | Dono e entrega |
 | --- | --- | --- |
-| 0 — Baseline | — | Codex líder: instruções, estas specs e matriz; sem implementação ou ativação. |
-| 1 — Fatia vertical | 0 | Líder separa entrada/correlação Orca de roteador/catálogo/fixtures. Integra busca estrutural, fallback, negativa por política e relatório. |
-| 2 — Cobertura | 1 | Um worker amplia descoberta e transformação; outro cobre filesystem, Git e ciclo de desenvolvimento. Dividir em tarefas com arquivos de escrita exclusivos. |
-| 3 — Distribuição e prova | 2 | Líder integra instalador e publica. Revisor Codex somente leitura confere recibos e tenta refutar o GO. Operador intervém só quando autorizado e necessário. |
+| 0 — Contratos | — | Publicação verificada das specs, matriz e runbook, sem ativação. |
+| 1 — Fatia vertical | 0 | Todos os cenários da fatia na matriz comprovados antes de expandir. |
+| 2 — Cobertura | 1 | Todas as operações das cinco categorias com cenários por operação. |
+| 3 — Distribuição e prova | 2 | SHA publicado e instalado, matriz exercitada pelo Orca pareado e revisão somente leitura. |
 
-O líder entrega briefs e recebe retornos pelo Orca. Execute pré-voo antes de
-lançar workers. Use até dois workers de escrita por onda, cada qual em
-worktree própria; um integrador altera contratos compartilhados e inventário.
-Não trocar de motor para contornar bloqueio. Sessões, logs e resultados
-privados não fazem parte do commit. Skills `toolkit-delivery` e
-`toolkit-release-proof` são trabalho posterior; devem referenciar o baseline,
-não duplicá-lo.
-
-**Brief mínimo:** requisito/matriz, SHA base, escopo de arquivos, exclusões,
-dependências, efeito autorizado, testes e evidência requerida.
-
-**Retorno mínimo:** estado, commit, paths alterados, testes e resultados,
-refs de evidência sanitizados, impedimentos e próximo passo.
+O [runbook](../toolkit-runbook.md) operacionaliza o DAG, escopos exclusivos,
+pré-voo, brief, retorno e integração. A publicação da documentação não
+satisfaz a porta W1; resultados de fixture da W1 não satisfazem W3.
 
 ## Gate de conclusão
 
@@ -100,3 +90,7 @@ refs de evidência sanitizados, impedimentos e próximo passo.
    tentativa perdida, ausência de rota e bloqueio legítimo. Nenhuma
    alternativa a esse percurso (CI, doctor, chamada MCP avulsa) conta como
    aceite integral. Classifique falta de evidência como não validado.
+5. Registre separadamente **fonte publicada**, **instalação verificada** e
+   **aceite integral**, cada um com SHA ou evidência e impedimento próprio
+   quando pendente. Aceite integral requer todos os cenários obrigatórios
+   aprovados na revisão instalada e retorno independente do revisor.
