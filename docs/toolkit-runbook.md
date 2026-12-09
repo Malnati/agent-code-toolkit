@@ -34,6 +34,10 @@ workers de escrita, sem arquivos de escrita em comum. O escopo na tabela é
 orientativo; no brief, use caminhos explícitos da revisão base, inclusive
 arquivos novos e testes de titularidade exclusiva.
 
+Consulte o [mapa de fronteiras e a fixture de W1-ENTRADA](w1-orca-intake.md).
+Use a prova pareada, não a fixture, para encerrar X-01.
+
+
 ## Brief do líder
 
 Preencha todos os campos antes de despachar pelo Orca. Não anexe prompts

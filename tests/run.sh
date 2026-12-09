@@ -42,6 +42,7 @@ report_step instalador-MCP python3 -B -m unittest discover -s "$SCRIPT_DIR" -p '
 report_step hooks-MCP python3 -B "$SCRIPT_DIR/test_mcp_hook.py"
 report_step lancador-Orca python3 -B "$SCRIPT_DIR/test_orca_managed.py"
 report_step workspace-Orca python3 -B "$SCRIPT_DIR/test_workspace.py"
+report_step entrada-Orca python3 -B -m unittest discover -s "$SCRIPT_DIR" -p "test_orca_intake.py"
 report_step perfil-restrito python3 -B "$SCRIPT_DIR/test_mantis_validation.py"
 report_step gates-Python python3 -B -m unittest discover -s "$SCRIPT_DIR" -p 'test*deploy_sec*.py'
 if [ -n "$failed" ]; then
