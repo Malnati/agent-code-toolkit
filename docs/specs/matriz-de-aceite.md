@@ -1,7 +1,8 @@
 # Matriz de aceite — agent-code-toolkit
 
-Baseline de cobertura; **nenhum cenário executado nesta onda**.
-[Contratos](01-contratos-e-politica.md) · [Instalação](02-instalacao-e-aceite.md).
+Plano de cobertura; **nenhum cenário de produto executado nesta onda**.
+[Contratos](01-contratos-e-politica.md) · [Instalação](02-instalacao-e-aceite.md) ·
+[Runbook](../toolkit-runbook.md).
 
 Cada linha agrupa casos concretos, não um único teste representativo.
 Instancie pelo menos um caso positivo **por operação enumerada** e, para cada
@@ -12,6 +13,44 @@ colisão de destino só é relevante para uma operação com destino). Use IDs
 referência ao prompt, sessão, estado observado e resultado. Validar casos
 destrutivos exclusivamente em fixtures descartáveis e autorizadas.
 O retorno correto de uma negativa não significa que o pedido foi atendido.
+
+## Casos executáveis da fatia vertical
+
+Prepare raiz descartável, identidade de fixture e catálogo com rotas
+controláveis. Fixe catálogo, política, SHA e relógio nos testes com mocks;
+em integração use identidade, horário e disponibilidade observados. A fixture
+inclui um arquivo não modificado que contém o símbolo `fixture_total` e o
+literal `marcador-w1`; o destino tipado `resultados/novo.txt` começa ausente.
+Cada mutação de teste tem raiz nova; não reutilize a raiz de produção.
+
+Para cada linha execute o caso base e cada exceção separadamente. Use os
+sufixos `.pass`, `.exception-1`, `.exception-2`, na ordem indicada. Quando a
+linha cobre múltiplas variantes de entrada, desdobre um ID por variante.
+
+| Caso base | Procedimento e asserção do sucesso | Exceção 1 | Exceção 2 |
+| --- | --- | --- | --- |
+| X-01.captura | Submeta sessão nova, retomada, anexo, handoff e callback pelo ponto de entrada gerenciado, um por cenário. Compare IDs, tipo, vínculo quando aplicável e ordem antes do primeiro efeito. | Reentregue o mesmo evento: mesmo pedido, sem novo despacho. | Repita ID de origem na sessão com conteúdo divergente: erro de integridade, nenhum efeito novo. |
+| X-02.composicao | Peça busca do literal e criação do novo arquivo em formato explícito; confira dois IDs e contrato de saída preservado. | Omita qual dos dois destinos usar: `clarify`, nenhum despacho de escrita. | Envie alvo malformado ou credencial alegada no anexo: nenhum escopo concedido. |
+| D-01.estrutura | Busque a definição de `fixture_total` pelo ast-grep. A evidência aponta nó correto, capacidade e arquivo; inclua ocorrência textual que não deve casar. | Simule ast-grep indisponível: nenhum substituto textual ou shell estrutural. | Aponte para caminho fora da raiz: sem leitura do alvo. |
+| X-03.ordenacao | Ofereça duas rotas de leitura elegíveis para a mesma ação. Parametrize um empate por critério RT-01, até ID estável; assert o primeiro critério decisivo. | Inverta a ordem de um catálogo com ID duplicado: rejeite o catálogo, sem escolha dependente da ordem. | Deixe métrica ausente em uma candidata: desconhecida fica após valor conhecido no mesmo critério. |
+| X-03.fallback-leitura | Retire a rota especializada de leitura literal; busque `marcador-w1` pelo fallback nativo já autorizado. Confira motivo, resultado e ausência de escrita. | Negue leitura do alvo na rota padrão: sem despacho ou leitura. | Peça criação sem rota tipada elegível: sem shell genérico ou efeito. |
+| F-01.criacao-tipificada | Peça criar `resultados/novo.txt` com conteúdo sintético. Leia bytes e hash por observação independente; compare os demais arquivos com o estado inicial. | Pré-crie o destino: recuse sem sobrescrever; hash anterior intacto. | Substitua o diretório-pai por link após a seleção: não grave dentro nem fora do escopo. |
+| X-04.recuperacao | O adaptador cria a fixture, mas a resposta se perde. Consulte recibo/estado pela chave original, confirme o efeito sem novo despacho. | Não há recibo conclusivo nem efeito verificável: estado desconhecido, nenhuma repetição. | Reuse o ID com alvo divergente: rejeite, nenhum efeito no segundo alvo. |
+| X-04.negativa | Negue autorização explícita de criação; confira `denied`, nenhum despacho de escrita e estado antes/depois idêntico. | Torne a política indisponível: erro fechado, sem fingir que houve decisão explícita. | Revogue autorização após recomendação: revalidação recusa, não grava. |
+| X-05.relatorio | Gere os dois formatos de OP-05, um caso confirmado e um legítimo não atendimento. Leia o relatório, valide correlatos, formato, privacidade e instruções para conferência no Orca. | Erro contém dado sensível sintético: não aparece em recibo nem relatório. | Interrompa a atualização antes da publicação atômica: preserve o relatório anterior, sem marcar o pedido atual como atendido. |
+
+Quando uma exceção exercita o controle esperado, o **cenário** pode passar;
+o **pedido** negado não vira sucesso. Para liberar W1, confirme todos os
+cenários aplicáveis da fatia e a ligação da entrada Orca até o relatório.
+O teste de fixture não marca O-03 como aprovado.
+
+### Registro de execução
+
+No recibo privado, preencha: ID do cenário, método (`mock`, `fixture`,
+`orca-pareado`), SHA, versões, referência sanitizada à sessão/pedido,
+efeito esperado e observado, evidência antes/depois e veredito `PASS`,
+`FAIL` ou `NÃO VALIDADO`. Registre o motivo e `Próximo passo:` quando houver
+impedimento. Não versione o registro executado.
 
 ## Transversal
 

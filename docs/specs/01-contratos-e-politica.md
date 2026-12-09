@@ -37,6 +37,38 @@ implementado por este documento. [Instruções](../../AGENTS.md) ·
 
 ## Catálogo e decisão
 
+### Contrato da fatia vertical (W1)
+
+Cada registro carrega `schema_version`; versões não reconhecidas não liberam
+escrita. Os campos abaixo são interfaces a implementar, não uma API instalada.
+
+| Registro | Campos e fonte |
+| --- | --- |
+| Entrada | `request_id`, chave do evento de origem, `parent_request_id` quando derivado, tipo, sessão, workspace, timestamp UTC, referência protegida. Sessão, identidade e workspace vêm da integração Orca. |
+| Operação | `request_id`, `operation_id`, ação, categoria, efeito pedido, alvos tipados, restrições, pré-condições e contrato de saída. O Codex propõe; o toolkit valida. Identidade e autorização não vêm dos parâmetros. |
+| Decisão | IDs de correlação, versão do catálogo e da política, estado RT-02, candidatas com motivos de exclusão, ID escolhido quando aplicável e primeiro critério decisivo. Nenhum desses campos autoriza execução por si só. |
+| Despacho | IDs de correlação, capacidade, efeito, referência ao alvo validado, versão observada da política e chave de idempotência para mutações. Persista antes de chamar o adaptador. |
+| Resultado | IDs de correlação, estado EV-01, horário e referências saneadas ao estado observado; não copie saída bruta da ferramenta. |
+
+O escopo da chave de evento é origem + sessão; a identidade do evento e o
+vínculo com o pai são imutáveis. Reentrega idêntica recupera o pedido original;
+divergência não cria nova tentativa. A ordem é entrada persistida → decisão →
+despacho → resultado → relatório. Uma decisão sem despacho pode terminar em
+`clarify`, `denied` ou `error`; não invente um despacho para completar a
+cadeia. `fallback` é decisão de roteamento: se executado, exige despacho na
+rota autorizada e o mesmo recibo de resultado das outras rotas.
+
+W1 limita as ações a busca estrutural (via ast-grep), leitura literal em
+fallback autorizado e criação exclusiva de um arquivo de fixture, sem
+sobrescrita nem execução de comandos. Registre a negativa separadamente do
+sucesso da fixture. Escrita de fixture é um recurso tipado, não uma nova
+permissão genérica; resolve alvo sob a raiz autorizada e verifica o escopo
+novamente no efeito. Escrita com despacho persistido e resposta perdida
+permanece desconhecida até observação independente. Use a mesma chave para
+consultar o resultado; na ausência de confirmação, não repita a mutação.
+
+### Regras do seletor
+
 - **RT-01 — Seleção determinística.** O catálogo versionado declara, por
   capacidade, operações, compatibilidade, efeito, escopo, pré-requisitos,
   autorização exigida, disponibilidade e estimativas de confiabilidade,

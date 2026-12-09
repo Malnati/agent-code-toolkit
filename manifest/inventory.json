@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 166,
-  "total_bytes": 955001,
+  "file_count": 167,
+  "total_bytes": 968648,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1808,8 +1808,8 @@
     },
     {
       "path": "docs/specs/01-contratos-e-politica.md",
-      "sha256": "3b36f016479220db41990cea6943e4f12a6a02218f706c4414fe248bc6464f8f",
-      "bytes": 6201,
+      "sha256": "45297e06c05240c97fe8a154d4983079f966032e2dd59a4e535b3950c226b5de",
+      "bytes": 8652,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/specs/01-contratos-e-politica.md",
@@ -1819,8 +1819,8 @@
     },
     {
       "path": "docs/specs/02-instalacao-e-aceite.md",
-      "sha256": "d72364fecd9d0f0819c3d5876112f85e6db44b8bbc73039f0751914310e72d3b",
-      "bytes": 5891,
+      "sha256": "b5c8ae40f1c9f170255b987019c8a49fbb5963fbf226e4dd5a5163b1ce98af32",
+      "bytes": 5450,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/specs/02-instalacao-e-aceite.md",
@@ -1830,11 +1830,22 @@
     },
     {
       "path": "docs/specs/matriz-de-aceite.md",
-      "sha256": "4f0a07a65f475104252c1ad03a7ac5bbcd3359f53f39a8426d8ffeb76d1fba62",
-      "bytes": 6635,
+      "sha256": "38b3e7566edf08df866385c5482099039171b1465a8d05450006504e544f98fc",
+      "bytes": 11302,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/specs/matriz-de-aceite.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "docs/toolkit-runbook.md",
+      "sha256": "64fd7f14a0d9322a91664f383dc90af4746171295f7d299bf7421452d56d745e",
+      "bytes": 6795,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/toolkit-runbook.md",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -1885,8 +1896,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "f74300378b262f2eccf2d0cce4431e405be16b41739b8bce7b09e049ffb8351d",
-      "bytes": 4424,
+      "sha256": "e769de23ae52374c9d4933ca20f0bf6cf7cfe631fd3696718ff702ef72ca7412",
+      "bytes": 4493,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
@@ -1896,8 +1907,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "8415bf6c0b7e24877b509d4564fdcb8d9aff0de6251cc6da3fe816dfa1048303",
-      "bytes": 5253,
+      "sha256": "cba4b67f1720a68a6e3f74d4a20e077fe0b5334c5474e1540a4b4dad16969bc8",
+      "bytes": 5359,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "AGENTS.md",
