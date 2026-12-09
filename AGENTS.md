@@ -1,72 +1,84 @@
-# Agent instructions
+# Instruções do projeto agent-code-toolkit
 
-- Use the existing checkout and the repository's uv and npm lockfiles.
-- Before writing generated Python, call `scan_python_snippet` on the proposed code.
-- After editing Python, call `scan_python_file` on affected files. Use
-  `explain_and_remediate_rule` for findings and rerun checks after fixes.
-- Before committing Python or dependency changes, call `scan_python_project`
-  or run `sh scripts/check-python-security.sh` with the prepared tools and database.
-- See [offline Python security](docs/python-security.md) for setup and MCP registration.
+Este arquivo é a fonte canônica das instruções persistentes do projeto. Ele
+vale para todas as sessões, tarefas, agentes, workers e procedimentos instalados
+pelo toolkit. As políticas superiores e as autorizações explícitas do ambiente
+prevalecem. Na dúvida de escopo, não ampliar permissões nem alcance.
 
-## Publicação e atualização da VPS
+## Responsabilidades
 
-1. Faça a correção em uma branch no clone do macOS. Execute as análises de
-   segurança, os testes e a verificação do inventário antes do commit.
-2. Faça commit e push, abra um PR para `main` e acompanhe os checks. Faça
-   squash merge depois que passarem e registre o SHA publicado em `main`.
-3. Por SSH como `orca`, confirme o remoto, a branch `main` e a árvore limpa no
-   clone da VPS. Execute `fetch` e `pull --ff-only` e confira se o `HEAD`
-   corresponde ao SHA publicado.
-4. Execute a simulação do instalador oficial desse commit para obter o hash
-   de aprovação. Aplique o upgrade conforme as regras abaixo e confira o
-   diagnóstico, os hashes instalados e as regras geradas para o Codex.
-5. Confira os checks pós-merge e repita os cenários pelo Orca pareado no
-   macOS. Verifique por SSH os comandos, as saídas e os códigos no log do Codex.
+- **Orca:** entrada única dos fluxos gerenciados. Recebe, registra, normaliza
+  metadados e encaminha prompts, anexos, handoffs e retornos, sem interpretar
+  intenção, selecionar ferramentas ou executar operações de domínio.
+- **Codex:** único motor do projeto. Interpreta intenção, escopo e risco,
+  define o plano, decide se esclarece, executa ou delega e consolida evidências.
+  Usa o toolkit para selecionar capacidades. O líder divide e integra o
+  trabalho; toda entrada e transição de handoff passa pelo Orca.
+- **Toolkit:** intercepta e classifica, seleciona uma rota auditável, preserva
+  o contrato do pedido e registra o resultado. Não substitui o Codex ou a
+  ferramenta de domínio. Sem rota especializada, usa fallback autorizado e
+  registra o motivo. Fallback nunca amplia efeitos nem atravessa proteções.
+  Escritas no ambiente VPS só são mediadas por recursos tipados do toolkit.
 
-## Acesso à VPS
+## Trabalho e persistência
 
-Execute diretamente as etapas autorizadas, usando o Orca no macOS para a sessão
-pareada e SSH para conferir a VPS e os logs. Use o registro da sessão Codex quando
-precisar confirmar um comando ou sua saída. Peça intervenção do operador apenas
-quando a etapa exigir root ou autorização humana.
+- Use as [specs de contratos](docs/specs/01-contratos-e-politica.md) e
+  [instalação](docs/specs/02-instalacao-e-aceite.md) e a
+  [matriz de aceite](docs/specs/matriz-de-aceite.md). Atualize requisitos,
+  testes e referências juntos. Mantenha instruções derivadas, presets e
+  memória como referências à revisão canônica, não cópias independentes.
+- O Codex líder controla o DAG, os contratos compartilhados e a integração.
+  Só delegue pelo Orca após o pré-voo obrigatório. Cada worker de escrita
+  precisa de worktree e escopo próprios. Preserve trabalho humano e branches
+  não relacionados. A matriz não é evidência de execução.
+- Reutilize scripts, instalador e lockfiles uv/npm existentes. Se um script
+  novo for necessário, use Python do projeto. Siga TDD vermelho → verde com
+  fixtures/mocks, todos os sucessos e ao menos dois fluxos de exceção por
+  sucesso. Smoke e códigos de saída não substituem evidência de efeito.
+- Antes de escrever Python gerado, use `scan_python_snippet`. Depois de
+  editar, use `scan_python_file`; trate achados com
+  `explain_and_remediate_rule` e repita a verificação. Antes de commitar
+  Python ou dependências, use `scan_python_project` ou
+  `sh scripts/check-python-security.sh` com ferramentas e banco preparados.
+  Veja [segurança Python offline](docs/python-security.md).
+- Para estrutura de código, use o MCP ast-grep; busca textual só para
+  conteúdo literal. Se uma capacidade exigida faltar, diagnostique a sessão
+  sem substituir o controle obrigatório por shell.
 
-Em `.tmp/vps.md`, mantenha somente o motivo breve da intervenção e a única
-linha de comando vigente. Inclua o destino do log na mesma frase do motivo
-quando for necessário. Registre o resultado da verificação na conversa.
+## Publicação e acesso ao ambiente
 
-1. Quando uma etapa exigir intervenção humana ou privilégios de root, prepare
-   os passos autorizados e entregue uma única linha de terminal pronta para
-   copiar e colar. Explique por que a intervenção é necessária, o que o comando
-   faz e onde o log será gravado. Respeite as proteções de arquivos e as
-   exigências de autorização também nas etapas executadas pelo operador.
-2. Antes de alterar arquivos na VPS, procure um script existente no projeto.
-   Se for necessário criar um script, use o interpretador Python do projeto,
-   siga as regras de segurança Python acima e use TDD para cobrir a operação
-   inteira. Escreva testes unitários com mocks para evitar integrações reais e
-   use arquivos temporários para testar alterações. Cubra todos os fluxos de
-   sucesso e pelo menos dois fluxos de erro para cada fluxo de sucesso.
-3. Execute a linha em um subshell, use caminhos absolutos entre aspas e
-   condicione as etapas dependentes ao sucesso das anteriores. Se o `cd`
-   falhar, interrompa a operação. Crie um log privado e exclusivo com
-   `umask 077` e `mktemp` antes de executar a operação. Redirecione stdout e
-   stderr para o log e garanta que o comando e o script mantenham segredos
-   fora dessas saídas. Preserve o código de saída da operação e mostre no
-   terminal apenas esse código e, quando criado, o caminho do log.
-4. Nos relatórios e nas mensagens geradas pela tarefa, resuma a ocorrência,
-   indique o nível (erro, aviso, informação ou depuração) e diga qual ação o
-   operador deve tomar a seguir. Aplique a regra também a mensagens de
-   interface e de integrações. Nos scripts, emita um resumo em vez do
-   rastreamento completo da execução. A linha de terminal usa o resumo
-   restrito do item anterior.
-5. Quando precisar do operador, encerre a mensagem na conversa com **Próximo passo:**.
-   Peça que execute a linha, confirme quando terminar e informe o caminho do log caso
-   você não possa localizá-lo. Após o retorno, leia o log e confirme que a etapa foi
-   concluída antes de prosseguir. Se houver falha, diagnostique a causa antes de
-   recomendar outra execução.
+- Valide e publique a fonte primeiro: branch isolada, commit seletivo, PR
+  técnico para `main`, checks, squash merge, SHA confirmado e fechamento
+  conforme a governança. A publicação da fonte não é uma implantação.
+- Na VPS, use a rota técnica obrigatória pelo orquestrador com tmux e o
+  instalador oficial. A identidade `orca` é a identidade de leitura do
+  alvo; não use SSH direto para executar trabalho técnico ou escrever.
+  Use o app Orca pareado para enviar prompts de teste. Somente operações
+  autorizadas e mediadas pelo toolkit podem escrever no alvo.
+- Aplique upgrades a partir da versão publicada e do plano verificado do
+  instalador. Não corrija o alvo manualmente nem use Framey ou IMPA como
+  laboratório. Valide primeiro em workspace descartável no alvo.
+- Não suponha root ou autorização. Resolva sozinho o que a política já
+  permite. Se exigir intervenção, prepare um procedimento testado e uma
+  linha de terminal com subshell, diretório e caminhos absolutos, etapas
+  condicionadas e log temporário privado. Explique causa, efeito e retomada;
+  peça o retorno em **Próximo passo:**, confira o log e só então continue.
+  Nunca use o operador para contornar controles.
 
-Neste modelo para `sh`, substitua os caminhos pelos valores absolutos reais na
-VPS e use o interpretador Python do projeto. O log é criado em `/tmp`.
+## Evidências e mensagens
 
-```sh
-( if umask 077 2>/dev/null && log=$(mktemp "/tmp/agent-code-toolkit-vps.XXXXXXXX" 2>/dev/null); then rc=0; ( cd "/caminho/absoluto/do/projeto" || { rc=$?; printf '%s\n' 'ERRO: Falha ao acessar o diretório do projeto. Confira o caminho e as permissões de acesso.' >&2; exit "$rc"; }; "/caminho/absoluto/do/projeto/.venv/bin/python" "/caminho/absoluto/do/projeto/scripts/intervencao.py" ) 2>/dev/null >"$log" 2>&1 || rc=$?; printf 'Código de saída: %s\nLog: %s\n' "$rc" "$log"; else rc=$?; printf 'Código de saída: %s\n' "$rc"; fi; exit "$rc" )
-```
+- Informe nível, ocorrência, causa observável e `Próximo passo:` em
+  mensagens de operação. Se houver alternativa autorizada que resolva o
+  pedido, use-a. Se faltar uma decisão, diga exatamente o que esclarecer.
+  Não exponha traceback, credenciais, prompt bruto ou dados protegidos.
+- Um bloqueio evitável exige regressão e revisão dos emissores da família
+  afetada (leitura ou escrita): hooks, scripts, instruções, skills,
+  automações, agentes e integrações aplicáveis. Corrija na fonte, não no alvo.
+- O resultado de cada prompt gerenciado gera recibo privado. O último
+  resumo sanitizado fica em
+  `/Users/mal/GitHub/malnati/agent-code-toolkit/.tmp/vps.md` no controlador.
+  A linha de intervenção, quando necessária, integra o resultado de não
+  atendimento. Não versione esse arquivo, logs, backups, estado ou segredos.
+- Declare atendimento apenas após provar o efeito pedido. Recibo de
+  encaminhamento, resposta de diagnóstico, CI verde e execução em laboratório
+  não provam por si sós o fluxo real pelo Orca pareado.
