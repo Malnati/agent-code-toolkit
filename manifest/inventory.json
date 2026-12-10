@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 158,
-  "total_bytes": 880927,
+  "file_count": 159,
+  "total_bytes": 892197,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1765,6 +1765,17 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/check-python-security.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "scripts/migrate-framey-drafts.py",
+      "sha256": "8f4001697beff7d22dea9fa8969b9c6a9bd119a1ffaa018a39448b3d63104be1",
+      "bytes": 11270,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/migrate-framey-drafts.py",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"

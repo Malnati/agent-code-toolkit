@@ -42,6 +42,7 @@ report_step hooks-MCP python3 -B "$SCRIPT_DIR/test_mcp_hook.py"
 report_step codex-doctor python3 -B "$SCRIPT_DIR/test_codex_doctor.py"
 report_step workspace-Codex python3 -B "$SCRIPT_DIR/test_workspace.py"
 report_step perfil-restrito python3 -B "$SCRIPT_DIR/test_mantis_validation.py"
+report_step migracao-Framey python3 -B "$SCRIPT_DIR/test_framey_migration.py"
 report_step gates-Python python3 -B -m unittest discover -s "$SCRIPT_DIR" -p 'test*deploy_sec*.py'
 if [ -n "$failed" ]; then
     printf '[ERRO] Grupos de teste com falha:%s. Próximo passo: confira os testes dos grupos indicados com fixtures isoladas.\n' "$failed" >&2
