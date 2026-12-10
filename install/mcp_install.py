@@ -1,4 +1,4 @@
-"""Register MCPs locally; acquire only the dependencies approved by plan."""
+"""Register MCPs locally for Codex; acquire only the dependencies approved by plan."""
 from __future__ import annotations
 
 import argparse
@@ -22,20 +22,15 @@ else:
     import mcp_dependencies as deps
 
 TOOLKIT = Path(__file__).resolve().parents[1]
-ENGINES = ("antigravity", "claude", "codex", "copilot", "cursor", "opencode")
-REPO_FILES = {"antigravity": ".agents/mcp_config.json", "claude": ".mcp.json",
-              "codex": ".codex/config.toml", "copilot": ".mcp.json",
-              "cursor": ".cursor/mcp.json"}
-USER_FILES = {"antigravity": (".gemini/config", "mcp_config.json"),
-              "claude": (".", ".claude.json"), "codex": (".codex", "config.toml"),
-              "copilot": (".copilot", "mcp-config.json"), "cursor": (".cursor", "mcp.json")}
-USER_ROOTS = {"codex": "CODEX_HOME", "copilot": "COPILOT_HOME"}
+ENGINES = ("codex",)
+REPO_FILES = {"codex": ".codex/config.toml"}
+USER_FILES = {"codex": (".codex", "config.toml")}
+USER_ROOTS = {"codex": "CODEX_HOME"}
 GATES = {"deploy-security-gate": ("deploy-sec-mcp", "run-isolated"),
          "py-deploy-sec-mcp": ("py-deploy-sec-mcp", "launch.py"),
          "ts-deploy-sec-mcp": ("ts-deploy-sec-mcp", "run-isolated")}
 IMAGE = re.compile(r"[a-z0-9.-]+(?::[0-9]+)?/[a-z0-9_./-]+@sha256:[a-f0-9]{64}")
 INPUTS = ("release", "policy", "databases", "artifacts")
-TOKENS = re.compile(r'"(?:[^"\\]|\\.)*"|//[^\n\r]*|/\*.*?\*/|,\s*(?=[}\]])', re.S)
 
 
 class Refusal(ValueError):
@@ -60,17 +55,8 @@ def unique_pairs(pairs):
     return value
 
 
-def jsonc_mask(raw):
-    def hide(match):
-        value = match[0]
-        return value if value.startswith('"') else re.sub(r"[^\r\n]", " ", value)
-    # Remove comments first; a trailing comma may precede a comment.
-    comments_removed = TOKENS.sub(lambda m: m[0] if m[0].startswith(",") else hide(m), raw)
-    return TOKENS.sub(hide, comments_removed)
-
-
-def read_object(raw, jsonc=False):
-    data = json.loads(jsonc_mask(raw) if jsonc else raw, object_pairs_hook=unique_pairs)
+def read_object(raw):
+    data = json.loads(raw, object_pairs_hook=unique_pairs)
     if not isinstance(data, dict):
         raise ValueError("expected object")
     return data
@@ -78,75 +64,6 @@ def read_object(raw, jsonc=False):
 
 def encoded(value):
     return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
-
-
-def jsonc_edit(raw, path, entries):
-    """Replace only the selected object members; preserve neighboring JSONC."""
-    masked = jsonc_mask(raw)
-    decoder = json.JSONDecoder()
-    def space(pos):
-        while pos < len(masked) and masked[pos].isspace():
-            pos += 1
-        return pos
-
-    def members(pos):
-        spans = {}
-        pos = space(pos + 1)
-        while masked[pos] != "}":
-            key_start = pos
-            key, end = decoder.raw_decode(masked, pos)
-            value_start = space(space(end) + 1)
-            _, value_end = decoder.raw_decode(masked, value_start)
-            spans[key] = (key_start, value_start, value_end)
-            pos = space(value_end)
-            if masked[pos] == ",":
-                pos = space(pos + 1)
-        return spans, pos
-
-    pos = space(0)
-    for index, key in enumerate(path):
-        spans, close = members(pos)
-        if key not in spans:
-            value = entries
-            for name in reversed(path[index + 1:]):
-                value = {name: value}
-            last = next(reversed(spans), None)
-            at = spans[last][2] if last else close
-            insert = (", " if last else "") + json.dumps(key) + ": " + json.dumps(value, ensure_ascii=False)
-            return raw[:at] + insert + raw[at:]
-        pos = spans[key][1]
-    spans, close = members(pos)
-    old = {name: decoder.raw_decode(masked, span[1])[0] for name, span in spans.items()}
-    if old == entries:
-        return raw
-    # Retain untouched members verbatim. Apply one edit at a time to keep spans valid.
-    for name, span in spans.items():
-        start, val, end = span
-        if name in entries:
-            if old[name] != entries[name]:
-                changed = raw[:val] + json.dumps(entries[name], ensure_ascii=False) + raw[end:]
-                return jsonc_edit(changed, path, entries)
-            continue
-        keys = list(spans)
-        idx = keys.index(name)
-        following = space(end)
-        if following < close and masked[following] == ",":
-            changed = raw[:start] + raw[end:following] + raw[following + 1:]
-        elif idx:
-            comma = space(spans[keys[idx - 1]][2])
-            changed = raw[:comma] + raw[comma + 1:start] + raw[end:]
-        else:
-            # If this was the only member, remove a possible trailing comma as well.
-            original = TOKENS.finditer(raw, end, close)
-            comma = next((m.start() for m in original if m[0].startswith(",")), None)
-            changed = raw[:start] + (raw[end:close] if comma is None
-                                    else raw[end:comma] + raw[comma + 1:close]) + raw[close:]
-        return jsonc_edit(changed, path, entries)
-    name = next(name for name in entries if name not in old)
-    last = next(reversed(spans), None)
-    at = spans[last][2] if last else close
-    insert = (", " if last else "") + json.dumps(name) + ": " + json.dumps(entries[name], ensure_ascii=False)
-    return jsonc_edit(raw[:at] + insert + raw[at:], path, entries)
 
 
 def repo_git(repo, *args, allowed=(0,)):
@@ -168,21 +85,7 @@ def reject_links(path, root):
             raise Refusal(f"Link simbólico recusado: {path.name}. Próximo passo: use um destino normal e revisado.")
 
 
-def open_code_target(root, version):
-    plain, comments = root / "opencode.json", root / "opencode.jsonc"
-    if (plain.exists() or plain.is_symlink()) and (comments.exists() or comments.is_symlink()):
-        raise Refusal("Há dois arquivos OpenCode no mesmo escopo. Próximo passo: mantenha apenas o arquivo efetivo e repita.")
-    if plain.exists() or plain.is_symlink():
-        return plain
-    if version == "1" and not comments.exists() and not comments.is_symlink():
-        return plain
-    return comments
-
-
-def target_for(engine, scope, base, version):
-    if engine == "opencode":
-        root = base if scope == "repo" else Path(os.environ.get("XDG_CONFIG_HOME", base / ".config")) / "opencode"
-        return open_code_target(root, version), root if scope == "user" else base
+def target_for(engine, scope, base):
     if scope == "repo":
         return base / REPO_FILES[engine], base
     directory, filename = USER_FILES[engine]
@@ -270,14 +173,14 @@ def gate_launch(server, file):
     os.execve(cmd[0], cmd, env)
 
 
-def external_command(name, prefix, context, *, installed=False):
+def external_command(name, prefix, context="agent", *, installed=False):
     helper = prefix / "share/agent-code-toolkit/install/mcp_install.py"
     if not installed and not helper.is_file():
         helper = TOOLKIT / "install/mcp_install.py"
     return sys.executable, ["-B", str(helper), "_launch-tool", name, str(prefix), context]
 
 
-def new_entry(data, name, engine, scope, prefix, config, repo, opencode_version, *, validate, dry_run=False):
+def new_entry(name, prefix, config, repo, *, validate, dry_run=False):
     if name in GATES:
         if validate:
             if config is None:
@@ -293,73 +196,40 @@ def new_entry(data, name, engine, scope, prefix, config, repo, opencode_version,
         command, args = sys.executable, ["-B", str(helper), "_launch", name, str(config)]
     else:
         from_checkout = repo is not None and TOOLKIT.is_relative_to(repo)
-        context = "copilot-cli" if engine == "copilot" and scope == "user" else "agent"
-        command, args = external_command(name, prefix, context, installed=from_checkout)
+        command, args = external_command(name, prefix, "agent", installed=from_checkout)
         if validate:
             helper = Path(args[1])
             if (helper.is_symlink() or (not helper.is_file() and not (dry_run and from_checkout))
                 or (repo and helper.is_relative_to(repo))):
                 raise Refusal("Lançador não está numa origem confiável. Próximo passo: use o toolkit instalado fora do checkout.")
-    if engine == "opencode":
-        return {"type": "local", "command": [command, *args],
-                **({"enabled": True} if opencode_version == "1" else {"disabled": False, "codemode": False})}
-    entry = {"command": command, "args": args}
-    if (scope == "repo" and engine in {"claude", "copilot"}) or engine == "copilot":
-        tools = [r["tool"] for r in data["resources"] if r["server"] == name]
-        entry.update(type="stdio", tools=tools or ["*"])
-    return entry
+    return {"command": command, "args": args}
 
 
-def native_document(path, raw, engine, version):
-    if engine == "codex":
-        return tomllib.loads(raw or "").get("mcp_servers", {}), None, ()
-    data = read_object(raw or "{}", path.suffix == ".jsonc")
-    keys = (("mcp", "servers") if version == "2" else ("mcp",)) if engine == "opencode" else ("mcpServers",)
-    cursor = data
-    for key in keys:
-        if not isinstance(cursor, dict):
-            raise ValueError("wrong configuration object")
-        cursor = cursor.get(key, {})
-    if not isinstance(cursor, dict):
-        raise ValueError("wrong server object")
-    if engine == "opencode" and version == "1" and "servers" in cursor:
-        raise ValueError("OpenCode v2 configuration selected as v1")
-    if engine == "opencode" and version == "2":
-        options = data.get("mcp", {})
-        if any(isinstance(v, dict) and "type" in v for k, v in options.items() if k != "servers"):
-            raise ValueError("OpenCode v1 configuration selected as v2")
-    return cursor, data, keys
+def native_document(raw):
+    return tomllib.loads(raw or "").get("mcp_servers", {})
 
 
-def native_render(path, raw, engine, old, current, data, keys):
-    if engine == "codex":
-        updated = raw or ""
-        for name in sorted(old.keys() - current.keys() | {key for key in current if old.get(key) != current[key]}):
-            marker = f"# agent-code-toolkit MCP {name}"
-            def block(entry):
-                return (
-                    f'{marker} begin\n[mcp_servers."{name}"]\n'
-                    f'command = {json.dumps(entry["command"], ensure_ascii=False)}\n'
-                    f'args = {json.dumps(entry["args"], ensure_ascii=False)}\n{marker} end\n'
-                )
-            if name in old:
-                previous = block(old[name])
-                if updated.count(previous) != 1:
-                    raise Refusal(f"Bloco local alterado para {name}. Próximo passo: concilie o bloco sem remover configurações manuais.")
-                updated = updated.replace(previous, "", 1)
-            if name in current:
-                updated = updated.rstrip("\n") + ("\n\n" if updated.strip() else "") + block(current[name])
-        tomllib.loads(updated)
-        return updated
-    if path.suffix == ".jsonc" and raw is not None:
-        updated = jsonc_edit(raw, keys, current)
-        read_object(updated, jsonc=True)
-        return updated
-    cursor = data
-    for key in keys[:-1]:
-        cursor = cursor.setdefault(key, {})
-    cursor[keys[-1]] = current
-    return encoded(data)
+def native_render(raw, old, current):
+    updated = raw or ""
+    for name in sorted(old.keys() - current.keys() | {key for key in current if old.get(key) != current[key]}):
+        marker = f"# agent-code-toolkit MCP {name}"
+
+        def block(entry, marker_label=marker, server_name=name):
+            return (
+                f'{marker_label} begin\n[mcp_servers."{server_name}"]\n'
+                f'command = {json.dumps(entry["command"], ensure_ascii=False)}\n'
+                f'args = {json.dumps(entry["args"], ensure_ascii=False)}\n{marker_label} end\n'
+            )
+
+        if name in old:
+            previous = block(old[name])
+            if updated.count(previous) != 1:
+                raise Refusal(f"Bloco local alterado para {name}. Próximo passo: concilie o bloco sem remover configurações manuais.")
+            updated = updated.replace(previous, "", 1)
+        if name in current:
+            updated = updated.rstrip("\n") + ("\n\n" if updated.strip() else "") + block(current[name])
+    tomllib.loads(updated)
+    return updated
 
 
 def atomic(path, value, mode):
@@ -428,7 +298,7 @@ def review_dependencies(ns, plan, prefix):
     provision_dependencies(prefix, plan["dependencies"], ns.deps_dir)
 
 
-def handle(data, ns, names, agents, home, prefix):
+def handle(ns, names, agents, home, prefix):
     requested = Path(ns.repo).expanduser().resolve()
     # User scope is usable outside Git, but passed repo roots still protect gate inputs.
     context = repo_git(requested, "rev-parse", "--show-toplevel", allowed=(0, 128))
@@ -444,12 +314,12 @@ def handle(data, ns, names, agents, home, prefix):
     state = read_object(state_text) if state_text else {}
     targets = {}
     for engine in agents:
-        path, boundary = target_for(engine, ns.scope, base, ns.opencode_version)
+        path, boundary = target_for(engine, ns.scope, base)
         reject_links(path, boundary)
         targets.setdefault(path, engine)
     changes = []
     pending = set()
-    for path, engine in targets.items():
+    for path in targets:
         if ns.scope == "repo" and repo_git(repo, "ls-files", "--error-unmatch", "--", str(path),
                                                    allowed=(0, 1)).returncode == 0:
             raise Refusal(f"Arquivo versionado: {path.name}. Próximo passo: use escopo de usuário ou um checkout sem o destino versionado.")
@@ -457,7 +327,7 @@ def handle(data, ns, names, agents, home, prefix):
         owned = record["entries"]
         raw = read_target(path)
         try:
-            previous, document, keys = native_document(path, raw, engine, ns.opencode_version)
+            previous = native_document(raw)
         except (ValueError, TypeError, AttributeError) as exc:
             raise Refusal(f"Configuração inválida em {path.name}. Próximo passo: corrija o formato e repita o diagnóstico.") from exc
         if not isinstance(previous, dict):
@@ -469,7 +339,7 @@ def handle(data, ns, names, agents, home, prefix):
             # Codex adds per-tool approval tables to an existing server.
             # Verify its managed transport independently of those approvals.
             transport = live
-            preserve_approvals = engine == "codex" and isinstance(live, dict) and "tools" in live
+            preserve_approvals = isinstance(live, dict) and "tools" in live
             if preserve_approvals and ns.action != "uninstall":
                 transport = {key: value for key, value in live.items() if key != "tools"}
             if name in owned and transport != managed:
@@ -478,11 +348,10 @@ def handle(data, ns, names, agents, home, prefix):
                 if name not in previous:
                     raise Refusal(f"MCP ausente: {name} em {path.name}. Próximo passo: execute mcp install --dry-run.")
                 if name not in owned:
-                    raise Refusal(f"MCP não gerenciado: {name} em {path.name}. Próximo passo: revise a configuração manual no agente.")
+                    raise Refusal(f"MCP não gerenciado: {name} em {path.name}. Próximo passo: revise a configuração manual no Codex.")
                 if name in GATES:
-                    path_config = managed["command"][-1] if engine == "opencode" else managed["args"][-1]
-                    new_entry(data, name, engine, ns.scope, prefix, Path(path_config), repo,
-                              ns.opencode_version, validate=True)
+                    path_config = managed["args"][-1]
+                    new_entry(name, prefix, Path(path_config), repo, validate=True)
                 elif not deps.ready(deps.location(prefix, deps.requirements(TOOLKIT, name)), name):
                     pending.add(name)
                 continue
@@ -493,8 +362,7 @@ def handle(data, ns, names, agents, home, prefix):
                 continue
             if name in previous and name not in owned:
                 raise Refusal(f"MCP não gerenciado já existe: {name} em {path.name}. Próximo passo: preserve a entrada manual ou remova-a conscientemente antes de registrar.")
-            entry = new_entry(data, name, engine, ns.scope, prefix, ns.gate_config, repo,
-                              ns.opencode_version, validate=True, dry_run=ns.dry_run)
+            entry = new_entry(name, prefix, ns.gate_config, repo, validate=True, dry_run=ns.dry_run)
             if preserve_approvals and managed:
                 if (entry["args"] != managed["args"]
                     or Path(entry["command"]).resolve() != Path(managed["command"]).resolve()):
@@ -504,22 +372,14 @@ def handle(data, ns, names, agents, home, prefix):
             owned[name] = desired[name]
         if desired == previous:
             continue
-        updated = native_render(path, raw, engine, previous, desired, document, keys)
+        updated = native_render(raw, previous, desired)
         if ns.action == "install":
             record["created"] = record["created"] or raw is None
             state[str(path)] = record
         if ns.action == "uninstall" and not owned:
             state.pop(str(path), None)
-            if record["created"]:
-                # Preserve manually added comments and non-MCP settings.
-                if engine == "codex":
-                    empty = not updated.strip()
-                else:
-                    empty_object = {keys[0]: {keys[1]: {}} if len(keys) == 2 else {}}
-                    empty = (read_object(updated, path.suffix == ".jsonc") == empty_object
-                             and ("//" not in updated and "/*" not in updated))
-                if empty:
-                    updated = None
+            if record["created"] and not updated.strip():
+                updated = None
         changes.append((path, raw, updated, True))
     if changes and ns.scope == "repo" and ns.action == "install":
         gitpath = repo_git(repo, "rev-parse", "--git-path", "info/exclude").stdout.strip()
@@ -549,7 +409,7 @@ def handle(data, ns, names, agents, home, prefix):
         if ns.deps_dir and repo and (ns.deps_dir.is_relative_to(repo) or repo.is_relative_to(ns.deps_dir)):
             raise Refusal("Insumos locais cruzam o checkout. Próximo passo: use uma árvore confiável e separada.")
         plan = {"version": 1, "scope": ns.scope, "repo": str(repo) if repo else None,
-                "prefix": str(prefix), "agents": sorted(agents), "opencode_version": ns.opencode_version,
+                "prefix": str(prefix), "agents": sorted(agents),
                 "targets": sorted(str(path) for path in targets),
                 "acquisition": "local" if ns.deps_dir else "network",
                 "local_dir": str(ns.deps_dir) if ns.deps_dir else None,
@@ -565,10 +425,10 @@ def handle(data, ns, names, agents, home, prefix):
         if ns.require_ready:
             raise Refusal(f"Dependências MCP ausentes: {', '.join(sorted(pending))}. Próximo passo: aplique o plano MCP aprovado.")
         summary("AVISO", f"Registro presente; dependências ainda não confirmadas: {', '.join(sorted(pending))}",
-                "prepare o SHA-256 do plano e valide a conexão no cliente")
+                "prepare o SHA-256 do plano e valide a conexão no Codex")
     elif ns.action == "doctor":
         summary("LOG", f"Registro conferido em {len(targets)} destino(s)",
-                "valide a conexão no cliente se precisar confirmar execução real")
+                "valide a conexão no Codex se precisar confirmar execução real")
     else:
         action = "execute mcp doctor com a mesma seleção"
         if ns.action == "install" and (ns.dry_run or ns.yes and ns.approve_deps is None):
@@ -580,18 +440,17 @@ def cli(argv):
     if argv[:1] == ["_launch"] and len(argv) == 3 and argv[1] in GATES:
         gate_launch(argv[1], Path(argv[2]))
         return 2
-    if argv[:1] == ["_launch-tool"] and len(argv) == 4 and argv[1] in deps.UPSTREAM and argv[3] in ("agent", "copilot-cli"):
+    if argv[:1] == ["_launch-tool"] and len(argv) == 4 and argv[1] in deps.UPSTREAM and argv[3] == "agent":
         deps.launch_server(Path(argv[2]), deps.requirements(TOOLKIT, argv[1]), argv[3])
         return 0
-    parser = Parser(description="Registro local de MCP. Próximo passo: use list para consultar o catálogo.")
+    parser = Parser(description="Registro local de MCP para o Codex. Próximo passo: use list para consultar o catálogo.")
     parser.add_argument("action", choices=("list", "install", "doctor", "uninstall"))
-    parser.add_argument("--agents", help="lista CSV: " + ",".join(ENGINES))
+    parser.add_argument("--agents", default="codex", help="motor suportado: " + ",".join(ENGINES))
     parser.add_argument("--servers", help="IDs separados por vírgula; um gate próprio por operação")
     parser.add_argument("--scope", choices=("repo", "user"), default="repo")
     parser.add_argument("--repo", default=os.getcwd())
     parser.add_argument("--prefix", default=os.getenv("PREFIX", str(Path.home() / ".local")))
     parser.add_argument("--gate-config", type=Path)
-    parser.add_argument("--opencode-version", choices=("1", "2"), default="2")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--require-ready", action="store_true", help="doctor falha se algum runtime MCP estiver ausente")
@@ -624,7 +483,7 @@ def cli(argv):
             print(inventory_markdown(data).rstrip())
         return 0
     if not names or not agents or any(agent not in ENGINES for agent in agents):
-        raise Refusal("Seleção de servidores e agentes ausente ou inválida. Próximo passo: passe --agents e --servers do catálogo.")
+        raise Refusal("Seleção de servidores ou agente ausente ou inválida. Próximo passo: passe --agents codex e --servers do catálogo.")
     if any(name in GATES for name in names) and len(names) != 1:
         raise Refusal("Gate precisa de seleção individual. Próximo passo: registre um gate por chamada.")
     interactive = ns.action == "install" and sys.stdin.isatty() and sys.stderr.isatty()
@@ -635,7 +494,7 @@ def cli(argv):
     prefix = raw_prefix.resolve()
     if raw_prefix.is_symlink() or prefix in (Path("/"), home):
         raise Refusal("Prefixo inseguro. Próximo passo: forneça um subdiretório dedicado sem symlinks.")
-    handle(data, ns, names, agents, home, prefix)
+    handle(ns, names, agents, home, prefix)
     return 0
 
 

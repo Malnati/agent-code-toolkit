@@ -1,86 +1,89 @@
 # Instruções do projeto agent-code-toolkit
 
 Este arquivo é a fonte canônica das instruções persistentes do projeto. Ele
-vale para todas as sessões, tarefas, agentes, workers e procedimentos instalados
-pelo toolkit. As políticas superiores e as autorizações explícitas do ambiente
-prevalecem. Na dúvida de escopo, não ampliar permissões nem alcance.
+vale para todas as sessões, tarefas e procedimentos executados pelo Codex e
+instalados pelo toolkit. As políticas superiores e as autorizações explícitas
+do ambiente prevalecem. Na dúvida de escopo, não ampliar permissões nem alcance.
 
-## Responsabilidades
+## Fluxo operacional (Codex macOS → GitHub → Codex VPS)
 
-- **Orca:** entrada única dos fluxos gerenciados. Recebe, registra, normaliza
-  metadados e encaminha prompts, anexos, handoffs e retornos, sem interpretar
-  intenção, selecionar ferramentas ou executar operações de domínio.
-- **Codex:** único motor do projeto. Interpreta intenção, escopo e risco,
-  define o plano, decide se esclarece, executa ou delega e consolida evidências.
-  Usa o toolkit para selecionar capacidades. O líder divide e integra o
-  trabalho; toda entrada e transição de handoff passa pelo Orca.
-- **Toolkit:** intercepta e classifica, seleciona uma rota auditável, preserva
-  o contrato do pedido e registra o resultado. Não substitui o Codex ou a
-  ferramenta de domínio. Sem rota especializada, usa fallback autorizado e
-  registra o motivo. Fallback nunca amplia efeitos nem atravessa proteções.
-  Escritas no ambiente VPS só são mediadas por recursos tipados do toolkit.
+- **Codex (único agente do projeto):** executa análise, planejamento,
+  implementação, validação de segurança e testes no macOS, submete mudanças
+  para o GitHub e acessa diretamente o Codex remoto na VPS (sem ponte
+  intermediária) para sincronizar o ambiente com `main`, aplicar instalações ou
+  upgrades e executar prompts no ambiente remoto.
+- **Toolkit:** fornece análise determinística de similaridade estrutural
+  Python/TypeScript, guardrail MANTIS fail-closed, registro dos servidores MCP
+  `ast-grep` e `serena`, segurança Python offline (`mcp-python-security`) e
+  gates isolados de release (`deploy-sec-mcp`, `py-deploy-sec-mcp`,
+  `ts-deploy-sec-mcp`).
 
-## Trabalho e persistência
+## Trabalho, segurança e testes
 
-- Use as [specs de contratos](docs/specs/01-contratos-e-politica.md) e
-  [instalação](docs/specs/02-instalacao-e-aceite.md) e a
-  [matriz de aceite](docs/specs/matriz-de-aceite.md). Antes de despachar ou
-  integrar, confira as portas e os modelos do [runbook](docs/toolkit-runbook.md).
-  Atualize requisitos, testes e referências juntos. Mantenha instruções
-  derivadas, presets e memória como referências à revisão canônica, não
-  cópias independentes.
-- O Codex líder controla o DAG, os contratos compartilhados e a integração.
-  Só delegue pelo Orca após o pré-voo obrigatório. Cada worker de escrita
-  precisa de worktree e escopo próprios. Preserve trabalho humano e branches
-  não relacionados. A matriz não é evidência de execução.
-- Reutilize scripts, instalador e lockfiles uv/npm existentes. Se um script
-  novo for necessário, use Python do projeto. Siga TDD vermelho → verde com
-  fixtures/mocks, todos os sucessos e ao menos dois fluxos de exceção por
-  sucesso. Smoke e códigos de saída não substituem evidência de efeito.
-- Antes de escrever Python gerado, use `scan_python_snippet`. Depois de
-  editar, use `scan_python_file`; trate achados com
+- Use o checkout existente e os lockfiles `uv` e `npm` do repositório.
+- Se um script novo for necessário, use o interpretador Python do projeto e
+  siga TDD vermelho → verde com fixtures e mocks (sem integrações reais),
+  cobrindo todos os fluxos de sucesso e pelo menos dois fluxos de exceção por
+  sucesso.
+- Antes de escrever código Python gerado, execute `scan_python_snippet`. Depois
+  de editar Python, execute `scan_python_file`; trate achados com
   `explain_and_remediate_rule` e repita a verificação. Antes de commitar
-  Python ou dependências, use `scan_python_project` ou
-  `sh scripts/check-python-security.sh` com ferramentas e banco preparados.
-  Veja [segurança Python offline](docs/python-security.md).
-- Para estrutura de código, use o MCP ast-grep; busca textual só para
-  conteúdo literal. Se uma capacidade exigida faltar, diagnostique a sessão
-  sem substituir o controle obrigatório por shell.
+  mudanças em Python ou dependências, execute `scan_python_project` ou
+  `sh scripts/check-python-security.sh` com as ferramentas e o banco
+  preparados. Consulte [segurança Python offline](docs/python-security.md).
+- Para estrutura de código, use o servidor MCP `ast-grep`; para navegação
+  semântica, prefira `serena`. Busca textual literal continua liberada apenas
+  para texto, documentos e logs.
+- Atualize requisitos, testes, documentação e `manifest/inventory.json`
+  (`python3 scripts/build-inventory.py`) juntos. Preserve trabalho humano e
+  branches não relacionados.
 
-## Publicação e acesso ao ambiente
+## Publicação e atualização direta da VPS
 
-- Valide e publique a fonte primeiro: branch isolada, commit seletivo, PR
-  técnico para `main`, checks, squash merge, SHA confirmado e fechamento
-  conforme a governança. A publicação da fonte não é uma implantação.
-- Na VPS, use a rota técnica obrigatória pelo orquestrador com tmux e o
-  instalador oficial. A identidade `orca` é a identidade de leitura do
-  alvo; não use SSH direto para executar trabalho técnico ou escrever.
-  Use o app Orca pareado para enviar prompts de teste. Somente operações
-  autorizadas e mediadas pelo toolkit podem escrever no alvo.
-- Aplique upgrades a partir da versão publicada e do plano verificado do
-  instalador. Não corrija o alvo manualmente nem use Framey ou IMPA como
-  laboratório. Valide primeiro em workspace descartável no alvo.
-- Não suponha root ou autorização. Resolva sozinho o que a política já
-  permite. Se exigir intervenção, prepare um procedimento testado e uma
-  linha de terminal com subshell, diretório e caminhos absolutos, etapas
-  condicionadas e log temporário privado. Explique causa, efeito e retomada;
-  peça o retorno em **Próximo passo:**, confira o log e só então continue.
-  Nunca use o operador para contornar controles.
+1. Faça as alterações em uma branch isolada no macOS. Execute as análises de
+   segurança, a bateria de testes (`sh tests/run.sh`), o lint de shell
+   (`sh .github/scripts/lint-shell.sh`) e a verificação do inventário
+   (`sh install/verify.sh`) antes do commit.
+2. Faça commit seletivo (nunca `git add -A` / `git add .`), push pela rota
+   autorizada, abra um PR para `main`, acompanhe os checks da CI, conclua com
+   squash merge e registre o SHA publicado em `main`.
+3. Do macOS, conecte-se diretamente à VPS via SSH e confirme o remoto `origin`,
+   a branch `main` e a árvore limpa no clone remoto. Execute `git fetch --prune`
+   e `git pull --ff-only` confirmando que o `HEAD` corresponde ao SHA publicado.
+4. Execute a simulação do instalador oficial (`--deployment codex-vps --dry-run`)
+   para obter o SHA-256 do plano de dependências. Aplique o upgrade aprovado
+   conforme as regras abaixo e valide com `toolkit-doctor` (hooks restritos,
+   políticas e prontidão dos MCPs `ast-grep` e `serena`).
+5. Execute os prompts e verificações diretamente no Codex remoto na VPS,
+   confirmando os resultados e registrando o resumo sanitizado na conversa.
 
-## Evidências e mensagens
+## Intervenção humana e logs na VPS
 
-- Informe nível, ocorrência, causa observável e `Próximo passo:` em
-  mensagens de operação. Se houver alternativa autorizada que resolva o
-  pedido, use-a. Se faltar uma decisão, diga exatamente o que esclarecer.
-  Não exponha traceback, credenciais, prompt bruto ou dados protegidos.
-- Um bloqueio evitável exige regressão e revisão dos emissores da família
-  afetada (leitura ou escrita): hooks, scripts, instruções, skills,
-  automações, agentes e integrações aplicáveis. Corrija na fonte, não no alvo.
-- O resultado de cada prompt gerenciado gera recibo privado. O último
-  resumo sanitizado fica em
-  `/Users/mal/GitHub/malnati/agent-code-toolkit/.tmp/vps.md` no controlador.
-  A linha de intervenção, quando necessária, integra o resultado de não
-  atendimento. Não versione esse arquivo, logs, backups, estado ou segredos.
-- Declare atendimento apenas após provar o efeito pedido. Recibo de
-  encaminhamento, resposta de diagnóstico, CI verde e execução em laboratório
-  não provam por si sós o fluxo real pelo Orca pareado.
+Execute diretamente as etapas autorizadas via SSH e Codex remoto. Peça
+intervenção do operador apenas quando a etapa exigir privilégios de `root` ou
+autorização humana explícita.
+
+Em `.tmp/vps.md`, mantenha somente o motivo breve da intervenção (com o destino
+do log na mesma frase quando aplicável) e a única linha de comando vigente. Não
+versione `.tmp/`, logs, backups, estado ou segredos.
+
+1. Quando uma etapa exigir `root` ou autorização humana, entregue uma única
+   linha de terminal pronta para copiar e colar. Explique o motivo, o efeito e
+   o caminho do log.
+2. Execute a linha em um subshell, usando caminhos absolutos entre aspas e
+   condicionando etapas dependentes ao sucesso das anteriores. Se `cd` falhar,
+   interrompa a operação. Crie um log privado e exclusivo com `umask 077` e
+   `mktemp` em `/tmp`, redirecionando `stdout` e `stderr` sem expor segredos.
+   Preserve o código de saída e exiba no terminal apenas o código e o caminho
+   do log.
+3. Em relatórios, scripts e mensagens, informe o nível (`ERRO`, `AVISO`,
+   `INFORMAÇÃO` ou `DEPURAÇÃO`), um resumo conciso sem traceback e
+   `Próximo passo:`.
+4. Ao solicitar ação do operador, encerre a mensagem com **Próximo passo:**,
+   peça confirmação ao término e confira o log antes de prosseguir.
+
+Modelo para `sh` na VPS (substitua os caminhos pelos valores absolutos reais):
+
+```sh
+( if umask 077 2>/dev/null && log=$(mktemp "/tmp/agent-code-toolkit-vps.XXXXXXXX" 2>/dev/null); then rc=0; ( cd "/caminho/absoluto/do/projeto" || { rc=$?; printf '%s\n' 'ERRO: Falha ao acessar o diretório do projeto. Confira o caminho e as permissões de acesso.' >&2; exit "$rc"; }; "/caminho/absoluto/do/projeto/.venv/bin/python" "/caminho/absoluto/do/projeto/scripts/intervencao.py" ) 2>/dev/null >"$log" 2>&1 || rc=$?; printf 'Código de saída: %s\nLog: %s\n' "$rc" "$log"; else rc=$?; printf 'Código de saída: %s\n' "$rc"; fi; exit "$rc" )
+```

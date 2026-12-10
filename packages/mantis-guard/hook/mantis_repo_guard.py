@@ -32,8 +32,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from orca_cli import RESTRICTED_META, resolve_orca_cli
-
+RESTRICTED_META = re.compile(r"[\x00-\x1f\x60\x7f$\\<>|&;()*?\[\]{}~#!]")
 TIMEOUT_SECONDS = 15
 STRUCTURAL_CLI = {"ast-grep", "sg", "semgrep", "comby", "grit", "gritql", "ruleguard"}
 SHELL_PREFIXES = {"env", "sudo", "rtk", "command", "exec", "time", "nice", "nohup"}
@@ -114,32 +113,12 @@ def _emit_decision(
     phase: str,
     error_message: str | None,
 ) -> int:
-    if fmt == "antigravity":
-        if phase == "pre":
-            response = {"decision": "deny", "reason": error_message.strip()} if error_message else {"decision": "allow"}
-        else:
-            response = {}
-            if error_message:
-                sys.stderr.write(error_message)
-        sys.stdout.write(json.dumps(response, ensure_ascii=False) + "\n")
-        return 0
-
     if error_message is None:
-        if fmt in {"cursor", "codex", "copilot"}:
+        if fmt == "codex":
             sys.stdout.write("{}\n")
         return 0
 
     clean_msg = error_message.strip()
-    if fmt == "cursor":
-        sys.stdout.write(
-            json.dumps(
-                {"permission": "deny", "agent_message": clean_msg, "user_message": clean_msg},
-                ensure_ascii=False,
-            )
-            + "\n"
-        )
-        sys.stderr.write(error_message)
-        return 2
     if fmt == "codex":
         if phase == "pre":
             body: dict[str, Any] = {
@@ -151,14 +130,6 @@ def _emit_decision(
             }
         else:
             body = {"decision": "block", "reason": clean_msg}
-        sys.stdout.write(json.dumps(body, ensure_ascii=False) + "\n")
-        return 0
-    if fmt == "copilot":
-        if phase == "pre":
-            body = {"permissionDecision": "deny", "permissionDecisionReason": clean_msg}
-        else:
-            body = {"additionalContext": clean_msg}
-            sys.stderr.write(error_message)
         sys.stdout.write(json.dumps(body, ensure_ascii=False) + "\n")
         return 0
 
@@ -230,15 +201,7 @@ RESTRICTED_SEARCH = (
     "regulares e explícitos, sem redirecionamento ou composição. Para código, confira nesta sessão "
     "o MCP ast-grep para padrões sintáticos ou Serena para símbolos e referências."
 )
-RESTRICTED_ORCA = (
-    "[AVISO] A consulta Orca não foi executada. Próximo passo: use o caminho literal da sessão e somente "
-    "status, worktree ps, agent list, repo list, orchestration run-current ou skills get <id>, "
-    "com --json opcional."
-)
-ORCA_QUERIES = {("status",), ("worktree", "ps"), ("agent", "list"),
-                ("repo", "list"), ("orchestration", "run-current")}
 WORKSPACE_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
-ORCA_SKILL_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}")
 SECURITY_CLI = {"bandit", "ruff", "semgrep", "pip-audit", "trivy", "gitleaks", "checkov", "oxlint"}
 
 # Schema verified against the pinned ast-grep-mcp distribution.
@@ -310,31 +273,11 @@ def _ast_grep_example_available(cwd: Path, doctor: Path) -> bool:
         return False
 
 
-def _orca_query_allowed(executable: str, flags: list[str], configured: str) -> bool:
-    query = tuple(flags[:-1] if flags[-1:] == ["--json"] else flags)
-    skill = len(query) == 3 and query[:2] == ("skills", "get") and ORCA_SKILL_ID.fullmatch(query[2])
-    if query not in ORCA_QUERIES and not skill:
-        return False
-    search_path = os.environ.get("TOOLKIT_HOOK_PATH", os.environ.get("PATH", os.defpath))
-    selection = resolve_orca_cli(configured, search_path)
-    if selection is None:
-        return False
-    selected, target = selection
-    if executable == selected:
-        return True
-    if executable == "orca" or executable != Path(configured).name:
-        return False
-    called = resolve_orca_cli(executable, search_path)
-    return called is not None and called[1] == target
-
-
-def _restricted_diagnosis(words: list[str], cwd: Path, doctor: Path, orca: str) -> str:
+def _restricted_diagnosis(words: list[str], cwd: Path, doctor: Path) -> str:
     if not words:
         return RESTRICTED_DENIAL
     tool = Path(words[0]).name
     flags = words[1:]
-    if tool in {"orca", "orca-ide", "orca-dev", Path(orca).name}:
-        return RESTRICTED_ORCA
     if tool in STRUCTURAL_CLI - {"semgrep"} or tool == "tree-sitter" and flags[:1] == ["query"] or (
         tool in {"rg", "grep"} and any("$$$" in arg for arg in flags)
     ):
@@ -365,7 +308,7 @@ def _restricted_diagnosis(words: list[str], cwd: Path, doctor: Path, orca: str) 
         return reason
     if tool in {"rg", "grep", "find"}:
         return RESTRICTED_SEARCH
-    if tool in {"git", "systemctl", "toolkit-doctor"}:
+    if tool in {"git", "toolkit-doctor"}:
         return (
             f"A chamada a {tool} não foi executada. Próximo passo: confira as consultas permitidas "
             "neste perfil."
@@ -433,7 +376,7 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
                 return RESTRICTED_DENIAL
             prefix = doctor.parent.parent.resolve()
             codex = Path(os.environ.get("CODEX_HOME") or home / ".codex").expanduser().resolve()
-            protected = {home / ".serena/serena_config.yml", home / ".config/systemd/user/orca-serve.service"}
+            protected = {home / ".serena/serena_config.yml"}
             for path in paths:
                 raw = cwd / path
                 target = raw.resolve()
@@ -446,7 +389,6 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
                     or ".git" in raw.parts
                     or ".git" in target.relative_to(root).parts
                     or target.parent.name == ".codex" and target.name in {"config.toml", "hooks.json"}
-                    or "orca-serve.service.d" in target.parts
                 ):
                     return RESTRICTED_DENIAL
         except (OSError, RuntimeError, ValueError):
@@ -466,13 +408,12 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
     command = args[next(iter(command_keys))]
     if not isinstance(command, str) or len(command) > 65536:
         return RESTRICTED_DENIAL
-    orca = os.environ.get("ORCA_CLI_COMMAND", "orca-ide")
     if RESTRICTED_META.search(command):
-        return _restricted_diagnosis(_diagnostic_words(command), cwd, doctor, orca)
+        return _restricted_diagnosis(_diagnostic_words(command), cwd, doctor)
     try:
         words = shlex.split(command)
     except ValueError:
-        return _restricted_diagnosis(_diagnostic_words(command), cwd, doctor, orca)
+        return _restricted_diagnosis(_diagnostic_words(command), cwd, doctor)
     if not words:
         return RESTRICTED_DENIAL
     executable, *flags = words
@@ -484,36 +425,28 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
                 "toolkit-doctor com --workspace organização/repo --path diretório-relativo.")
     if executable in {str(doctor), "toolkit-doctor"} and not flags:
         return None if shutil.which(executable) == str(doctor) else RESTRICTED_DENIAL
-    if Path(executable).name in {"orca", "orca-ide", "orca-dev", Path(orca).name}:
-        return None if _orca_query_allowed(executable, flags, orca) else RESTRICTED_ORCA
 
     tool = Path(executable).name
     system_tool = f"/usr/bin/{tool}"
     if executable not in {tool, system_tool, f"/bin/{tool}"}:
-        return _restricted_diagnosis(words, cwd, doctor, orca)
+        return _restricted_diagnosis(words, cwd, doctor)
     located = shutil.which(executable)
     if located is None:
-        return _restricted_diagnosis(words, cwd, doctor, orca)
+        return _restricted_diagnosis(words, cwd, doctor)
     try:
         binary = Path(located).resolve()
     except (OSError, ValueError, RuntimeError):
-        return _restricted_diagnosis(words, cwd, doctor, orca)
+        return _restricted_diagnosis(words, cwd, doctor)
     # Codex prepends its bundled ripgrep to PATH, including in the hook process.
     bundled_rg = tool == "rg" and binary.match("*/codex-path/rg") and (
         (binary.parent.parent / "bin/codex").is_file() or (binary.parent.parent / "codex/codex").is_file()
     )
     if binary != Path(system_tool) and not bundled_rg:
-        return _restricted_diagnosis(words, cwd, doctor, orca)
+        return _restricted_diagnosis(words, cwd, doctor)
 
     if tool == "git" and flags in (
         ["--no-pager", "branch", "--list"], ["branch", "--show-current"], ["remote", "-v"],
         ["rev-parse", "--show-toplevel"], ["rev-parse", "HEAD"], ["--no-pager", "log", "-1", "--oneline"],
-    ):
-        return None
-    if tool == "systemctl" and flags in (
-        ["--user", "status", "--no-pager", "orca-serve.service"],
-        ["--user", "is-active", "orca-serve.service"],
-        ["--user", "show", "orca-serve.service", "--property=MainPID", "--value"],
     ):
         return None
     if tool == "rg" and os.environ.get("RIPGREP_CONFIG_PATH"):
@@ -521,7 +454,7 @@ def _restricted_preflight(payload: dict[str, Any], cwd: Path, doctor: Path) -> s
             return RESTRICTED_SEARCH
         flags = flags[1:]
     if tool not in {"rg", "grep"} or len(flags) < 4 or flags[:2] != ["-F", "--"]:
-        return _restricted_diagnosis(words, cwd, doctor, orca)
+        return _restricted_diagnosis(words, cwd, doctor)
 
     workdir = args.get("workdir", cwd)
     if not isinstance(workdir, (str, Path)):
@@ -1119,7 +1052,7 @@ def _restricted_feedback(phase: str, payload: dict[str, Any], diagnostic: str | 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Guardrail fail-closed MANTIS (PreToolUse/PostToolUse).")
     parser.add_argument("--phase", choices=("pre", "post", "stop"), default="pre")
-    parser.add_argument("--format", choices=("stderr", "cursor", "codex", "copilot", "antigravity"), default="stderr")
+    parser.add_argument("--format", choices=("stderr", "codex"), default="stderr")
     parser.add_argument("--cwd", default="")
     parser.add_argument("--restricted-shell", type=Path, metavar="DOCTOR")
     parser.add_argument("--self-test", action="store_true")
@@ -1162,14 +1095,6 @@ def main(argv: list[str] | None = None) -> int:
             )
             return _emit_decision(fmt=args.format, phase=args.phase, error_message=err_msg)
         payload = {str(k): v for k, v in loaded.items()}
-
-    if args.format == "antigravity":
-        call = payload.get("toolCall")
-        if not isinstance(call, dict) or not isinstance(call.get("name"), str) or not isinstance(call.get("args"), dict):
-            return _emit_decision(fmt=args.format, phase=args.phase, error_message=(
-                "[ERRO] Chamada do hook inválida. Próximo passo: confira toolCall no Antigravity."
-            ))
-        payload = {"tool_name": call["name"], "tool_input": call["args"], "cwd": payload.get("cwd")}
 
     cwd_str = args.cwd or str(payload.get("cwd") or "") or os.getcwd()
     cwd = Path(cwd_str)

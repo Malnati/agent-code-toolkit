@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Testes deterministicos do toolkit (sem rede por padrao)."""
+"""Testes deterministicos do toolkit para o Codex (sem rede por padrao)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -18,7 +19,7 @@ REPO = Path(__file__).resolve().parents[1]
 RENDER = REPO / "install" / "render_config.py"
 GUARD = REPO / "packages" / "mantis-guard" / "hook" / "mantis_repo_guard.py"
 INIT = REPO / "packages" / "mantis-guard" / "scripts" / "mantis_init_repo.py"
-ENGINES = ("claude", "codex", "opencode", "cursor", "copilot", "gemini")
+ENGINES = ("codex",)
 
 
 def run_render(
@@ -26,12 +27,12 @@ def run_render(
     codex_home: Path | None = None, restricted: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     env = {key: value for key, value in os.environ.items() if key not in {
-        "CODEX_HOME", "CODEX_ORCA_MCP_APPROVAL", "CODEX_ORCA_PROFILE", "TOOLKIT_INSTALL_REPORT",
+        "CODEX_HOME", "CODEX_MCP_APPROVAL", "CODEX_RESTRICTED_PROFILE", "TOOLKIT_INSTALL_REPORT",
     }}
     if codex_home is not None:
         env["CODEX_HOME"] = str(codex_home)
     if restricted:
-        env["CODEX_ORCA_PROFILE"] = "1"
+        env["CODEX_RESTRICTED_PROFILE"] = "1"
     return subprocess.run(
         [
             sys.executable,
@@ -64,24 +65,22 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 def config_files(home: Path) -> list[Path]:
     return [
-        home / ".claude" / "settings.json",
-        home / ".claude" / "CLAUDE.md",
         home / ".codex" / "hooks.json",
         home / ".codex" / "AGENTS.md",
-        home / ".config" / "opencode" / "opencode.json",
-        home / ".config" / "opencode" / "AGENTS.md",
-        home / ".cursor" / "hooks.json",
-        home / ".cursor" / "rules" / "agent-code-toolkit.mdc",
-        home / ".copilot" / "hooks" / "mantis-guard.json",
-        home / ".copilot" / "copilot-instructions.md",
-        home / ".gemini" / "config" / "plugins" / "mantis-guard" / "hooks.json",
-        home / ".gemini" / "config" / "plugins" / "mantis-guard" / "plugin.json",
-        home / ".gemini" / "GEMINI.md",
     ]
 
 
 class ToolkitTests(unittest.TestCase):
-    def test_restricted_rules_name_the_registered_diagnostic_and_orca_queries(self) -> None:
+    def test_unsupported_engines_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            for unsupported in ("other-engine", "legacy"):
+                with self.subTest(engine=unsupported):
+                    result = run_render(home, unsupported, "mantis")
+                    self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(snapshot(home), {})
+
+    def test_restricted_rules_name_the_registered_diagnostic(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
             codex = home / ".codex"
@@ -104,13 +103,8 @@ class ToolkitTests(unittest.TestCase):
                     instructions = rules.read_text()
                     self.assertIn(f"\n{shlex.quote(doctor)}\n", instructions)
                     self.assertIn("sem argumentos", instructions)
-                    for query in (
-                        "status", "worktree ps", "agent list", "repo list",
-                        "orchestration run-current", "skills get <id>",
-                    ):
-                        self.assertIn(f"\x60{query}\x60", instructions)
+                    self.assertIn("--workspace organização/repo --path diretório-relativo", instructions)
                     self.assertIn("terminal administrativo independente, conectado via SSH", instructions)
-                    self.assertIn("caminho literal da CLI", instructions)
                     self.assertIn("Operator instructions.", instructions)
                     self.assertNotIn("Old instructions:", instructions)
                     before = snapshot(home)
@@ -125,7 +119,6 @@ class ToolkitTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             body = (home / ".codex/AGENTS.md").read_text()
             self.assertNotIn("toolkit-doctor", body)
-            self.assertNotIn("orca-ide", body)
 
     def test_restricted_upgrade_preserves_commands_order_and_trust(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -134,10 +127,7 @@ class ToolkitTests(unittest.TestCase):
             codex.mkdir()
             config = codex / "config.toml"
             config.write_text('[hooks.state."example"]\nenabled = true\ntrusted_hash = "sha256:fixture"\n')
-            marker = home / ".config/orca/.ls-lint.yml"
-            marker.parent.mkdir(parents=True)
-            marker.touch()
-            first = run_render(home, "codex", "mantis")
+            first = run_render(home, "codex", "mantis", restricted=True)
             self.assertEqual(first.returncode, 0, first.stderr)
             path = codex / "hooks.json"
             data = json.loads(path.read_text())
@@ -150,7 +140,6 @@ class ToolkitTests(unittest.TestCase):
                 items.append({"matcher": "Bash", "hooks": [third_party]})
             path.write_text(json.dumps(data))
             hooks_before = path.read_bytes()
-            marker.unlink()
             before = config.read_bytes()
             again = run_render(home, "codex", "mantis")
             self.assertEqual(again.returncode, 0, again.stderr)
@@ -186,21 +175,15 @@ class ToolkitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             codex = home / "custom"
-            bot = home / ".orca/bots/one/.codex"
-            unit = home / ".config/systemd/user/orca-serve.service"
-            unit.parent.mkdir(parents=True)
-            unit.touch()
             codex.mkdir()
-            bot.mkdir(parents=True)
             originals = {
                 codex / "config.toml": '# comment\r\napproval_policy = "never"\r\n'
                 'sandbox_mode = "read-only"\r\n[ "features" ] # keep\r\nhooks = true\r\n[other]\r\nx = 1\r\n',
                 codex / "fixture.config.toml": 'features.other = true\n',
-                bot / "config.toml": 'features = { other = true }\n',
             }
             for path, body in originals.items():
                 path.write_bytes(body.encode())
-            first = run_render(home, "codex", "mantis", codex_home=codex)
+            first = run_render(home, "codex", "mantis", codex_home=codex, restricted=True)
             self.assertEqual(first.returncode, 0, first.stderr)
             before = snapshot(home)
             self.assertEqual(run_render(home, "codex", "mantis", codex_home=codex).returncode, 0)
@@ -216,18 +199,16 @@ class ToolkitTests(unittest.TestCase):
             self.assertIn(b'sandbox_mode = "read-only"\r\n', (codex / "config.toml").read_bytes())
 
     def test_restricted_toml_preflight_rejects_all_writes(self) -> None:
-        for invalid, location, diagnostic in (
-            ("[broken", "profile", "TOML inválido"),
-            ("[features]\nhooks = false", "bot", "features.hooks"),
-            ('allow_login_shell = "fixture-value"', "bot", "allow_login_shell"),
+        for invalid, target_name, diagnostic in (
+            ("[broken", "other.config.toml", "TOML inválido"),
+            ("[features]\nhooks = false", "config.toml", "features.hooks"),
+            ('allow_login_shell = "fixture-value"', "other.config.toml", "allow_login_shell"),
         ):
-            with self.subTest(location=location, diagnostic=diagnostic), tempfile.TemporaryDirectory() as tmp:
+            with self.subTest(target=target_name, diagnostic=diagnostic), tempfile.TemporaryDirectory() as tmp:
                 home = Path(tmp)
                 codex = home / ".codex"
-                bot = home / ".orca/bots/example/.codex"
                 codex.mkdir()
-                bot.mkdir(parents=True)
-                target = codex / "other.config.toml" if location == "profile" else bot / "config.toml"
+                target = codex / target_name
                 target.write_text(invalid)
                 before = snapshot(home)
                 result = run_render(home, "codex", "mantis", restricted=True)
@@ -238,46 +219,34 @@ class ToolkitTests(unittest.TestCase):
                 self.assertEqual(snapshot(home), before)
 
     def test_external_hooks_survive_install_reinstall_and_uninstall(self) -> None:
-        for engine, rel, event, grouped in (
-            ("codex", ".codex/hooks.json", "PreToolUse", True),
-            ("claude", ".claude/settings.json", "PreToolUse", True),
-            ("cursor", ".cursor/hooks.json", "preToolUse", False),
-        ):
-            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
-                home = Path(tmp)
-                path = home / rel
-                path.parent.mkdir(parents=True)
-                external = {
-                    "type": "command",
-                    "command": f"{home}/prefix/bin/user-hook codex",
-                }
-                managed = {
-                    "type": "command",
-                    "command": f"python3 -B {home}/prefix/bin/mantis-guard --phase pre",
-                }
-                group = {
-                    "matcher": "Write",
-                    "hooks": [external, managed],
-                    "timeout": 77,
-                }
-                path.write_text(
-                    json.dumps(
-                        {"hooks": {event: [group] if grouped else [external, managed]}}
-                    )
-                )
-                path.chmod(0o600)
-                for extra in ((), (), ("--uninstall",)):
-                    result = run_render(home, engine, "mantis", *extra)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    entries = json.loads(path.read_text())["hooks"][event]
-                    hooks = (
-                        [h for g in entries for h in g["hooks"]] if grouped else entries
-                    )
-                    self.assertEqual(hooks.count(external), 1)
-                    self.assertEqual(len(hooks), 1 if extra else 2)
-                    if grouped:
-                        self.assertEqual(entries[0], {**group, "hooks": [external]})
-                    self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            path = home / ".codex/hooks.json"
+            path.parent.mkdir(parents=True)
+            external = {
+                "type": "command",
+                "command": f"{home}/prefix/bin/user-hook codex",
+            }
+            managed = {
+                "type": "command",
+                "command": f"python3 -B {home}/prefix/bin/mantis-guard --phase pre",
+            }
+            group = {
+                "matcher": "Write",
+                "hooks": [external, managed],
+                "timeout": 77,
+            }
+            path.write_text(json.dumps({"hooks": {"PreToolUse": [group]}}))
+            path.chmod(0o600)
+            for extra in ((), (), ("--uninstall",)):
+                result = run_render(home, "codex", "mantis", *extra)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                entries = json.loads(path.read_text())["hooks"]["PreToolUse"]
+                hooks = [h for g in entries for h in g["hooks"]]
+                self.assertEqual(hooks.count(external), 1)
+                self.assertEqual(len(hooks), 1 if extra else 2)
+                self.assertEqual(entries[0], {**group, "hooks": [external]})
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_complete_install_dry_run_creates_no_files_or_directories(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -445,8 +414,6 @@ class ToolkitTests(unittest.TestCase):
             self.assertEqual(manifest.read_bytes(), before)
 
     def test_installed_only_still_rejects_modified_file(self) -> None:
-        import hashlib
-
         with tempfile.TemporaryDirectory() as tmp:
             prefix = Path(tmp)
             target = prefix / "bin" / "code-check"
@@ -490,22 +457,6 @@ class ToolkitTests(unittest.TestCase):
                 subprocess.run(command, capture_output=True, check=False).returncode, 1
             )
 
-    def test_optional_mcp_remains_user_configured(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            config = home / ".claude.json"
-            optional = {"command": "user-mcp", "args": ["--stdio"]}
-            config.write_text(json.dumps({"mcpServers": {"user-mcp": optional}}))
-            for extra in ((), (), ("--uninstall",)):
-                result = run_render(home, "claude", "mcp", *extra)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                servers = json.loads(config.read_text())["mcpServers"]
-                self.assertEqual(servers["user-mcp"], optional)
-                self.assertEqual(
-                    set(servers),
-                    {"user-mcp"} if extra else {"user-mcp", "ast-grep", "serena"},
-                )
-
     def test_render_mantis_is_idempotent(self) -> None:
         for engine in ENGINES:
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
@@ -531,9 +482,6 @@ class ToolkitTests(unittest.TestCase):
                 self.assertEqual(
                     after_first, snapshot(home), f"{engine}: MCP nao e idempotente"
                 )
-                if engine != "codex":
-                    for path in home.rglob("*.json"):
-                        json.loads(path.read_text(encoding="utf-8"))
 
     def test_rules_block_single_and_removed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -541,7 +489,7 @@ class ToolkitTests(unittest.TestCase):
             for engine in ENGINES:
                 run_render(home, engine, "mantis")
             for path in config_files(home):
-                if path.suffix != ".md" and path.suffix != ".mdc":
+                if path.suffix != ".md":
                     continue
                 text = path.read_text(encoding="utf-8")
                 self.assertLessEqual(
@@ -552,7 +500,7 @@ class ToolkitTests(unittest.TestCase):
                 removed = run_render(home, engine, "mantis", "--uninstall")
                 self.assertEqual(removed.returncode, 0, removed.stderr)
             for path in config_files(home):
-                if path.suffix in {".md", ".mdc"} and path.exists():
+                if path.suffix == ".md" and path.exists():
                     self.assertNotIn(
                         "BEGIN agent-code-toolkit", path.read_text(encoding="utf-8")
                     )
@@ -595,13 +543,13 @@ class ToolkitTests(unittest.TestCase):
     def test_invalid_json_fails_closed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            settings = home / ".claude" / "settings.json"
-            settings.parent.mkdir(parents=True)
-            settings.write_text("{ not json", encoding="utf-8")
-            result = run_render(home, "claude", "mantis")
+            hooks = home / ".codex" / "hooks.json"
+            hooks.parent.mkdir(parents=True)
+            hooks.write_text("{ not json", encoding="utf-8")
+            result = run_render(home, "codex", "mantis")
             self.assertEqual(result.returncode, 2)
             self.assertIn("Próximo passo:", result.stderr)
-            self.assertEqual(settings.read_text(encoding="utf-8"), "{ not json")
+            self.assertEqual(hooks.read_text(encoding="utf-8"), "{ not json")
 
     def test_mantis_init_typescript(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -702,15 +650,13 @@ class ToolkitTests(unittest.TestCase):
             home = Path(tmp)
             repo = home / "repo"
             codex = home / ".codex"
-            orca = home / ".config/orca"
-            for path in (repo, codex, orca):
+            for path in (repo, codex):
                 path.mkdir(parents=True)
             (repo / ".git").mkdir()
             (repo / ".ls-lint.yml").write_text("ls:\n  .json: kebab-case\n", encoding="utf-8")
-            assets = REPO / "install/assets/codex-orca"
-            for root in (codex, orca):
-                shutil.copyfile(assets / f"{root.name}.ls-lint.yml", root / ".ls-lint.yml")
-            paths = [repo / "valid-name.json", codex / "AGENTS.md", orca / "valid-name.json"]
+            assets = REPO / "install/assets/codex"
+            shutil.copyfile(assets / ".codex.ls-lint.yml", codex / ".ls-lint.yml")
+            paths = [repo / "valid-name.json", codex / "AGENTS.md"]
 
             def policy_denies(targets: list[Path]) -> bool:
                 body = "".join(f"*** Add File: {path}\n+fixture\n" for path in targets)

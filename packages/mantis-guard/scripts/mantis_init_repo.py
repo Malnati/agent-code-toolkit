@@ -13,9 +13,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_ROOT = REPO_ROOT / "templates"
 TEMPLATE_DIRS = {"python": "mantis-python", "typescript": "mantis-typescript"}
-GUIDANCE = REPO_ROOT.parent / "agent-rules/mantis-codex-orca.section.md"
-BEGIN = "<!-- BEGIN MANTIS-CODEX-ORCA -->"
-END = "<!-- END MANTIS-CODEX-ORCA -->"
+GUIDANCE = REPO_ROOT.parent / "agent-rules/mantis-codex.section.md"
+BEGIN = "<!-- BEGIN MANTIS-CODEX -->"
+END = "<!-- END MANTIS-CODEX -->"
 
 ADAPT_EXISTING_FILES = (
     ".ls-lint.yml",

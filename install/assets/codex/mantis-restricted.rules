@@ -1,11 +1,4 @@
-# Managed by the restricted Linux Codex/Orca installer.
-prefix_rule(
-    pattern = [["orca", "/usr/bin/orca"]],
-    decision = "forbidden",
-    justification = "Use the session's orca-ide for supported read-only queries; bare orca can launch GNOME Orca.",
-    match = ["orca status", "/usr/bin/orca status"],
-    not_match = ["orca-ide status"],
-)
+# Managed by the restricted Linux Codex installer.
 prefix_rule(
     pattern = ["grep", "-R"],
     decision = "forbidden",

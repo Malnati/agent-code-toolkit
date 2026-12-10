@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Renderiza configuracao idempotente do toolkit nos seis motores de agente.
+"""Renderiza configuracao idempotente do toolkit para o Codex.
 
 Modos:
 
-- ``mantis`` (padrao): registra/remova o guardrail MANTIS e o bloco de regras.
-- ``mcp``: registra/remova os servidores MCP ast-grep e serena. MCPs adicionais sao configurados pelo usuario.
+- ``mantis`` (padrao): registra/remove o guardrail MANTIS e o bloco de regras.
+- ``mcp``: registra/remove os servidores MCP ast-grep e serena. MCPs adicionais sao configurados pelo usuario.
 
 Toda escrita e atomica, com backup datado, e apenas entradas gerenciadas pelo
 comando exato do MANTIS sao removidas antes de recriar. JSON/TOML invalido falha
@@ -36,7 +36,7 @@ TOML_BEGIN = "# BEGIN agent-code-toolkit"
 TOML_END = "# END agent-code-toolkit"
 
 RULES_BODY = """<!-- BEGIN agent-code-toolkit -->
-## Toolkit de codigo dos agentes
+## Toolkit de codigo do Codex
 
 - Analise de duplicidade: rode `analyze-similarity --target <repo> --output-dir <repo>/.report/similarity`
   antes de criar funcoes, classes, hooks ou servicos novos.
@@ -49,6 +49,7 @@ RULES_BODY = """<!-- BEGIN agent-code-toolkit -->
   confira o registro. Busca literal de documentos e logs continua permitida.
 - Memoria entre sessoes e MCPs adicionais sao escolhas explicitas do usuario.
 <!-- END agent-code-toolkit -->"""
+
 
 def _log(message: str) -> None:
     print(message)
@@ -112,38 +113,6 @@ def _guard_command(prefix: Path, phase: str, fmt: str) -> str:
     return f"{shlex.quote(str(guard))} --phase {phase}{suffix}"
 
 
-def _is_managed(value: Any, prefix: Path) -> bool:
-    if not isinstance(value, dict):
-        return False
-    command = value.get("command", value.get("bash"))
-    if not isinstance(command, str):
-        return False
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        return False
-    # Accept the previous Python wrapper only to migrate existing installs.
-    if tokens[:2] == ["python3", "-B"]:
-        tokens = tokens[2:]
-    return bool(
-        tokens
-        and Path(tokens[0]).is_absolute()
-        and Path(tokens[0]).resolve() == (prefix / "bin" / "mantis-guard").resolve()
-    )
-
-
-def _strip_managed(items: list[Any], prefix: Path) -> list[Any]:
-    kept = []
-    for item in items:
-        if isinstance(item, dict) and isinstance(item.get("hooks"), list):
-            remaining = [hook for hook in item["hooks"] if not _is_managed(hook, prefix)]
-            if remaining or not item["hooks"]:
-                kept.append({**item, "hooks": remaining})
-        elif not _is_managed(item, prefix):
-            kept.append(item)
-    return kept
-
-
 def _upsert_text_block(path: Path, body: str, dry_run: bool) -> None:
     current = path.read_text(encoding="utf-8") if path.is_file() else ""
     if BEGIN_MARKER in current and END_MARKER in current:
@@ -169,41 +138,9 @@ def _remove_text_block(path: Path, dry_run: bool) -> None:
     _write_text(path, current[:start] + current[end:], dry_run)
 
 
-def _remove_opencode_plugin(config: dict[str, Any], marker: str) -> None:
-    plugins = config.get("plugin")
-    if isinstance(plugins, list):
-        config["plugin"] = [entry for entry in plugins if marker not in str(entry)]
-
-
 # --------------------------------------------------------------------------
-# MANTIS por motor
+# MANTIS para Codex
 # --------------------------------------------------------------------------
-
-
-def _mantis_claude(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    path = home / ".claude" / "settings.json"
-    if uninstall and not path.is_file():
-        return [path]
-    data = _load_json(path)
-    hooks = data.setdefault("hooks", {})
-    for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
-        groups = _strip_managed(list(hooks.get(event, [])), prefix)
-        if not uninstall:
-            groups.append(
-                {
-                    "matcher": "Write|Edit|MultiEdit|Bash|NotebookEdit",
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": _guard_command(prefix, phase, "stderr"),
-                            "timeout": 15,
-                        }
-                    ],
-                }
-            )
-        hooks[event] = groups
-    _write_json(path, data, dry_run)
-    return [path]
 
 
 def _codex_notice(message: str) -> None:
@@ -258,12 +195,10 @@ def _codex_guard_tokens(hook: Any, prefix: Path, phase: str, *, migrate: bool = 
     return command
 
 
-def _codex_restricted(home: Path, prefix: Path, hooks: dict[str, Any]) -> bool:
+def _codex_restricted(prefix: Path, hooks: dict[str, Any]) -> bool:
     if (
-        os.environ.get("CODEX_ORCA_PROFILE") == "1"
-        or os.environ.get("CODEX_ORCA_MCP_APPROVAL")
-        or (home / ".config/systemd/user/orca-serve.service").is_file()
-        or (home / ".config/orca/.ls-lint.yml").is_file()
+        os.environ.get("CODEX_RESTRICTED_PROFILE") == "1"
+        or os.environ.get("CODEX_MCP_APPROVAL")
     ):
         return True
     return any(
@@ -344,7 +279,7 @@ def _restricted_native_rules(home: Path, codex: Path, restricted: bool, uninstal
     if dedicated.is_symlink() or (home / ".codex").resolve() == dedicated:
         raise CodexPolicyError("CODEX_HOME do perfil restrito precisa ser exclusivo")
     path = dedicated / "rules/mantis-restricted.rules"
-    source = Path(__file__).resolve().parent / "assets/codex-orca/mantis-restricted.rules"
+    source = Path(__file__).resolve().parent / "assets/codex/mantis-restricted.rules"
     if not (restricted or uninstall):
         return None
     if path.parent.is_symlink() or path.is_symlink():
@@ -370,14 +305,11 @@ def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> l
     hooks = data.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError(f"JSON inválido em {str(path)!r}: hooks precisa ser objeto")
-    restricted = not uninstall and _codex_restricted(home, prefix, hooks)
+    restricted = not uninstall and _codex_restricted(prefix, hooks)
     native = _restricted_native_rules(home, codex, restricted, uninstall)
     plans = {}
     if restricted:
-        destinations = [
-            codex / "config.toml", *sorted(codex.glob("*.config.toml")),
-            *([] if native else sorted((home / ".orca/bots").glob("*/.codex/config.toml"))),
-        ]
+        destinations = [codex / "config.toml", *sorted(codex.glob("*.config.toml"))]
         for destination in destinations:
             if destination != destinations[0] and not destination.is_file():
                 continue
@@ -457,220 +389,26 @@ def _mantis_codex(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> l
     return [path]
 
 
-def _mantis_cursor(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    path = home / ".cursor" / "hooks.json"
-    if uninstall and not path.is_file():
-        return [path]
-    data = _load_json(path)
-    data.setdefault("version", 1)
-    hooks = data.setdefault("hooks", {})
-    for event, phase in (("preToolUse", "pre"), ("postToolUse", "post")):
-        entries = _strip_managed(list(hooks.get(event, [])), prefix)
-        if not uninstall:
-            entry: dict[str, Any] = {
-                "command": _guard_command(prefix, phase, "cursor"),
-                "timeout": 15,
-            }
-            if phase == "pre":
-                entry["failClosed"] = True
-            entries.append(entry)
-        hooks[event] = entries
-    _write_json(path, data, dry_run)
-    return [path]
-
-
-def _mantis_copilot(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    path = home / ".copilot" / "hooks" / "mantis-guard.json"
-    if uninstall:
-        if not path.is_file():
-            return [path]
-        data = _load_json(path)
-        hooks = data.setdefault("hooks", {})
-        for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
-            hooks[event] = _strip_managed(list(hooks.get(event, [])), prefix)
-        _write_json(path, data, dry_run)
-        return [path]
-    data: dict[str, Any] = {"version": 1, "hooks": {"PreToolUse": [], "PostToolUse": []}}
-    for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post")):
-        data["hooks"][event].append(
-            {
-                "type": "command",
-                "bash": _guard_command(prefix, phase, "copilot"),
-                "timeoutSec": 15,
-            }
-        )
-    _write_json(path, data, dry_run)
-    return [path]
-
-
-def _mantis_gemini(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    plugin_dir = home / ".gemini" / "config" / "plugins" / "mantis-guard"
-    hooks_path = plugin_dir / "hooks.json"
-    plugin_path = plugin_dir / "plugin.json"
-    if uninstall:
-        if dry_run:
-            _log(f"[dry-run] remover {hooks_path} e {plugin_path}")
-            return [hooks_path, plugin_path]
-        if hooks_path.is_file():
-            hooks_path.unlink()
-        if plugin_path.is_file():
-            plugin_path.unlink()
-        if plugin_dir.is_dir() and not any(plugin_dir.iterdir()):
-            plugin_dir.rmdir()
-        return [hooks_path, plugin_path]
-    hooks = {
-        "mantis-guard": {
-            "enabled": True,
-            "PreToolUse": [
-                {
-                    "matcher": "write_file|edit_file|run_command",
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": _guard_command(prefix, "pre", "stderr"),
-                            "timeout": 15,
-                        }
-                    ],
-                }
-            ],
-            "PostToolUse": [
-                {
-                    "matcher": "write_file|edit_file",
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": _guard_command(prefix, "post", "stderr"),
-                            "timeout": 15,
-                        }
-                    ],
-                }
-            ],
-        }
-    }
-    plugin = {
-        "name": "mantis-guard",
-        "version": "1.1.0",
-        "description": "Guardrail MANTIS fail-closed de nomes, lint e formato para Python e TypeScript.",
-    }
-    _write_json(hooks_path, hooks, dry_run)
-    _write_json(plugin_path, plugin, dry_run)
-    return [hooks_path, plugin_path]
-
-
-def _mantis_antigravity(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    path = home / ".gemini" / "config" / "hooks.json"
-    if uninstall and not path.is_file():
-        return [path]
-    if path.is_symlink() or path.parent.resolve() != path.parent:
-        raise ValueError("hooks do Antigravity em caminho indireto; configuração preservada")
-    data = _load_json(path)
-    key = "agent-code-toolkit-mantis"
-    events = {
-        event: [{
-            "matcher": "run_command|write_file|edit_file",
-            "hooks": [{
-                "type": "command",
-                "command": _guard_command(prefix, phase, "antigravity"),
-                "timeout": 15,
-            }],
-        }]
-        for event, phase in (("PreToolUse", "pre"), ("PostToolUse", "post"))
-    }
-    if key in data and data[key] != events:
-        raise ValueError("grupo MANTIS do Antigravity já existe com outra configuração; arquivo preservado")
-    if uninstall:
-        data.pop(key, None)
-    else:
-        data[key] = events
-    _write_json(path, data, dry_run)
-    return [path]
-
-
-def _mantis_opencode(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    config_path = home / ".config" / "opencode" / "opencode.json"
-    plugin_path = prefix / "share" / "agent-code-toolkit" / "opencode" / "mantis-guard-plugin.js"
-    if uninstall and not config_path.is_file():
-        if plugin_path.is_file() and not dry_run:
-            plugin_path.unlink()
-        return [config_path, plugin_path]
-    data = _load_json(config_path)
-    _remove_opencode_plugin(data, "mantis-guard-plugin.js")
-    if not uninstall:
-        template = Path(__file__).resolve().parent / "assets" / "opencode" / "mantis-guard-plugin.js"
-        source = template.read_text(encoding="utf-8") if template.is_file() else ""
-        rendered = source.replace("__MANTIS_BIN__", str(prefix / "bin" / "mantis-guard"))
-        _write_text(plugin_path, rendered, dry_run)
-        plugins = data.get("plugin")
-        if not isinstance(plugins, list):
-            plugins = []
-        plugins.append(f"file://{plugin_path}")
-        data["plugin"] = plugins
-    _write_json(config_path, data, dry_run)
-    if uninstall and plugin_path.is_file() and not dry_run:
-        plugin_path.unlink()
-    return [config_path, plugin_path]
-
-
-MANTIS_HANDLERS = {
-    "antigravity": _mantis_antigravity,
-    "claude": _mantis_claude,
-    "codex": _mantis_codex,
-    "cursor": _mantis_cursor,
-    "copilot": _mantis_copilot,
-    "gemini": _mantis_gemini,
-    "opencode": _mantis_opencode,
-}
-
-RULES_FILES = {
-    "antigravity": (".gemini", "GEMINI.md"),
-    "claude": (".claude", "CLAUDE.md"),
-    "codex": (".codex", "AGENTS.md"),
-    "opencode": (".config/opencode", "AGENTS.md"),
-    "copilot": (".copilot", "copilot-instructions.md"),
-    "gemini": (".gemini", "GEMINI.md"),
-}
+MANTIS_HANDLERS = {"codex": _mantis_codex}
+RULES_FILES = {"codex": (".codex", "AGENTS.md")}
 
 
 def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    if engine == "cursor":
-        path = home / ".cursor" / "rules" / "agent-code-toolkit.mdc"
-        if uninstall:
-            if path.is_file():
-                if dry_run:
-                    _log(f"[dry-run] remover {path}")
-                else:
-                    path.unlink()
-            return [path]
-        body = (
-            "---\n"
-            "description: Toolkit de codigo dos agentes (similaridade, MANTIS, memoria)\n"
-            "alwaysApply: true\n"
-            "---\n\n" + RULES_BODY + "\n"
-        )
-        _write_text(path, body, dry_run)
-        return [path]
-    directory, filename = RULES_FILES[engine]
-    path = (_codex_home(home) if engine == "codex" else home / directory) / filename
+    _, filename = RULES_FILES[engine]
+    path = _codex_home(home) / filename
     if uninstall:
         _remove_text_block(path, dry_run)
     else:
         body = RULES_BODY
-        if engine == "codex" and _codex_restricted(
-            home, prefix, _load_json(path.with_name("hooks.json")).get("hooks", {})
-        ):
+        if _codex_restricted(prefix, _load_json(path.with_name("hooks.json")).get("hooks", {})):
             doctor = shlex.quote(str(prefix / "bin/toolkit-doctor"))
             body = body.replace(END_MARKER, (
-                "- O shell desta sessão permite consultas Git e systemd e "
+                "- O shell desta sessão permite consultas Git de leitura e "
                 "`rg -F -- 'texto' README.md` em arquivos explícitos de documentação ou logs.\n"
-                "- Na sessão Orca gerenciada, execute o diagnóstico instalado sem argumentos.\n\n"
+                "- Na sessão restrita na VPS, execute o diagnóstico instalado sem argumentos.\n\n"
                 "```sh\n" + doctor + "\n```\n\n"
-                "- Copie o caminho literal da CLI informado pelo diagnóstico e acrescente uma consulta "
-                "permitida. Use "
-                "`status`, `worktree ps`, `agent list`, `repo list`, "
-                "`orchestration run-current` ou `skills get <id>`, com `--json` opcional. "
-                "Se a consulta estiver indisponível, encaminhe o diagnóstico ao operador.\n"
                 "- Para validar um diretório, mantenha o repositório solicitado e siga o resultado de "
-                "`toolkit-doctor --workspace` mesmo quando `repo list` estiver vazio.\n\n"
+                "`toolkit-doctor --workspace`.\n\n"
                 "```sh\n" + doctor + " --workspace organização/repo --path diretório-relativo\n```\n\n"
                 "- Use o slug canônico informado. Se o resultado passar, responda «validado, sem alterações necessárias». "
                 "Se houver infrações, informe os caminhos e oriente a retomada em uma sessão aberta no checkout autorizado, "
@@ -678,7 +416,7 @@ def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_ru
                 "slug canônico e o caminho solicitado, e oriente: confira o caminho relativo dentro do checkout "
                 "localizado, sem pedir outra sessão. Se a identidade for ambígua, peça o slug correto.\n"
                 "- Use um terminal administrativo independente, conectado via SSH, para executar "
-                "testes, fazer alterações Git e administrar o serviço.\n"
+                "testes, fazer alterações Git e administrar o ambiente.\n"
                 + END_MARKER
             ))
         _upsert_text_block(path, body, dry_run)
@@ -686,81 +424,16 @@ def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_ru
 
 
 # --------------------------------------------------------------------------
-# MCP por motor
+# MCP para Codex
 # --------------------------------------------------------------------------
 
 
-def _mcp_entries(home: Path, engine: str, prefix: Path) -> dict[str, dict[str, Any]]:
-    context = "copilot-cli" if engine == "copilot" else "agent"
+def _mcp_entries(prefix: Path) -> dict[str, dict[str, Any]]:
     entries = {}
     for name in ("ast-grep", "serena"):
-        command, args = external_command(name, prefix, context, installed=True)
+        command, args = external_command(name, prefix, "agent", installed=True)
         entries[name] = {"command": command, "args": args}
     return entries
-
-
-def _mcp_json_servers(
-    path: Path, entries: dict[str, dict[str, Any]], prefix: Path, uninstall: bool, dry_run: bool
-) -> list[Path]:
-    if uninstall and not path.is_file():
-        return [path]
-    data = _load_json(path)
-    servers = data.setdefault("mcpServers", {})
-    for name in entries:
-        servers.pop(name, None)
-    if not uninstall:
-        servers.update(entries)
-    _write_json(path, data, dry_run)
-    return [path]
-
-
-def _mcp_opencode(
-    path: Path, entries: dict[str, dict[str, Any]], prefix: Path, uninstall: bool, dry_run: bool
-) -> list[Path]:
-    if uninstall and not path.is_file():
-        return [path]
-    data = _load_json(path)
-    mcp = data.setdefault("mcp", {})
-    nested = isinstance(mcp.get("servers"), dict)
-    target = mcp["servers"] if nested else mcp
-    for name in entries:
-        target.pop(name, None)
-    if not uninstall:
-        for name, entry in entries.items():
-            item: dict[str, Any] = {
-                "type": "local",
-                "command": [entry["command"], *entry["args"]],
-                "enabled": True,
-            }
-            if "env" in entry:
-                item["environment"] = entry["env"]
-            target[name] = item
-    _write_json(path, data, dry_run)
-    return [path]
-
-
-def _mcp_copilot(
-    path: Path, entries: dict[str, dict[str, Any]], prefix: Path, uninstall: bool, dry_run: bool
-) -> list[Path]:
-    if uninstall and not path.is_file():
-        return [path]
-    data = _load_json(path)
-    servers = data.setdefault("mcpServers", {})
-    for name in entries:
-        servers.pop(name, None)
-    if not uninstall:
-        for name, entry in entries.items():
-            item: dict[str, Any] = {
-                "type": "local",
-                "command": entry["command"],
-                "args": list(entry["args"]),
-                "tools": ["*"],
-            }
-            if "env" in entry:
-                item["env"] = entry["env"]
-            servers[name] = item
-    _write_json(path, data, dry_run)
-    return [path]
 
 
 def _toml_string(value: str) -> str:
@@ -768,7 +441,7 @@ def _toml_string(value: str) -> str:
 
 
 def _mcp_codex(
-    path: Path, entries: dict[str, dict[str, Any]], prefix: Path, uninstall: bool, dry_run: bool
+    path: Path, entries: dict[str, dict[str, Any]], uninstall: bool, dry_run: bool
 ) -> list[Path]:
     if uninstall and not path.is_file():
         return [path]
@@ -825,25 +498,9 @@ def _mcp_codex(
     return [path]
 
 
-def _render_mcp(engine: str, home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
-    entries = _mcp_entries(home, engine, prefix)
-    if engine == "claude":
-        return _mcp_json_servers(home / ".claude.json", entries, prefix, uninstall, dry_run)
-    if engine == "cursor":
-        return _mcp_json_servers(home / ".cursor" / "mcp.json", entries, prefix, uninstall, dry_run)
-    if engine == "gemini":
-        return _mcp_json_servers(home / ".gemini" / "settings.json", entries, prefix, uninstall, dry_run)
-    if engine == "antigravity":
-        return _mcp_json_servers(home / ".gemini" / "config" / "mcp_config.json", entries, prefix, uninstall, dry_run)
-    if engine == "copilot":
-        return _mcp_copilot(
-            home / ".copilot" / "mcp-config.json", entries, prefix, uninstall, dry_run
-        )
-    if engine == "opencode":
-        return _mcp_opencode(
-            home / ".config" / "opencode" / "opencode.json", entries, prefix, uninstall, dry_run
-        )
-    return _mcp_codex(_codex_home(home) / "config.toml", entries, prefix, uninstall, dry_run)
+def _render_mcp(home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
+    entries = _mcp_entries(prefix)
+    return _mcp_codex(_codex_home(home) / "config.toml", entries, uninstall, dry_run)
 
 
 def _record_state(
@@ -871,8 +528,8 @@ def _record_state(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Renderiza configuracao do agent-code-toolkit.")
-    parser.add_argument("--engine", required=True, choices=sorted(MANTIS_HANDLERS))
+    parser = argparse.ArgumentParser(description="Renderiza configuracao do agent-code-toolkit para o Codex.")
+    parser.add_argument("--engine", default="codex", choices=sorted(MANTIS_HANDLERS))
     parser.add_argument("--mode", choices=("mantis", "mcp"), default="mantis")
     parser.add_argument("--prefix", required=True)
     parser.add_argument("--home", default=os.environ.get("HOME", ""))
@@ -890,7 +547,7 @@ def main(argv: list[str] | None = None) -> int:
             files = MANTIS_HANDLERS[args.engine](home, prefix, args.uninstall, args.dry_run)
             files += _render_rules(args.engine, home, prefix, args.uninstall, args.dry_run)
         else:
-            files = _render_mcp(args.engine, home, prefix, args.uninstall, args.dry_run)
+            files = _render_mcp(home, prefix, args.uninstall, args.dry_run)
         _record_state(
             args.engine,
             args.mode,
@@ -911,7 +568,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     action = "removido" if args.uninstall else "configurado"
-    _log(f"[LOG] {args.engine}/{args.mode}: {action} ({len(files)} arquivo(s)). Próximo passo: confira o plano e o registro do agente.")
+    _log(f"[LOG] {args.engine}/{args.mode}: {action} ({len(files)} arquivo(s)). Próximo passo: confira o plano e o registro do Codex.")
     return 0
 
 

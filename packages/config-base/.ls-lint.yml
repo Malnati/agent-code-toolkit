@@ -33,7 +33,6 @@ ls:
 
 ignore:
   - .git
-  - .cursor
   - .rules
   - .serena
   - .report

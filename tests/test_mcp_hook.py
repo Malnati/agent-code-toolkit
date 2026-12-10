@@ -1,4 +1,4 @@
-"""Testes dos contratos do hook sem executar ferramentas do agente."""
+"""Testes dos contratos do hook para o Codex sem executar ferramentas do agente."""
 import hashlib
 import json
 import os
@@ -14,19 +14,19 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "packages/mantis-guard/hook/mantis_repo_guard.py"
-RENDER = ROOT / "install/render_config.py"
 
 
 class HookTests(unittest.TestCase):
-    def invoke(self, command, engine="codex"):
+    def invoke(self, command):
         with tempfile.TemporaryDirectory() as tmp:
-            if engine == "antigravity":
-                payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}}
-            else:
-                payload = {"tool_name": "Bash", "tool_input": {"command": command}}
-            payload.update(cwd=tmp, lastUserInput="SECRET_FIXTURE")
+            payload = {
+                "tool_name": "Bash",
+                "tool_input": {"command": command},
+                "cwd": tmp,
+                "lastUserInput": "SECRET_FIXTURE",
+            }
             return subprocess.run(
-                [sys.executable, "-B", str(GUARD), "--format", engine],
+                [sys.executable, "-B", str(GUARD), "--format", "codex"],
                 input=json.dumps(payload), capture_output=True, text=True, check=False,
             )
 
@@ -54,16 +54,12 @@ class HookTests(unittest.TestCase):
                 self.assertIn("Próximo passo:", denial["permissionDecisionReason"])
                 self.assertNotIn("SECRET_FIXTURE", result.stdout + result.stderr)
 
-    def test_antigravity_allows_with_native_protocol(self):
-        self.assertEqual(json.loads(self.invoke("npm test", "antigravity").stdout), {"decision": "allow"})
-
-    def test_antigravity_malformed_and_structural_requests_denied(self):
-        for command in ("sg -p SECRET_FIXTURE", None, "rg 'unclosed"):
-            with self.subTest(command=command):
-                result = self.invoke(command, "antigravity")
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(json.loads(result.stdout)["decision"], "deny")
-                self.assertNotIn("SECRET_FIXTURE", result.stdout + result.stderr)
+    def test_unsupported_format_is_rejected(self):
+        result = subprocess.run(
+            [sys.executable, "-B", str(GUARD), "--format", "unsupported"],
+            input="{}", capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
 
 
 class RestrictedHookTests(unittest.TestCase):
@@ -78,11 +74,6 @@ class RestrictedHookTests(unittest.TestCase):
         (self.work / "example.py").write_text("pass", encoding="utf-8")
         (self.work / "alias.md").symlink_to("example.py")
         (self.work / "alias.py").symlink_to("notes.md")
-        self.cli = self.prefix / "bin/orca-ide"
-        self.cli.parent.mkdir(parents=True)
-        self.cli.touch(mode=0o700)
-        self.gnome = self.home / "orca"
-        self.gnome.touch(mode=0o700)
         self.config = self.home / "config.toml"
         with patch.object(sys, "path", [str(GUARD.parent), *sys.path]):
             self.guard = runpy.run_path(str(GUARD))
@@ -94,8 +85,6 @@ class RestrictedHookTests(unittest.TestCase):
             patch.dict(os.environ, {"CODEX_HOME": str(self.home), **env}, clear=True),
             patch("shutil.which", side_effect=lambda name, **kwargs: {
                 "grep": "/usr/bin/grep", "rg": "/usr/bin/rg",
-                "orca-ide": str(self.cli), str(self.cli): str(self.cli),
-                "orca": str(self.gnome), str(self.gnome): str(self.gnome),
             }.get(name)),
             patch("pathlib.Path.resolve", autospec=True, side_effect=Path.resolve) as resolution,
             patch("sys.stdin", StringIO(json.dumps(payload))),
@@ -155,6 +144,7 @@ class RestrictedHookTests(unittest.TestCase):
             ("rg -n PRIVATE_FIXTURE example.py", "arquivos textuais"),
             ("find . -name PRIVATE_FIXTURE", "Serena"),
             ("tool-PRIVATE_FIXTURE --x", "comando não reconhecido"),
+            ("systemctl --user status example.service", "comando não reconhecido"),
         ):
             with self.subTest(command=command):
                 self.assertNotIn("Exemplo", self.invoke(command, tool))
@@ -232,72 +222,8 @@ class RestrictedHookTests(unittest.TestCase):
                 self.assertNotIn("scan_python_", explanation)
                 self.assertNotIn("Exemplo", explanation)
 
-    def test_orca_queries_and_denials(self):
-        for query in ("status", "worktree ps", "agent list", "repo list",
-                      "orchestration run-current", "skills get orca-cli"):
-            for flag in ("", " --json"):
-                self.invoke(f"orca-ide {query}{flag}")
-        self.invoke("orca-ide status", ORCA_CLI_COMMAND=str(self.cli))
-        self.invoke(f"{self.cli} status", ORCA_CLI_COMMAND=str(self.cli))
-        self.invoke("$ORCA_CLI_COMMAND status", "Próximo passo:", ORCA_CLI_COMMAND=str(self.cli))
-        for command in ("orca-ide worktree remove PRIVATE_FIXTURE", "orca-ide --env test status",
-                        "orca-ide status --json --json", "orca-ide --json status", "orca status",
-                        "orca-ide orchestration status", "orca-ide orchestration run-current --full",
-                        "orca-ide skills get --help", "orca-ide skills get orca-cli --full",
-                        "orca-ide skills get ../orca-cli", "orca-ide repo list extra"):
-            with self.subTest(command=command):
-                self.invoke(command, "Orca")
-        self.invoke("orca-ide status", "Orca", ORCA_CLI_COMMAND="missing")
-        self.invoke("orca status", "Orca", ORCA_CLI_COMMAND="orca")
-        self.cli.unlink()
-        self.cli.symlink_to(self.gnome)
-        self.invoke("orca-ide status", "Orca")
-
     def test_post_hook_does_not_route_restricted_shell(self):
         self.invoke("sg -p PRIVATE_FIXTURE", phase="post")
-
-
-class AntigravityInstallerTests(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.home = Path(self.temp.name)
-        self.path = self.home / ".gemini/config/hooks.json"
-        self.path.parent.mkdir(parents=True)
-
-    def render(self, *flags):
-        with patch.dict("os.environ", {"HOME": str(self.home)}):
-            return subprocess.run(
-                [sys.executable, "-B", str(RENDER), "--engine", "antigravity",
-                 "--prefix", str(self.home / "prefix"), "--home", str(self.home), *flags],
-                capture_output=True, text=True, check=False,
-            )
-
-    def test_merge_idempotence_then_uninstall(self):
-        old = {"existing": {"enabled": False}}
-        self.path.write_text(json.dumps(old))
-        for _ in range(2):
-            self.assertEqual(self.render().returncode, 0)
-        body = json.loads(self.path.read_text())
-        self.assertEqual(body["existing"], old["existing"])
-        hook = body["agent-code-toolkit-mantis"]["PreToolUse"][0]["hooks"][0]["command"]
-        self.assertIn("--format antigravity", hook)
-        self.assertEqual(self.render("--uninstall").returncode, 0)
-        self.assertEqual(json.loads(self.path.read_text()), old)
-
-    def test_rejects_invalid_config_or_foreign_group_without_writes(self):
-        for raw in ("[bad", '{"agent-code-toolkit-mantis":{"enabled":false}}'):
-            with self.subTest(raw=raw):
-                self.path.write_text(raw)
-                result = self.render()
-                self.assertEqual(result.returncode, 2)
-                self.assertNotIn("Traceback", result.stderr)
-                self.assertIn("Próximo passo:", result.stderr)
-                self.assertEqual(self.path.read_text(), raw)
-
-    def test_dry_run_does_not_write(self):
-        self.assertEqual(self.render("--dry-run").returncode, 0)
-        self.assertFalse(self.path.exists())
 
 
 if __name__ == "__main__":

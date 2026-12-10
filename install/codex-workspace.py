@@ -1,4 +1,4 @@
-"""Manage the Codex/Orca workspace root and check a directory without editing it."""
+"""Manage the Codex workspace root and check a directory without editing it."""
 
 
 from __future__ import annotations

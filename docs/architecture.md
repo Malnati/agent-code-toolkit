@@ -1,9 +1,5 @@
 # Arquitetura
 
-A arquitetura abaixo descreve o toolkit, não o serviço Orca do host pareado;
-consulte o [registro de proveniência W1](w1-orca-intake.md) para identificar
-o artefato instalado do host.
-
 `agent-code-toolkit` contem e mantem os componentes proprios sob MIT.
 
 ```text

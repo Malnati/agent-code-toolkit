@@ -1,9 +1,5 @@
 # Fontes dos componentes
 
-As fontes listadas abaixo são dos componentes do toolkit; a fonte autorizada
-do build instalado no host Orca pareado deve constar no
-[registro de proveniência W1](w1-orca-intake.md).
-
 Este repositorio e a fonte canonica do codigo proprio sob MIT.
 
 | Componente | Fonte relativa |

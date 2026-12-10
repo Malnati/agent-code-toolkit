@@ -185,16 +185,16 @@ class RestrictedSetupTests(unittest.TestCase):
                     self.assertFalse(agents.exists())
                 subprocess.run(cmd, capture_output=True, check=True)
                 before = agents.read_bytes()
-                self.assertIn(b"<!-- BEGIN MANTIS-CODEX-ORCA -->", before)
+                self.assertIn(b"<!-- BEGIN MANTIS-CODEX -->", before)
                 self.assertIn(b"scan_python_file", before)
                 subprocess.run(cmd, capture_output=True, check=True)
                 self.assertEqual(agents.read_bytes(), before)
                 if profile == "adapt-existing":
                     self.assertTrue(before.startswith(b"# Human instructions\r\nKeep this.\r\n"))
-                agents.write_bytes(before + b"<!-- END MANTIS-CODEX-ORCA -->\n")
+                agents.write_bytes(before + b"<!-- END MANTIS-CODEX -->\n")
                 result = subprocess.run(cmd, capture_output=True, check=False)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(agents.read_bytes(), before + b"<!-- END MANTIS-CODEX-ORCA -->\n")
+                self.assertEqual(agents.read_bytes(), before + b"<!-- END MANTIS-CODEX -->\n")
 
     def test_native_rules_refuse_conflicting_files_and_symlinked_rules(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -203,7 +203,7 @@ class RestrictedSetupTests(unittest.TestCase):
             with patch.object(sys, "path", [str(RENDER.parent), *sys.path]):
                 render = runpy.run_path(str(RENDER))
             with (
-                patch.dict(os.environ, {"CODEX_HOME": str(codex), "CODEX_ORCA_PROFILE": "1"}, clear=True),
+                patch.dict(os.environ, {"CODEX_HOME": str(codex), "CODEX_RESTRICTED_PROFILE": "1"}, clear=True),
                 patch("sys.platform", "linux"),
                 patch("builtins.print"),
             ):
@@ -233,7 +233,7 @@ class RestrictedSetupTests(unittest.TestCase):
             for dedicated, restricted in ((False, False), (False, True), (True, True)):
                 codex = home / (".codex-mantis" if dedicated else ".codex")
                 with (
-                    patch.dict(os.environ, {"CODEX_HOME": str(codex), "CODEX_ORCA_PROFILE": str(int(restricted))},
+                    patch.dict(os.environ, {"CODEX_HOME": str(codex), "CODEX_RESTRICTED_PROFILE": str(int(restricted))},
                                clear=True),
                     patch("sys.platform", "linux"),
                 ):
