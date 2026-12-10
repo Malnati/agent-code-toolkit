@@ -24,15 +24,15 @@ fi
 
 for option do
     case "$option" in
-        --deployment | --codex-orca-user)
+        --deployment | --codex-vps-user)
             . "$SCRIPT_DIR/lib/common.sh"
             . "$SCRIPT_DIR/pins.sh"
-            . "$SCRIPT_DIR/lib/codex-orca.sh"
-            if [ "${1-}" = --codex-orca-user ]; then
+            . "$SCRIPT_DIR/lib/codex-vps.sh"
+            if [ "${1-}" = --codex-vps-user ]; then
                 shift
-                codex_orca_as_user "$@"
+                codex_vps_as_user "$@"
             else
-                codex_orca "$@"
+                codex_vps "$@"
             fi
             exit
             ;;
@@ -115,13 +115,13 @@ Comandos:
 Opcoes:
   --prefix DIR        Prefixo de instalacao (padrao: ~/.local). Sem sudo.
   --profile NOME      minimal (padrao) ou full.
-  --agents LISTA      Lista CSV: claude,codex,opencode,cursor,copilot,antigravity.
-  --deployment codex-orca --target-user USUARIO
-                      Ubuntu headless com Codex e Orca. Veja docs/install.md.
+  --agents LISTA      Lista CSV suportada: codex (padrao: codex).
+  --deployment codex-vps --target-user USUARIO
+                      Ubuntu headless com Codex. Veja docs/install.md.
   --workspace-root DIR
-                      Raiz absoluta dos checkouts para install e upgrade codex-orca.
+                      Raiz absoluta dos checkouts para install e upgrade codex-vps.
   --repo DIR --template python|typescript
-                      Adesão de checkout ao MANTIS no deployment codex-orca.
+                      Adesão de checkout ao MANTIS no deployment codex-vps.
   --approve-deps SHA  Aplica o plano de dependências MCP revisado.
   --dry-run           Mostra o que seria feito, sem escrever.
   --yes, -y           Nao pede confirmacao.
@@ -256,10 +256,7 @@ cmd_install() {
         return 0
     fi
     python3 -B "$REPO_ROOT/install/verify.py" --prefix "$PREFIX"
-    if [ "${TOOLKIT_DEFER_ORCA_SERVICE:-0}" != 1 ]; then
-        configure_orca_systemd_path
-    fi
-    log "Proximo passo: reinicie os agentes para carregar hooks/MCP; rode install/install.sh doctor."
+    log "Proximo passo: reinicie o Codex para carregar hooks/MCP; rode install/install.sh doctor."
 }
 
 cmd_upgrade() {

@@ -42,24 +42,6 @@ Use o executável da venv diretamente para impedir que o cliente tente instalar
 dependências ao iniciar o servidor. Substitua os caminhos abaixo pelos caminhos
 absolutos da sua instalação.
 
-Para Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`) e Gemini CLI
-(`.gemini/settings.json`), use um bloco `mcpServers` como este:
-
-```json
-{
-  "mcpServers": {
-    "mcp-python-security": {
-      "command": "/checkout/packages/mcp-python-security/.venv/bin/mcp-python-security",
-      "env": {
-        "ALLOWED_WORKSPACE_DIR": "/workspace/projeto",
-        "PYTHON_SECURITY_TOOL_DIR": "/opt/security/bin",
-        "OFFLINE_CACHE_DIR": "/opt/security/trivy-cache"
-      }
-    }
-  }
-}
-```
-
 Para Codex, adicione a `config.toml`:
 
 ```toml
@@ -70,24 +52,6 @@ command = "/checkout/packages/mcp-python-security/.venv/bin/mcp-python-security"
 ALLOWED_WORKSPACE_DIR = "/workspace/projeto"
 PYTHON_SECURITY_TOOL_DIR = "/opt/security/bin"
 OFFLINE_CACHE_DIR = "/opt/security/trivy-cache"
-```
-
-Para OpenCode, adicione a `opencode.json`:
-
-```json
-{
-  "mcp": {
-    "mcp-python-security": {
-      "type": "local",
-      "command": ["/checkout/packages/mcp-python-security/.venv/bin/mcp-python-security"],
-      "environment": {
-        "ALLOWED_WORKSPACE_DIR": "/workspace/projeto",
-        "PYTHON_SECURITY_TOOL_DIR": "/opt/security/bin",
-        "OFFLINE_CACHE_DIR": "/opt/security/trivy-cache"
-      }
-    }
-  }
-}
 ```
 
 ## Uso

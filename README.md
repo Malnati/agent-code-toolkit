@@ -1,46 +1,48 @@
 # agent-code-toolkit
 
-Toolkit aberto e portavel para maquinas que rodam agentes de codigo. Empacota
-quatro capacidades que antes viviam espalhadas em `~/.codex`, `~/.claude`,
-`~/.cursor`, `~/.config/opencode`, `~/.gemini`, `~/.copilot`, `~/.local` e
-`~/bin`:
+Toolkit aberto e portável para máquinas macOS e servidores Ubuntu que rodam o
+Codex. Centraliza em `~/.codex` e `~/.local` quatro capacidades:
 
 1. **Similaridade estrutural** — analisadores deterministas de AST para Python
-   (Tree-sitter) e TypeScript/TSX (Compiler API), com relatorios de duplicidade.
+   (Tree-sitter) e TypeScript/TSX (Compiler API), com relatórios de duplicidade.
 2. **MANTIS** — guardrail fail-closed de nomes, lint e formato para Python e
-   TypeScript, com templates de repositorio e inicializador.
-3. **MCP estrutural** — `ast-grep` e `serena` registrados por motor.
-4. **Segurança Python offline** — MCP stdio para SAST, detecção de segredos e auditoria de dependências com banco local.
+   TypeScript, com templates de repositório e inicializador.
+3. **MCP estrutural** — `ast-grep` e `serena` registrados para o Codex.
+4. **Segurança Python offline** — MCP stdio para SAST, detecção de segredos e
+   auditoria de dependências com banco local.
 
-Este repositorio e a fonte dos componentes proprios, publicados sob [MIT](LICENSE).
-Dependencias externas conservam suas licencas; veja [avisos de terceiros](THIRD_PARTY_NOTICES.md).
-A instalacao e o inventario funcionam sem outros clones.
+Este repositório é a fonte dos componentes próprios, publicados sob
+[MIT](LICENSE). Dependências externas conservam suas licenças; veja
+[avisos de terceiros](THIRD_PARTY_NOTICES.md). A instalação e o inventário
+funcionam sem outros clones.
 
-## Instalacao rapida
+## Instalação rápida
 
-Pre-requisitos: Python 3.12+, Node.js 22.18+, npm, `curl`, `tar`, `unzip` e
+Pré-requisitos: Python 3.12+, Node.js 22.18+, npm, `curl`, `tar`, `unzip` e
 [uv](https://docs.astral.sh/uv/). Sem `sudo`.
 
 ```sh
 git clone https://github.com/Malnati/agent-code-toolkit.git
 cd agent-code-toolkit
 sh install/install.sh check --profile minimal
-sh install/install.sh install --profile full --agents claude,codex,opencode,cursor,copilot,antigravity --yes
+sh install/install.sh install --profile full --agents codex --yes
 sh install/install.sh doctor
 sh install/install.sh mcp list
 ```
 
 Perfis:
 
-| Perfil | Conteudo |
+| Perfil | Conteúdo |
 | --- | --- |
 | `minimal` | Similaridade Python/TS, MANTIS Python/TS, `ls-lint`, `ast-grep`, `ruff`, `basedpyright` |
 | `full` | `minimal` + MCP `ast-grep` e `serena` |
 
-Comandos: `check`, `install`, `doctor`, `upgrade`, `uninstall`. Opcoes
-principais: `--prefix`, `--profile`, `--agents`, `--dry-run`, `--yes`.
+Comandos: `check`, `install`, `doctor`, `upgrade`, `uninstall`. Opções
+principais: `--prefix`, `--profile`, `--agents codex`, `--dry-run`, `--yes`.
+Para servidores Ubuntu headless com Codex na VPS, use `--deployment codex-vps`
+(veja [docs/install.md](docs/install.md)).
 
-## Uso diario
+## Uso diário
 
 ```sh
 # duplicidade estrutural
@@ -51,19 +53,20 @@ analyze-similarity --lang ts --target . --output-dir .report/ts-similarity
 mantis-init . --template python
 mantis-init . --template typescript
 
-# bateria de validacao do repositorio atual
+# bateria de validação do repositório atual
 code-check .
 ```
 
-`analyze-similarity` resolve os pacotes no layout de repositorio
+`analyze-similarity` resolve os pacotes no layout de repositório
 (`<repo>/packages`) ou no layout instalado (`<prefix>/lib/agent-code-toolkit`).
 
-## O que e instalado
+## O que é instalado
 
 ```
 ~/.local/
   bin/        analyze-similarity, ast-similarity, ts-ast-similarity,
-              mantis-init, mantis-guard, code-check, ls-lint, ast-grep, ruff...
+              mantis-init, mantis-guard, code-check, toolkit-doctor,
+              ls-lint, ast-grep, ruff...
   lib/agent-code-toolkit/
               similarity-python/, similarity-typescript/, mantis-guard/,
               agent-rules/, config-base/, mcp-python-security/
@@ -71,41 +74,40 @@ code-check .
               manifest/, install/, scripts/, state/
 ```
 
-Configuracao por motor: hooks MANTIS, bloco de regras e (perfil `full`) MCP.
-Ver [docs/agents.md](docs/agents.md).
+Configuração do Codex: hooks MANTIS, bloco de regras em `AGENTS.md` e (perfil
+`full`) MCP em `config.toml`. Ver [docs/agents.md](docs/agents.md).
 
 Veja [entradas, saídas e produtos dos 18 recursos próprios](docs/inventory.md#inventário-funcional-de-mcp)
 e [como registrar apenas os MCPs escolhidos](docs/install.md#instalação-só-de-mcp).
 
 ## Garantias
 
-- Sem `sudo`; prefixo padrao `~/.local`.
+- Sem `sudo` na instalação portátil; prefixo padrão `~/.local`.
 - Escrita idempotente com marcadores e backup datado de cada arquivo alterado.
-- JSON invalido falha fechado; nada e sobrescrito silenciosamente.
-- Downloads externos sao pinados e verificados por SHA-256.
-- `doctor` compara hashes da instalacao e avisa sobre drift da origem canonica
+- JSON/TOML inválido falha fechado; nada é sobrescrito silenciosamente.
+- Downloads externos são pinados e verificados por SHA-256.
+- `doctor` compara hashes da instalação e avisa sobre drift da origem canônica
   sem bloquear.
-- O guard MANTIS so age em repositorios opt-in com `.ls-lint.yml`.
+- O guard MANTIS só age em repositórios opt-in com `.ls-lint.yml`.
 
-## Documentacao
+## Documentação
 
 - [Arquitetura e fluxo](docs/architecture.md)
 - [Verificação offline de releases via MCP](docs/deploy-sec-mcp.md)
-- [Instalacao macOS/Ubuntu](docs/install.md)
-- [Integracao por motor](docs/agents.md)
-- [Entrega do perfil gerenciado Codex/Orca](docs/toolkit-runbook.md)
-- [Inventario e drift](docs/inventory.md)
-- [Pins e atualizacao](docs/pinning.md)
+- [Instalação macOS e Ubuntu VPS](docs/install.md)
+- [Integração com o Codex](docs/agents.md)
+- [Inventário e drift](docs/inventory.md)
+- [Pins e atualização](docs/pinning.md)
 - [Fontes dos componentes](docs/sources.md)
 
-## Validacao
+## Validação
 
 ```sh
 sh tests/run.sh
 sh install/verify.sh
 ```
 
-CI roda a mesma bateria em `ubuntu-latest` e `macos-latest`, com similaridade
+A CI roda a mesma bateria em `ubuntu-latest` e `macos-latest`, com similaridade
 Python habilitada (`RUN_SIMILARITY=1`).
 
 ## Gate offline de releases TypeScript

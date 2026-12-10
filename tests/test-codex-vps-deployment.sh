@@ -1,0 +1,89 @@
+#!/bin/sh
+# Runs as root in the disposable Ubuntu 24.04 CI VM.
+set -eu
+
+work=$1
+fresh=toolkit-fresh
+
+as_user() {
+    user=$1
+    shift
+    runuser -u "$user" -- env HOME="/home/$user" "$@"
+}
+
+plan() {
+    source=$1 action=$2 account=$3
+    shift 3
+    sh "$source/install/install.sh" "$action" --deployment codex-vps --target-user "$account" --dry-run "$@" >"$work/plan"
+    sed -n '/^{/,$p' "$work/plan" | jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))'
+}
+
+apply() {
+    source=$1 action=$2 account=$3
+    shift 3
+    approval=$(plan "$source" "$action" "$account" "$@")
+    sh "$source/install/install.sh" "$action" --deployment codex-vps --target-user "$account" --yes --approve-deps "$approval" "$@"
+}
+
+useradd --create-home "$fresh"
+fresh_home="/home/$fresh"
+prefix="$fresh_home/.local/agent-code-toolkit"
+workspaces="$fresh_home/workspaces"
+checkout="$workspaces/sample-repo"
+as_user "$fresh" mkdir -p "$checkout/docs/team/draft"
+as_user "$fresh" git -C "$checkout" init -q
+as_user "$fresh" git -C "$checkout" remote add origin https://github.com/example-org/sample-repo.git
+as_user "$fresh" sh -c 'printf "ls:\n  .md: kebab-case\n" >"$1/.ls-lint.yml" && touch "$1/docs/team/draft/good-name.md"' sh "$checkout"
+as_user "$fresh" git -C "$checkout" add -- .
+as_user "$fresh" git -C "$checkout" -c user.name=Fixture -c user.email=fixture@example.com commit -qm fixture
+
+plan "$work/current" install "$fresh" --workspace-root "$workspaces"
+grep -F "Raiz de workspaces '$workspaces'" "$work/plan"
+[ ! -e "$prefix" ]
+
+apply "$work/current" install "$fresh" --workspace-root "$workspaces"
+config="$prefix/share/agent-code-toolkit/state/workspace-root"
+[ "$(cat "$config")" = "$workspaces" ]
+[ -f "$fresh_home/.codex/.ls-lint.yml" ]
+[ -f "$fresh_home/.codex/AGENTS.md" ]
+[ -f "$fresh_home/.codex/hooks.json" ]
+[ -f "$fresh_home/.codex/config.toml" ]
+
+apply "$work/current" upgrade "$fresh"
+[ "$(cat "$config")" = "$workspaces" ]
+
+doctor="$prefix/bin/toolkit-doctor"
+index_before=$(sha256sum "$checkout/.git/index")
+as_user "$fresh" "$doctor" --workspace example-orgg/sample-repo --path docs/team/draft >"$work/workspace-doctor"
+grep -F 'candidato example-org/sample-repo' "$work/workspace-doctor"
+grep -F 'validado, sem alterações necessárias' "$work/workspace-doctor"
+[ "$(sha256sum "$checkout/.git/index")" = "$index_before" ]
+[ -z "$(as_user "$fresh" git -C "$checkout" status --porcelain)" ]
+
+as_user "$fresh" touch "$checkout/docs/team/draft/Invalid_Name.md"
+status=0
+as_user "$fresh" "$doctor" --workspace example-org/sample-repo --path docs/team/draft >"$work/workspace-doctor" || status=$?
+[ "$status" = 1 ]
+grep -F 'docs/team/draft/Invalid_Name.md' "$work/workspace-doctor"
+as_user "$fresh" rm "$checkout/docs/team/draft/Invalid_Name.md"
+
+as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/doctor"
+grep -F 'Hooks restritos PreToolUse, PostToolUse e Stop ativos.' "$work/doctor"
+grep -F 'MCP ast-grep pronto.' "$work/doctor"
+grep -F 'MCP serena pronto.' "$work/doctor"
+
+hook() {
+    jq -nc --arg cwd "$fresh_home" --arg cmd "$1" \
+        '{cwd: $cwd, tool_name: "Bash", tool_input: {cmd: $cmd}}' |
+        as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$prefix/bin/mantis-guard" \
+            --phase pre --format codex --restricted-shell "$doctor"
+}
+
+hook "$doctor" | jq -e '. == {}'
+hook "$doctor --workspace example-org/sample-repo --path docs/team/draft" | jq -e '. == {}'
+for blocked in \
+    "$doctor --workspace example-org/sample-repo --path docs/team/draft --extra" \
+    "$doctor --workspace example-org/sample-repo --path docs/team/draft && true" \
+    "systemctl --user status example.service"; do
+    hook "$blocked" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
+done

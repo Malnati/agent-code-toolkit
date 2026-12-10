@@ -1,9 +1,5 @@
 # Verificação offline de releases via MCP
 
-Os controles de release abaixo não provam qual build do Orca está instalado
-no host pareado; essa evidência pertence ao
-[registro de proveniência W1](w1-orca-intake.md).
-
 O pacote [deploy-sec-mcp](../packages/deploy-sec-mcp/) expõe seis ferramentas por
 **stdio**. Não há servidor de terminal, serviço HTTP, execução de comandos
 fornecidos pelo cliente, recursos MCP, acesso ao registro ou socket do Podman

@@ -23,7 +23,7 @@ class WorkspaceTests(unittest.TestCase):
         self.prefix = self.base / "prefix"
         self.workspaces = self.base / "workspaces"
         self.workspaces.mkdir()
-        self.workspace = runpy.run_path(str(ROOT / "install/codex-orca-workspace.py"))
+        self.workspace = runpy.run_path(str(ROOT / "install/codex-workspace.py"))
         self.checkout = self.make_checkout("alias")
         self.target = self.checkout / "docs/team/draft"
         self.target.mkdir(parents=True)
@@ -106,7 +106,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertEqual(self.file.read_text(), "unchanged")
 
-    def test_validation_without_orca_registration_preserves_files_and_index(self):
+    def test_validation_preserves_files_and_index(self):
         for slug, candidate in (("Aneety/framey", False), ("Aneeety/framey", True)):
             with self.subTest(slug=slug):
                 (status, report), command = self.validate(slug)
@@ -148,7 +148,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_restricted_rules_follow_workspace_diagnostic_with_empty_registry(self):
         with patch.object(sys, "path", [str(ROOT / "install"), *sys.path]):
             render = runpy.run_path(str(ROOT / "install/render_config.py"))["_render_rules"]
-        with patch.dict(os.environ, {"CODEX_HOME": "", "CODEX_ORCA_PROFILE": "1"}):
+        with patch.dict(os.environ, {"CODEX_HOME": "", "CODEX_RESTRICTED_PROFILE": "1"}):
             [rules] = render("codex", self.base, self.prefix, False, False)
         instructions = rules.read_text(encoding="utf-8")
         self.assertIn("siga o resultado de `toolkit-doctor --workspace`", instructions)

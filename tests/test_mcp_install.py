@@ -1,26 +1,23 @@
-"""Offline CLI contracts. No agent, scanner, registry, or Podman is started."""
+"""Offline CLI contracts for Codex MCP registration. No agent, scanner, registry, or Podman is started."""
 from __future__ import annotations
 
-import json
 import hashlib
-from argparse import Namespace
+import json
 import os
 import shutil
 import subprocess
 import tempfile
 import tomllib
 import unittest
+from argparse import Namespace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install/install.sh"
-AGENTS = "claude,cursor,codex,antigravity,opencode,copilot"
-REPO_FILES = (".mcp.json", ".cursor/mcp.json", ".codex/config.toml",
-              ".agents/mcp_config.json", "opencode.jsonc")
-USER_FILES = (".claude.json", ".cursor/mcp.json", ".codex/config.toml",
-              ".gemini/config/mcp_config.json", ".config/opencode/opencode.jsonc",
-              ".copilot/mcp-config.json")
+AGENTS = "codex"
+REPO_FILES = (".codex/config.toml",)
+USER_FILES = (".codex/config.toml",)
 
 
 class TestMCPInstall(unittest.TestCase):
@@ -71,6 +68,15 @@ class TestMCPInstall(unittest.TestCase):
         self.assert_refused(self.cli("list", "--servers", "unknown"), "unknown")
         self.assert_refused(self.cli("wrong"), "ERRO")
 
+    def test_unsupported_agents_are_refused(self):
+        for unsupported in ("other", "legacy,codex"):
+            with self.subTest(agents=unsupported):
+                self.assert_refused(
+                    self.cli("install", "--agents", unsupported, "--servers", "ast-grep", "--yes"),
+                    "--agents codex",
+                )
+        self.assertFalse((self.repo / ".codex/config.toml").exists())
+
     def test_documented_inventory_matches_the_catalog(self):
         result = self.cli("list")
         self.assert_success(result)
@@ -111,34 +117,36 @@ install_share
         self.assertEqual(missing.returncode, 1)
 
     def test_repo_refuses_config_link_without_touching_target(self):
-        manual = self.home / "manual.json"
-        manual.write_text('{"mcpServers":{}}')
-        link = self.repo / ".mcp.json"
+        manual = self.home / "manual.toml"
+        manual.write_text('[mcp_servers.manual]\ncommand = "manual"\n')
+        link = self.repo / ".codex/config.toml"
+        link.parent.mkdir(parents=True)
         link.symlink_to(manual)
         self.assert_refused(self.register("install", "--yes"), "simbólico")
-        self.assertEqual(manual.read_text(), '{"mcpServers":{}}')
+        self.assertEqual(manual.read_text(), '[mcp_servers.manual]\ncommand = "manual"\n')
         self.assertFalse(self.prefix.exists())
 
     def test_repo_refuses_a_destination_that_git_is_forced_to_include(self):
-        (self.repo / ".gitignore").write_text("!/.mcp.json\n")
+        (self.repo / ".gitignore").write_text("!/.codex/config.toml\n")
         result = self.register("install", "--yes")
         self.assert_refused(result, "excluído do Git")
-        self.assertFalse((self.repo / ".mcp.json").exists())
+        self.assertFalse((self.repo / ".codex/config.toml").exists())
         self.assertFalse(self.prefix.exists())
 
     def test_read_only_destination_is_not_replaced(self):
-        config = self.repo / ".mcp.json"
-        config.write_text('{"mcpServers":{}}')
+        config = self.repo / ".codex/config.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('[mcp_servers.manual]\ncommand = "manual"\n')
         config.chmod(0o400)
         self.assert_refused(self.register("install", "--yes"), "protegido")
-        self.assertEqual(config.read_text(), '{"mcpServers":{}}')
+        self.assertEqual(config.read_text(), '[mcp_servers.manual]\ncommand = "manual"\n')
         self.assertFalse(self.prefix.exists())
 
     def test_repo_lifecycle(self):
         self.assert_success(self.register("install", "--yes"))
         files = [self.repo / rel for rel in REPO_FILES]
         self.assertTrue(all(path.is_file() for path in files))
-        self.assertIn("ast-grep", tomllib.loads(files[2].read_text())["mcp_servers"])
+        self.assertIn("ast-grep", tomllib.loads(files[0].read_text())["mcp_servers"])
         for rel in REPO_FILES:
             self.assertEqual(subprocess.run(["git", "-C", str(self.repo), "check-ignore", rel],
                                             capture_output=True).returncode, 0)
@@ -160,9 +168,9 @@ install_share
         self.assertNotEqual(plan["sha256"], json.loads(self.register(
             "install", "--dry-run", "--json", "--scope", "user").stdout)["sha256"])
         self.assertNotEqual(plan["sha256"], json.loads(self.cli(
-            "install", "--dry-run", "--json", "--agents", "cursor", "--servers", "ast-grep").stdout)["sha256"])
+            "install", "--dry-run", "--json", "--agents", "codex", "--servers", "ast-grep").stdout)["sha256"])
         self.assertFalse(self.prefix.exists())
-        self.assertFalse((self.repo / ".mcp.json").exists())
+        self.assertFalse((self.repo / ".codex/config.toml").exists())
         self.assert_refused(self.register("install", "--dry-run", "--approve-deps", plan["sha256"]), "incompatíveis")
         self.assert_refused(self.register("uninstall", "--yes", "--approve-deps", plan["sha256"]), "incompatíveis")
 
@@ -174,18 +182,17 @@ install_share
                                           "--approve-deps", digest), "SHA-256")
         self.assert_refused(self.register("install", "--approve-deps", digest), "--yes")
         self.assertFalse(self.prefix.exists())
-        self.assertFalse((self.repo / ".mcp.json").exists())
+        self.assertFalse((self.repo / ".codex/config.toml").exists())
 
     def test_approval_calls_provision_before_registration_and_never_on_conflict(self):
         from install import mcp_install
-        opts = ["--agents", "cursor", "--servers", "ast-grep", "--prefix", str(self.prefix),
+        opts = ["--agents", "codex", "--servers", "ast-grep", "--prefix", str(self.prefix),
                 "--repo", str(self.repo)]
-        goal = self.repo / ".cursor/mcp.json"
+        goal = self.repo / ".codex/config.toml"
         digest = json.loads(self.cli("install", *opts[:4], "--dry-run", "--json").stdout)["sha256"]
         with patch.object(mcp_install, "provision_dependencies") as provision:
-            link = self.repo / ".cursor"
-            link.mkdir()
-            goal.write_text("{not valid JSON}")
+            goal.parent.mkdir()
+            goal.write_text("[not valid TOML")
             with self.assertRaises(mcp_install.Refusal):
                 mcp_install.cli(["install", *opts, "--yes", "--approve-deps", digest])
             provision.assert_not_called()
@@ -252,47 +259,48 @@ install_share
             self.assertEqual(run.call_count, 2)
 
     def test_user_lifecycle_and_preservation(self):
-        claude = self.home / ".claude.json"
-        claude.write_text('{"mcpServers":{"manual":{"command":"preserve"}},"projects":{}}')
+        codex_cfg = self.home / ".codex/config.toml"
+        codex_cfg.parent.mkdir(parents=True)
+        codex_cfg.write_text('[mcp_servers.manual]\ncommand = "preserve"\n')
         self.assert_success(self.register("install", "--scope", "user", "--yes"))
         self.assertTrue(all((self.home / rel).is_file() for rel in USER_FILES))
         self.assertFalse(any((self.repo / rel).exists() for rel in REPO_FILES))
         self.assert_success(self.register("doctor", "--scope", "user"))
         self.assert_success(self.register("uninstall", "--scope", "user", "--yes"))
-        self.assertEqual(json.loads(claude.read_text()), {"mcpServers":{"manual":{"command":"preserve"}},"projects":{}})
+        self.assertEqual(tomllib.loads(codex_cfg.read_text()), {"mcp_servers": {"manual": {"command": "preserve"}}})
 
     def test_install_refuses_missing_confirmation_and_invalid_config_before_write(self):
         self.assert_refused(self.register(), "--yes")
         self.assert_success(self.register("install", "--dry-run"))
-        self.assertFalse((self.repo / ".mcp.json").exists())
+        self.assertFalse((self.repo / ".codex/config.toml").exists())
         self.assertFalse(self.prefix.exists())
-        cursor = self.repo / ".cursor/mcp.json"
-        cursor.parent.mkdir()
-        cursor.write_text("{ invalid }")
-        self.assert_refused(self.register("install", "--yes"), "mcp.json")
-        self.assertFalse((self.repo / ".mcp.json").exists())
+        codex_cfg = self.repo / ".codex/config.toml"
+        codex_cfg.parent.mkdir()
+        codex_cfg.write_text("[ invalid TOML")
+        self.assert_refused(self.register("install", "--yes"), "config.toml")
+        self.assertEqual(codex_cfg.read_text(), "[ invalid TOML")
 
     def test_install_refuses_tracked_file_and_conflicting_definition(self):
-        config = self.repo / ".mcp.json"
-        original = '{"mcpServers":{"ast-grep":{"command":"custom"}}}'
+        config = self.repo / ".codex/config.toml"
+        config.parent.mkdir(parents=True)
+        original = '[mcp_servers."ast-grep"]\ncommand = "custom"\n'
         config.write_text(original)
         self.assert_refused(self.register("install", "--yes"), "ast-grep")
         self.assertEqual(config.read_text(), original)
-        subprocess.run(["git", "-C", str(self.repo), "add", ".mcp.json"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "add", ".codex/config.toml"], check=True)
         self.assert_refused(self.register("install", "--yes"), "versionado")
         self.assertEqual(config.read_text(), original)
 
     def test_doctor_and_uninstall_fail_closed_on_drift(self):
         self.assert_refused(self.register("doctor"), "ausente")
         self.assert_success(self.register("install", "--yes"))
-        config = self.repo / ".mcp.json"
-        data = json.loads(config.read_text())
-        data["mcpServers"]["serena"]["command"] = "operator-change"
-        config.write_text(json.dumps(data))
+        config = self.repo / ".codex/config.toml"
+        original = config.read_text()
+        changed = original.replace('"_launch-tool", "serena"', '"_launch-tool", "operator-change"')
+        config.write_text(changed)
         self.assert_refused(self.register("doctor"), "serena")
         self.assert_refused(self.register("uninstall", "--yes"), "serena")
-        self.assertEqual(json.loads(config.read_text()), data)
-        self.assertTrue((self.repo / ".cursor/mcp.json").exists())
+        self.assertEqual(config.read_text(), changed)
 
     def test_codex_preserves_per_tool_approvals(self):
         opts = ("--scope", "user", "--agents", "codex", "--servers", "serena")
@@ -307,26 +315,14 @@ install_share
         self.assert_success(self.cli("install", *opts, "--yes"))
         self.assertEqual(config.read_bytes(), before)
 
-    def test_jsonc_comments_and_open_code_v1(self):
-        config = self.repo / "opencode.jsonc"
-        config.write_text('{\n  // Keep this comment\n  "mcp": {"unmanaged": {"type":"local","command":["manual"],},},\n}\n')
-        opts = ("--agents", "opencode", "--servers", "serena", "--opencode-version", "1")
-        self.assert_success(self.cli("install", *opts, "--yes"))
-        self.assertIn("// Keep this comment", config.read_text())
-        self.assertIn('"enabled": true', config.read_text())
-        self.assert_success(self.cli("doctor", *opts))
-        self.assert_success(self.cli("uninstall", *opts, "--yes"))
-        self.assertIn("unmanaged", config.read_text())
-        self.assertNotIn('"serena"', config.read_text())
-
     def test_gate_needs_trusted_setup_and_real_digest(self):
-        opts = ("--agents", "cursor", "--servers", "py-deploy-sec-mcp")
+        opts = ("--agents", "codex", "--servers", "py-deploy-sec-mcp")
         self.assert_refused(self.cli("install", *opts, "--yes"), "--gate-config")
         profile = self.home / "py-gate.json"
         profile.write_text('{"image":"registry.test/example:latest"}')
         profile.chmod(0o600)
         self.assert_refused(self.cli("install", *opts, "--gate-config", str(profile), "--yes"), "image")
-        self.assertFalse((self.repo / ".cursor/mcp.json").exists())
+        self.assertFalse((self.repo / ".codex/config.toml").exists())
 
     def test_gates_register_without_starting_and_launch_only_with_rootless_image(self):
         shared = self.prefix / "share/agent-code-toolkit/install"
@@ -363,13 +359,13 @@ install_share
                 mock.parent.mkdir(parents=True)
                 mock.write_text('print("fixture")\n' if script.endswith(".py") else '#!/bin/sh\nprintf "fixture\\n"\n')
                 mock.chmod(0o700)
-                opts = ("--agents", "cursor", "--servers", server, "--gate-config", str(profile))
+                opts = ("--agents", "codex", "--servers", server, "--gate-config", str(profile))
                 marker.unlink(missing_ok=True)
                 self.assert_success(self.cli("install", *opts, "--yes"))
                 self.assertFalse(marker.exists())
-                self.assert_success(self.cli("doctor", "--agents", "cursor", "--servers", server))
+                self.assert_success(self.cli("doctor", "--agents", "codex", "--servers", server))
                 self.assertFalse(marker.exists())
-                entry = json.loads((self.repo / ".cursor/mcp.json").read_text())["mcpServers"][server]
+                entry = tomllib.loads((self.repo / ".codex/config.toml").read_text())["mcp_servers"][server]
                 self.assertNotIn(data["image"], json.dumps(entry))
                 cmd = [entry["command"], *entry["args"]]
                 result = subprocess.run(cmd, env=self.env, capture_output=True, text=True, check=False)
@@ -382,7 +378,7 @@ install_share
                     flag.unlink()
                     self.assert_refused(result, expected)
                     self.assertEqual(result.stdout, "")
-                self.assert_success(self.cli("uninstall", "--agents", "cursor", "--servers", server, "--yes"))
+                self.assert_success(self.cli("uninstall", "--agents", "codex", "--servers", server, "--yes"))
 
     def test_legacy_installer_requires_yes_and_prints_one_report(self):
         def legacy(*options):

@@ -1,9 +1,5 @@
 # Gate offline de releases TypeScript
 
-O aceite de uma release TypeScript por este gate não comprova a origem do
-Orca instalado no host pareado; consulte o
-[registro de proveniência W1](w1-orca-intake.md).
-
 O pacote [ts-deploy-sec-mcp](../packages/ts-deploy-sec-mcp/) expõe seis tools
 por stdio. Cada tool tem um esquema fechado, sem argumentos livres. A release
 e o escopo vêm de `/policy/release.json`, produzido pelo pipeline confiável,

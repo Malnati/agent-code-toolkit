@@ -1,9 +1,5 @@
 # Inventario e verificacao
 
-Os hashes do inventário identificam arquivos distribuídos pelo toolkit, não
-o artefato Orca instalado no host pareado; consulte o
-[registro de proveniência W1](w1-orca-intake.md).
-
 `manifest/sources.lock` registra a fonte MIT do toolkit e dependencias externas.
 `manifest/inventory.json` registra caminhos relativos, bytes e SHA-256 dos
 componentes distribuidos. `source_commit: worktree` identifica um snapshot de

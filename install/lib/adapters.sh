@@ -1,5 +1,5 @@
 #!/bin/sh
-# Renderizacao de configuracao nos seis motores. Nao executar diretamente.
+# Renderizacao de configuracao para o motor Codex. Nao executar diretamente.
 
 render_engine() {
     engine=$1
@@ -16,10 +16,8 @@ render_engine() {
 manage_structural_mcp() {
     action=$1
     shift
-    modern=$(printf '%s\n' "$AGENTS" | tr ',' '\n' | awk '$0 != "gemini"' | paste -sd ',' -)
-    [ -n "$modern" ] || return 0
     python3 -B "$REPO_ROOT/install/mcp_install.py" "$action" --scope user \
-        --repo "$REPO_ROOT" --prefix "$PREFIX" --agents "$modern" \
+        --repo "$REPO_ROOT" --prefix "$PREFIX" --agents "$AGENTS" \
         --servers ast-grep,serena "$@"
 }
 
@@ -36,18 +34,14 @@ render_all() {
     for agent in $AGENTS; do
         # shellcheck disable=SC2086
         render_engine "$agent" mantis $extra
-        if [ "$PROFILE" = "full" ] && [ "$agent" = gemini ]; then
-            # shellcheck disable=SC2086
-            render_engine "$agent" mcp $extra
-        fi
     done
     IFS=$old_ifs
     if [ "$PROFILE" = "full" ]; then
-        if [ -n "${CODEX_ORCA_MCP_APPROVAL:-}" ]; then
+        if [ -n "${CODEX_MCP_APPROVAL:-}" ]; then
             if [ "$DRY_RUN" -eq 1 ]; then
                 manage_structural_mcp install --repo "$HOME" --dry-run --json
             else
-                manage_structural_mcp install --repo "$HOME" --yes --approve-deps "$CODEX_ORCA_MCP_APPROVAL"
+                manage_structural_mcp install --repo "$HOME" --yes --approve-deps "$CODEX_MCP_APPROVAL"
             fi
         else
             # shellcheck disable=SC2086
@@ -78,10 +72,6 @@ uninstall_all() {
     for agent in $AGENTS; do
         # shellcheck disable=SC2086
         render_engine "$agent" mantis $extra || warn "falha ao remover MANTIS de $agent"
-        # shellcheck disable=SC2086
-        if [ "$agent" = gemini ]; then
-            render_engine "$agent" mcp $extra || warn "falha ao remover MCP legado de $agent"
-        fi
     done
     IFS=$old_ifs
 }

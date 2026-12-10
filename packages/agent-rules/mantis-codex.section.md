@@ -1,4 +1,4 @@
-## MANTIS — perfil restrito Codex/Orca
+## MANTIS — perfil restrito Codex
 
 - Padrões sintáticos: use `ast-grep.find_code` ou `ast-grep.find_code_by_rule`.
 - Símbolos, referências e descoberta semântica: use Serena.

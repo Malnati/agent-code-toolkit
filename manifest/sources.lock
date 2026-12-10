@@ -96,21 +96,6 @@
       "license": "Apache-2.0"
     },
     {
-      "name": "orca",
-      "version": "1.4.295",
-      "mode": "pin+hash",
-      "url": "https://github.com/stablyai/orca/releases/download/v1.4.295",
-      "assets": {
-        "linux-amd64": "0b2e07f1a57e141bda30e90a5ba472f3eb98700fd6457bc5c0b332bf90dabbb9",
-        "linux-arm64": "91e54b5a2e3382c61e4087598e614f735ba2ab597e618fe5102896b57c0cb7cf"
-      },
-      "filenames": {
-        "linux-amd64": "orca-server-linux-x64.tar.gz",
-        "linux-arm64": "orca-server-linux-arm64.tar.gz"
-      },
-      "license": "MIT"
-    },
-    {
       "name": "node",
       "version": "22.22.0",
       "mode": "pin+hash",

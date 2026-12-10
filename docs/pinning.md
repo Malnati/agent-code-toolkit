@@ -1,9 +1,5 @@
 # Pins e atualizacao
 
-Os pins abaixo fixam dependências do toolkit, não a revisão do Orca
-instalado no host pareado; consulte o
-[registro de proveniência W1](w1-orca-intake.md).
-
 ## Tabela de pins
 
 | Componente | Pin | Verificacao |

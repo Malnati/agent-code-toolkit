@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  codex-orca:
-    name: Codex/Orca deployment (Ubuntu 24.04)
+  codex-vps:
+    name: Codex VPS deployment (Ubuntu 24.04)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -19,17 +19,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Exercise the official installer with systemd
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Exercise the official installer for Codex VPS
         run: |
           set -euo pipefail
           work=$(mktemp -d)
           chmod 0755 "$work"
-          mkdir "$work/published" "$work/current"
-          git archive "$BASE_SHA" | tar -x -C "$work/published"
+          mkdir "$work/current"
           git archive HEAD | tar -x -C "$work/current"
-          sudo sh "$work/current/tests/test-codex-orca-deployment.sh" "$work"
+          sudo sh "$work/current/tests/test-codex-vps-deployment.sh" "$work"
 
   test:
     name: test (${{ matrix.os }})
@@ -124,17 +121,14 @@ jobs:
           tar -xzf "$work/$asset" -C "$work"
           export CODEX_HOME="$work/home"
           mkdir -p "$CODEX_HOME"
-          rules=install/assets/codex-orca/mantis-restricted.rules
+          rules=install/assets/codex/mantis-restricted.rules
           check_policy() {
             "$work/bin/codex" execpolicy check --rules "$rules" -- "$@"
           }
-          check_policy orca status | jq -e '.decision == "forbidden"'
-          check_policy /usr/bin/orca status | jq -e '.decision == "forbidden"'
           check_policy grep -R example . | jq -e '.decision == "forbidden"'
           check_policy rg -t py example . | jq -e '.decision == "forbidden"'
           check_policy grep -F -- example notes.md | jq -e '.matchedRules == []'
           check_policy rg -F -- example notes.md | jq -e '.matchedRules == []'
-          check_policy orca-ide repo list | jq -e '.matchedRules == []'
 
       - name: Validate offline TypeScript gate
         shell: bash

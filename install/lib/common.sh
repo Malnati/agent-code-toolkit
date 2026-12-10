@@ -21,20 +21,6 @@ require_cmd() {
 
 detect_os() { uname -s | tr '[:upper:]' '[:lower:]'; }
 
-configure_orca_systemd_path() {
-    [ "$(detect_os)" = linux ] || return 0
-    _orca_uid=$(id -u)
-    [ "$_orca_uid" != 0 ] || return 0
-    if [ "${1-}" != --provision ]; then
-        [ -f "$HOME/.config/systemd/user/orca-serve.service" ] || return 0
-    fi
-    if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -d "/run/user/$_orca_uid" ]; then
-        XDG_RUNTIME_DIR="/run/user/$_orca_uid"
-        export XDG_RUNTIME_DIR
-    fi
-    python3 -B "$SCRIPT_DIR/codex-orca-service.py" "${deployment_prefix:-$PREFIX}" "$@"
-}
-
 detect_arch() {
     case "$(uname -m)" in
         arm64 | aarch64) printf 'arm64\n' ;;
@@ -126,11 +112,11 @@ validate_agents() {
     IFS=','
     for agent in $AGENTS; do
         case "$agent" in
-            claude | codex | opencode | cursor | copilot | antigravity | gemini) ;;
+            codex) ;;
             *)
                 IFS=$old_ifs
-                die "agente desconhecido: $agent" \
-                    "use --agents com a lista: claude,codex,opencode,cursor,copilot,antigravity"
+                die "agente desconhecido ou nao suportado: $agent" \
+                    "use --agents codex"
                 ;;
         esac
     done
@@ -140,7 +126,7 @@ validate_agents() {
 parse_common_args() {
     PREFIX="${PREFIX:-$HOME/.local}"
     PROFILE="${PROFILE:-minimal}"
-    AGENTS="${AGENTS:-claude,codex,opencode,cursor,copilot,antigravity}"
+    AGENTS="${AGENTS:-codex}"
     DRY_RUN="${DRY_RUN:-0}"
     YES="${YES:-0}"
     INSTALL_SHOW_HELP="${INSTALL_SHOW_HELP:-0}"
@@ -159,7 +145,7 @@ parse_common_args() {
                 ;;
             --profile=*) PROFILE="${1#*=}" && shift ;;
             --agents)
-                [ "$#" -ge 2 ] || die "--agents exige um valor" "ex.: --agents claude,codex,opencode"
+                [ "$#" -ge 2 ] || die "--agents exige um valor" "ex.: --agents codex"
                 AGENTS="$2"
                 shift 2
                 ;;

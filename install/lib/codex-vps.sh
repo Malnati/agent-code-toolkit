@@ -1,12 +1,12 @@
 #!/bin/sh
-# Ubuntu headless deployment. Only OS provisioning runs as root.
+# Ubuntu headless Codex deployment. Only OS provisioning runs as root.
 
 deployment_plan() {
     deployment_mcp install --dry-run --json
 }
 
 deployment_workspace() {
-    /usr/bin/python3 -IB "$SCRIPT_DIR/codex-orca-workspace.py" "$deployment_prefix" \
+    /usr/bin/python3 -IB "$SCRIPT_DIR/codex-workspace.py" "$deployment_prefix" \
         --configure "$1" "$deployment_workspace_root"
 }
 
@@ -39,10 +39,9 @@ EOF_RELEASE
     # A compatible operator-managed installation can stay in use.
     existing=$(command -v "$executable" || true)
     minimum=$version
-    case "$name" in
-        orca) minimum=1.4.293 ;;
-        node) minimum=22.18.0 ;;
-    esac
+    if [ "$name" = node ]; then
+        minimum=22.18.0
+    fi
     if [ -n "$existing" ]; then
         current=$("$existing" --version 2>/dev/null | sed -nE '1s/^(codex-cli |uv |v)?([0-9]+\.[0-9]+\.[0-9]+)( .*)?$/\2/p')
         if [ -n "$current" ] && version_ge "$current" "$minimum"; then
@@ -69,7 +68,7 @@ EOF_RELEASE
             uv)
                 tar -xzf "$work/$asset" --strip-components=1 -C "$work/runtime/bin"
                 ;;
-            node | orca)
+            node)
                 tar -xf "$work/$asset" --strip-components=1 -C "$work/runtime"
                 ;;
         esac
@@ -94,9 +93,8 @@ deployment_doctor() {
     python3 -B "$SCRIPT_DIR/verify.py" --prefix "$deployment_prefix" || result=1
     log "== Registro dos MCPs ast-grep e Serena =="
     deployment_mcp doctor --require-ready || result=1
-    log "== Hooks, prontidão dos MCPs e diagnóstico Orca =="
-    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" \
-        "$deployment_session_path" "$deployment_session_cli" || result=1
+    log "== Hooks, políticas e prontidão dos MCPs Codex =="
+    python3 -B "$SCRIPT_DIR/codex-doctor.py" "$deployment_prefix" || result=1
     if need_cmd codex; then
         codex mcp list >/dev/null || result=1
     fi
@@ -113,18 +111,15 @@ from mcp_dependencies import location, ready, requirements
 
 path = location(Path(sys.argv[3]), requirements(Path(sys.argv[2]), "serena"))
 if not ready(path, "serena"):
-    sys.exit("Runtime Serena ausente. Aplique primeiro o perfil codex-orca.")
+    sys.exit("Runtime Serena ausente. Aplique primeiro o perfil codex-vps.")
 print(path / "venv/bin/python")
 PYTHON
     )
-    "$runtime" -B "$SCRIPT_DIR/codex-orca-serena.py" "$deployment_prefix" "$@"
+    "$runtime" -B "$SCRIPT_DIR/codex-serena.py" "$deployment_prefix" "$@"
 }
 
 deployment_user() {
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
-    XDG_RUNTIME_DIR="/run/user/$(id -u)"
-    export XDG_RUNTIME_DIR
-    export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 
     if [ -n "$deployment_repo" ]; then
         checkout=$(git -C "$deployment_repo" rev-parse --show-toplevel)
@@ -149,27 +144,20 @@ deployment_user() {
         return
     fi
 
-    CODEX_ORCA_PROFILE=1 CODEX_ORCA_MCP_APPROVAL="$deployment_approval" \
-        TOOLKIT_DEFER_ORCA_SERVICE=1 \
+    CODEX_RESTRICTED_PROFILE=1 CODEX_MCP_APPROVAL="$deployment_approval" \
         sh "$SCRIPT_DIR/install.sh" --toolkit-internal "$deployment_action" \
         --prefix "$deployment_prefix" --profile full --agents codex --yes
     deployment_serena
-    python3 -B "$SCRIPT_DIR/codex-orca-doctor.py" "$deployment_prefix" --trust-installed-hooks
-    for target in "${CODEX_HOME:-"$HOME/.codex"}" "$HOME/.config/orca"; do
-        mkdir -p "$target"
-        if [ ! -e "$target/.ls-lint.yml" ] && [ ! -L "$target/.ls-lint.yml" ]; then
-            case "$target" in
-                "$HOME/.config/orca") marker=orca ;;
-                *) marker=.codex ;;
-            esac
-            (set -C; cat "$SCRIPT_DIR/assets/codex-orca/$marker.ls-lint.yml" > "$target/.ls-lint.yml")
-        fi
-    done
-    configure_orca_systemd_path --provision
+    python3 -B "$SCRIPT_DIR/codex-doctor.py" "$deployment_prefix" --trust-installed-hooks
+    codex_dir="${CODEX_HOME:-"$HOME/.codex"}"
+    mkdir -p "$codex_dir"
+    if [ ! -e "$codex_dir/.ls-lint.yml" ] && [ ! -L "$codex_dir/.ls-lint.yml" ]; then
+        (set -C; cat "$SCRIPT_DIR/assets/codex/.codex.ls-lint.yml" > "$codex_dir/.ls-lint.yml")
+    fi
     deployment_workspace save
 }
 
-codex_orca() {
+codex_vps() {
     deployment_action=$1
     shift
     deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
@@ -181,7 +169,7 @@ codex_orca() {
         esac
         [ "$#" -ge 2 ] || die "Falta valor para $1"
         case "$1" in
-            --deployment) [ "$2" = codex-orca ] || die "Deployment desconhecido: $2" ;;
+            --deployment) [ "$2" = codex-vps ] || die "Deployment desconhecido: $2" ;;
             --target-user) deployment_name=$2 ;;
             --prefix) deployment_prefix=$2 ;;
             --repo) deployment_repo=$2 ;;
@@ -192,22 +180,22 @@ codex_orca() {
                 esac ;;
             --template) deployment_template=$2 ;;
             --approve-deps) deployment_approval=$2 ;;
-            *) die "Opção inválida para codex-orca: $1" ;;
+            *) die "Opção inválida para codex-vps: $1" ;;
         esac
         shift 2
     done
     case "$deployment_action" in
         check) deployment_dry=1 ;;
         install | upgrade | doctor) ;;
-        *) die "codex-orca aceita check, install, upgrade e doctor" ;;
+        *) die "codex-vps aceita check, install, upgrade e doctor" ;;
     esac
     if [ -n "$deployment_workspace_root" ]; then
         case "$deployment_action:$deployment_repo" in
             install: | upgrade:) ;;
-            *) die "--workspace-root fora de install ou upgrade." "use o deployment codex-orca sem --repo" ;;
+            *) die "--workspace-root fora de install ou upgrade." "use o deployment codex-vps sem --repo" ;;
         esac
     fi
-    [ "$(detect_os)" = linux ] || die "codex-orca requer Ubuntu com systemd"
+    [ "$(detect_os)" = linux ] || die "codex-vps requer Ubuntu Linux"
     [ -n "$deployment_name" ] || die "--target-user é obrigatório"
     account=$(getent passwd "$deployment_name") || die "Usuário inexistente: $deployment_name"
     IFS=: read -r deployment_user_name _ deployment_uid _ _ deployment_home _ <<EOF_ACCOUNT
@@ -252,19 +240,15 @@ EOF_ACCOUNT
     if [ -z "$deployment_repo" ] && [ "$deployment_action" != doctor ]; then
         log "Usuário: $deployment_user_name ($deployment_uid), HOME=$deployment_home"
         log "Prefixo e executáveis: $deployment_prefix/bin"
-        log "Configuração: $deployment_home/.codex e $deployment_home/.config/orca"
-        log "Sistema Ubuntu 24.04+: bubblewrap ca-certificates curl dbus-user-session git python3 ripgrep tar tmux unzip xz-utils"
+        log "Configuração: $deployment_home/.codex"
+        log "Sistema Ubuntu 24.04+: bubblewrap ca-certificates curl git python3 ripgrep tar tmux unzip xz-utils"
         log "Toolkit full: ls-lint $LS_LINT_VERSION, ast-grep $AST_GREP_VERSION, ruff $RUFF_VERSION, basedpyright $BASEDPYRIGHT_VERSION"
-        log "Orca: adicionar PATH à unidade existente ou criar orca-serve.service em 127.0.0.1"
-        log "systemd: habilitar linger para manter o serviço após logout"
         if [ "$deployment_dry" = 0 ]; then
             [ "$shift_to_user" = 1 ] || die "Install e upgrade da pilha exigem root"
             if [ -n "$deployment_approval" ]; then
                 apt-get update
-                apt-get install -y --no-install-recommends bubblewrap ca-certificates curl dbus-user-session git python3 ripgrep tar tmux unzip xz-utils
+                apt-get install -y --no-install-recommends bubblewrap ca-certificates curl git python3 ripgrep tar tmux unzip xz-utils
                 python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || die "Use Ubuntu 24.04 ou posterior com Python 3.12+"
-                loginctl enable-linger "$deployment_user_name"
-                systemctl start "user@$deployment_uid.service"
             fi
         fi
     fi
@@ -274,27 +258,25 @@ EOF_ACCOUNT
     if [ "$shift_to_user" = 1 ]; then
         exec /usr/sbin/runuser -u "$deployment_user_name" -- env -i \
             HOME="$deployment_home" USER="$deployment_user_name" LOGNAME="$deployment_user_name" \
-            PATH=/usr/local/bin:/usr/bin:/bin sh "$SCRIPT_DIR/install.sh" --codex-orca-user \
+            PATH=/usr/local/bin:/usr/bin:/bin sh "$SCRIPT_DIR/install.sh" --codex-vps-user \
             "$deployment_action" "$deployment_prefix" "$deployment_dry" \
             "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
     fi
     HOME=$deployment_home
     export HOME
-    codex_orca_as_user "$deployment_action" "$deployment_prefix" "$deployment_dry" \
+    codex_vps_as_user "$deployment_action" "$deployment_prefix" "$deployment_dry" \
         "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
 }
 
-codex_orca_as_user() {
+codex_vps_as_user() {
     [ "$(id -u)" != 0 ] || die "A configuração de perfil exige um usuário não root"
     deployment_action=$1 deployment_prefix=$2 deployment_dry=$3
     deployment_approval=$4 deployment_repo=$5 deployment_template=$6
     deployment_workspace_root=${7-}
-    deployment_session_path=$PATH
-    deployment_session_cli=${ORCA_CLI_COMMAND-orca-ide}
     export PATH="$deployment_prefix/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
     unset XDG_CONFIG_HOME
     if [ -z "$deployment_repo" ] && [ "$deployment_action" != doctor ]; then
-        CODEX_ORCA_PROFILE=1 python3 -B "$SCRIPT_DIR/render_config.py" --engine codex \
+        CODEX_RESTRICTED_PROFILE=1 python3 -B "$SCRIPT_DIR/render_config.py" --engine codex \
             --prefix "$deployment_prefix" --home "$HOME" --dry-run >/dev/null
         if [ "$deployment_dry" = 0 ] && [ -n "$deployment_approval" ]; then
             [ "$(realpath -m -- "$deployment_prefix")" = "$deployment_prefix" ] || die "Use um prefixo sem links simbólicos"
@@ -310,7 +292,6 @@ codex_orca_as_user() {
         deployment_release node node
         deployment_release uv uv
         deployment_release codex codex
-        deployment_release orca orca-ide
         if [ "$deployment_dry" = 1 ]; then
             log "Python 3.13 para os MCPs (uv python install quando ausente)"
         elif ! need_cmd python3.13; then

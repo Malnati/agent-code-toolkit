@@ -3,10 +3,10 @@ set -eu
 prefix=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 if [ "$#" -gt 0 ]; then
     if [ "$#" -eq 4 ] && [ "$1" = --workspace ] && [ "$3" = --path ]; then
-        exec /usr/bin/python3 -IB "$prefix/share/agent-code-toolkit/install/codex-orca-workspace.py" "$prefix" "$@"
+        exec /usr/bin/python3 -IB "$prefix/share/agent-code-toolkit/install/codex-workspace.py" "$prefix" "$@"
     fi
     printf '%s\n' '[ERRO] Argumentos do diagnóstico inválidos. Próximo passo: use --workspace organização/repo --path diretório-relativo.' >&2
     exit 2
 fi
 exec /bin/sh "$prefix/share/agent-code-toolkit/install/install.sh" doctor \
-    --deployment codex-orca --target-user "$(id -un)" --prefix "$prefix"
+    --deployment codex-vps --target-user "$(id -un)" --prefix "$prefix"

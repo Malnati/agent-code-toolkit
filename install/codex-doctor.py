@@ -1,8 +1,7 @@
-"""Check the restricted Codex hook, installed MCPs and running Orca process."""
+"""Check the restricted Codex hooks, policies and installed MCPs."""
 
 import json
 import os
-import re
 import selectors
 import shlex
 import shutil
@@ -13,7 +12,6 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from codex_orca_runtime import expected_environment, process_environment, unit_state
 from render_config import _codex_home  # pyright: ignore[reportImplicitRelativeImport]
 
 
@@ -142,117 +140,29 @@ def verify_mcp(prefix: Path) -> bool:
     return ready
 
 
-def report_session_cli(prefix: Path, configured: str, search_path: str) -> bool:
-    source = Path(__file__).resolve().parents[1] / "packages/mantis-guard/hook"
-    if not source.is_dir():
-        source = prefix / "lib/agent-code-toolkit/mantis-guard/hook"
-    sys.path.insert(0, str(source))
-    from orca_cli import resolve_orca_cli  # pyright: ignore[reportImplicitRelativeImport]
-
-    selection = resolve_orca_cli(configured, search_path)
-    if selection is None:
-        print("[AVISO] CLI Orca da sessão: consulta indisponível (seleção rejeitada pelo hook). "
-              "Próximo passo: confira a instalação e o caminho da CLI na sessão.")
-        return False
-    selected, target = selection
-    print(f"[INFORMAÇÃO] CLI Orca da sessão (caminho literal): {shlex.quote(selected)}")
-    if selected != str(target):
-        print(f"[INFORMAÇÃO] CLI Orca da sessão (origem): {str(target)!r}")
-    confirmed = version(selected, env={**os.environ, "PATH": search_path})
-    level = "AVISO" if confirmed is None else "INFORMAÇÃO"
-    print(f"[{level}] CLI Orca da sessão (versão): {confirmed or 'não comprovada'}")
-    if confirmed is None:
-        print("[AVISO] Próximo passo: confira se a CLI consegue iniciar na sessão.")
-        return False
-    print("[INFORMAÇÃO] Próximo passo: use o caminho literal em consultas Orca de leitura.")
-    return True
-
-
-def version(executable: str, *, env: dict[str, str] | None = None) -> str | None:
-    try:
-        output = subprocess.check_output(
-            [executable, "--version"], env=env, text=True, stdin=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=5,
-        )
-        if re.fullmatch(r"(?:orca(?:-ide|-dev)? )?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", output.strip()):
-            return output.strip()
-    except (OSError, ValueError, subprocess.SubprocessError):
-        pass
-    return None
-
-
-def report_daemon(prefix: Path) -> bool:
-    try:
-        state = unit_state("/usr/bin/systemctl")
-        print(f"[INFORMAÇÃO] Unidade Orca: {state['LoadState']} / {state['ActiveState']}")
-        if state.get("FragmentPath"):
-            print(f"[INFORMAÇÃO] Arquivo da unidade Orca: {state['FragmentPath']!r}")
-        pid = int(state["MainPID"])
-        if state["ActiveState"] != "active" or pid <= 0:
-            print("[AVISO] Daemon Orca inativo. Próximo passo: confira a unidade orca-serve.service.")
-            return False
-    except (KeyError, OSError, ValueError, subprocess.SubprocessError):
-        print("[AVISO] Unidade Orca indisponível. Próximo passo: confira o gerenciador de usuário.")
-        return False
-
-    print(f"[INFORMAÇÃO] Daemon Orca (PID principal): {pid}")
-    proc = Path("/proc") / str(pid)
-    daemon_version = "não comprovada"
-    try:
-        executable = (proc / "exe").readlink()
-        print(f"[INFORMAÇÃO] Daemon Orca (executável): {str(executable)!r}")
-        if executable.name.removesuffix(" (deleted)") in {"orca-ide", "orca-dev"}:
-            daemon_version = version(str(proc / "exe")) or "não comprovada"
-        elif executable.name == "node":
-            # The packaged Linux launcher execs Node with the Orca CLI script.
-            argv = (proc / "cmdline").read_bytes().split(b"\0", 2)
-            script = Path(os.fsdecode(argv[1])) if len(argv) > 1 else Path()
-            if script.is_absolute() and script.parts[-4:] == ("orcad", "out", "cli", "index.js"):
-                print(f"[INFORMAÇÃO] Daemon Orca (script carregado): {str(script)!r}")
-                manifest = script.parents[3] / "VERSION"
-                if manifest.is_file():
-                    for line in manifest.read_text(encoding="utf-8").splitlines():
-                        if re.fullmatch(r"(?:orca|orcad) \d+\.\d+\.\d+(?:[-+][\w.+-]+)?", line):
-                            print(f"[INFORMAÇÃO] Daemon Orca (versão no disco): {line}")
-    except (OSError, ValueError):
-        print("[AVISO] Origem do daemon indisponível. Próximo passo: confira o processo Orca.")
-    print(f"[INFORMAÇÃO] Daemon Orca (versão em execução): {daemon_version}")
-
-    try:
-        environment = process_environment(pid)
-        if environment == expected_environment(Path.home(), prefix):
-            print("[INFORMAÇÃO] PATH e AGENT_CODE_TOOLKIT_PREFIX do processo Orca validados. "
-                  "Próximo passo: confira a CLI na sessão gerenciada.")
-            return True
-        print("[AVISO] Ambiente do daemon diverge da instalação. Próximo passo: confira a unidade Orca.")
-    except OSError:
-        print("[AVISO] Ambiente do daemon indisponível. Próximo passo: confira o acesso ao processo.")
-    return False
-
-
-def main() -> int:
-    prefix = Path(sys.argv[1])
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if not args or len(args) > 2 or (len(args) == 2 and args[1] != "--trust-installed-hooks"):
+        print("[ERRO] Argumentos inválidos para codex-doctor. Próximo passo: execute toolkit-doctor sem argumentos.",
+              file=sys.stderr)
+        return 2
+    prefix = Path(args[0])
     codex = _codex_home(Path.home())
-    trust = sys.argv[2:] == ["--trust-installed-hooks"]
-    if not trust:
-        _, _, search_path, configured = sys.argv
-        cli_ready = report_session_cli(prefix, configured, search_path)
-        daemon_ready = report_daemon(prefix)
+    trust = args[1:] == ["--trust-installed-hooks"]
     hooks_ready = False
     try:
         verify_hooks(prefix, codex, trust=trust)
         if trust:
             return 0
-        config = tomllib.loads((codex / "config.toml").read_text())
+        config = tomllib.loads((codex / "config.toml").read_text(encoding="utf-8"))
         if config["features"].get("hooks") is not True or config.get("allow_login_shell") is not False:
             raise ValueError("hooks ou política do shell desativados")
-        for path in (codex, Path.home() / ".config/orca"):
-            if not (path / ".ls-lint.yml").is_file():
-                raise OSError(path)
+        if not (codex / ".ls-lint.yml").is_file():
+            raise OSError(codex / ".ls-lint.yml")
         if not (codex / "AGENTS.md").is_file():
             raise OSError(codex / "AGENTS.md")
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-        print("[ERRO] Hooks ou políticas Codex/Orca indisponíveis. Próximo passo: confira o registro, "
+        print("[ERRO] Hooks ou políticas Codex indisponíveis. Próximo passo: confira o registro, "
               "a confiança dos hooks e os arquivos de política.", file=sys.stderr)
         if trust:
             return 1
@@ -262,7 +172,7 @@ def main() -> int:
               "Próximo passo: confira os MCPs na sessão.")
 
     mcp_ready = verify_mcp(prefix)
-    return 0 if cli_ready and daemon_ready and hooks_ready and mcp_ready else 1
+    return 0 if hooks_ready and mcp_ready else 1
 
 
 if __name__ == "__main__":

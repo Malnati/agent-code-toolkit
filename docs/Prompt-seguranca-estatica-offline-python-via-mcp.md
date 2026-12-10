@@ -1,9 +1,5 @@
 # **Servidor MCP DevSecOps Python**
 
-Esta proposta de segurança estática não é evidência sobre o Orca instalado
-no host pareado; essa evidência pertence ao
-[registro de proveniência W1](w1-orca-intake.md).
-
 Documento de especificação, escopo e plano de execução para implementação do servidor Model Context Protocol (MCP) de análise estática de segurança, operando 100% offline (air-gapped) com foco em baixo consumo de tokens e resposta determinística.
 
 ---
@@ -13,7 +9,7 @@ Você é um Engenheiro Principal de DevSecOps e Arquiteto de Ferramentas para Ag
 \</role\>\<context\>  
 Este repositório já dispõe de infraestrutura base e recursos voltados à governança, automação e eficiência de agentes de IA (incluindo estruturas de servidores MCP, padrões de organização determinística de sistema de arquivos e configurações de qualidade/linting).  
 O objetivo desta tarefa é evoluir o repositório agregando uma camada completa, determinística e 100% offline (standalone / air-gapped) de análise, verificação e validação estática de segurança para código-fonte Python, expondo-a através de um servidor MCP dedicado.  
-Esse servidor MCP será consumido diretamente por agentes de IA (como Claude Code, Codex CLI, Gemini CLI, Cursor e OpenCode) em tempo de geração e edição de código, garantindo que vulnerabilidades, segredos expostos, dependências inseguras e antipadrões de segurança sejam interceptados e corrigidos antes mesmo do commit ou da execução.  
+Esse servidor MCP será consumido diretamente pelo Codex CLI em tempo de geração e edição de código, garantindo que vulnerabilidades, segredos expostos, dependências inseguras e antipadrões de segurança sejam interceptados e corrigidos antes mesmo do commit ou da execução.  
 \</context\>
 
 \<scope\_definition\>  
@@ -21,7 +17,7 @@ Esse servidor MCP será consumido diretamente por agentes de IA (como Claude Cod
 
 ## **1\. Descoberta e Auditoria Inicial do Repositório**
 
-Inspecionar a estrutura atual de diretórios, arquivos de configuração (`pyproject.toml`, `.pre-commit-config.yaml`, pipelines de CI/CD, servidores MCP existentes, hooks e contratos AGENTS.md / CLAUDE.md) para reaproveitar padrões, bibliotecas, schemas e convenções já estabelecidas.
+Inspecionar a estrutura atual de diretórios, arquivos de configuração (`pyproject.toml`, `.pre-commit-config.yaml`, pipelines de CI/CD, servidores MCP existentes, hooks e contratos `AGENTS.md`) para reaproveitar padrões, bibliotecas, schemas e convenções já estabelecidas.
 
 ## **2\. Stack de Segurança Estática Python 100% Offline e Licenciamento Livre**
 
@@ -52,7 +48,7 @@ Desenvolver e registrar no repositório um servidor MCP em Python (usando o SDK 
 * Configurar `pyproject.toml` com perfis unificados de segurança para Ruff e Bandit.  
 * Configurar `.pre-commit-config.yaml` utilizando `repo: local` para execução offline imediata.  
 * Adicionar ou atualizar workflow de CI/CD offline para atuar como quality gate de segurança.  
-* Atualizar a documentação arquitetural (`AGENTS.md` / `CLAUDE.md` e `README.md`) instruindo os agentes a invocarem as ferramentas do MCP de segurança sempre que gerarem ou modificarem código Python.
+* Atualizar a documentação arquitetural (`AGENTS.md` e `README.md`) instruindo o Codex a invocar as ferramentas do MCP de segurança sempre que gerar ou modificar código Python.
 
 ## **6\. Suíte de Testes Automatizados**
 
@@ -83,7 +79,7 @@ Criar testes unitários e de integração (`pytest`) cobrindo casos vulneráveis
 * Agentes de IA dispõem de 4 ferramentas MCP tipadas, rápidas e determinísticas (`scan_python_snippet`, `scan_python_file`, `scan_python_project`, `explain_and_remediate_rule`) que retornam relatórios estruturados, concisos e acionáveis em milissegundos/segundos.  
 * Todas as ferramentas subjacentes (Ruff com regras `S`, Bandit, motor estrutural com regras livres locais, detector de segredos e auditoria SCA offline) estão declaradas, pinadas e configuradas de forma centralizada em `pyproject.toml`, `.pre-commit-config.yaml` (`repo: local`) e no pipeline de CI/CD.
 * Qualquer tentativa de Path Traversal ou injeção de argumentos nas chamadas MCP é bloqueada determinísticamente com erro claro.  
-* O arquivo `AGENTS.md` (ou `CLAUDE.md`) documenta o fluxo obrigatório de validação de segurança em tempo de geração para todos os agentes que operarem no repositório.  
+* O arquivo `AGENTS.md` documenta o fluxo obrigatório de validação de segurança em tempo de geração para o Codex no repositório.  
   \</after\_state\>  
   \</before\_and\_after\>
 
@@ -91,7 +87,7 @@ Criar testes unitários e de integração (`pytest`) cobrindo casos vulneráveis
 Execute o trabalho seguindo rigorosamente estas etapas sequenciais:
 
 1. **Mapeamento do Repositório Existente**  
-   * Liste a árvore de diretórios e leia `pyproject.toml`, `README.md`, `AGENTS.md` / `CLAUDE.md`, arquivos de configuração de MCP existentes, hooks e workflows de CI/CD.  
+   * Liste a árvore de diretórios e leia `pyproject.toml`, `README.md`, `AGENTS.md`, arquivos de configuração de MCP existentes, hooks e workflows de CI/CD.  
    * Identifique o gerenciador de pacotes e ambiente adotado no repositório (ex.: `uv`, `poetry`, `pip`), a estrutura de pastas (ex.: Vertical Slices ou `src/`) e as convenções de nomenclatura vigentes para manter total aderência arquitetural.  
 2. **Configuração das Ferramentas de Análise Estática Offline**  
    * Adicione as dependências de segurança ao grupo apropriado em `pyproject.toml` (verificando compatibilidade de versões e licenças livres e obrigações de redistribuição).
@@ -101,11 +97,11 @@ Execute o trabalho seguindo rigorosamente estas etapas sequenciais:
    * Crie o módulo do servidor MCP seguindo a topologia e o padrão de nomes do repositório.  
    * Implemente camada segura de execução de processos (`shell=False`, timeout explícito, sanitização de PATH/env, resolução `Path.resolve()` validada contra `ALLOWED_WORKSPACE_DIR`).  
    * Implemente normalização e deduplicação dos achados (agrupando alertas idênticos reportados simultaneamente por Ruff `S` e Bandit para economizar tokens do agente), retornando um schema JSON determinístico contendo: `status` (`PASS` \| `FAIL`), `summary` (contagem por severidade), `findings` (arquivo, linha, coluna, regra, CWE, severidade, mensagem concisa e sugestão de correção) e `truncated` (booleano).  
-   * Adicione arquivo de exemplo de configuração MCP (ex.: `.mcp.json` ou trecho documentado para Claude Code, Cursor, Codex e Gemini CLI).  
+   * Adicione trecho documentado de configuração MCP em `config.toml` para o Codex.  
 4. **Integração com Pre-commit, CI/CD e Governança de Agentes**  
    * Configure `.pre-commit-config.yaml` com hooks locais (`repo: local`) que rodem offline.  
    * Configure o workflow de CI/CD para executar a validação estática e os testes do servidor MCP sem acesso à rede.  
-   * Atualize `AGENTS.md` / `CLAUDE.md` (mantendo-o enxuto e objetivo) e `README.md` com instruções claras de uso do MCP pelos agentes durante a geração de código Python.  
+   * Atualize `AGENTS.md` (mantendo-o enxuto e objetivo) e `README.md` com instruções claras de uso do MCP pelo Codex durante a geração de código Python.  
 5. **Validação e Testes**  
    * Escreva testes automatizados com `pytest` validando cada ferramenta MCP contra fixtures de código vulnerável e código seguro, além de testes negativos de segurança do próprio servidor MCP (Path Traversal, arquivos fora do workspace, timeouts).  
    * Execute toda a suíte de testes e rode o próprio servidor/pipeline de segurança contra o código recém-criado para garantir zero vulnerabilidades abertas.  
