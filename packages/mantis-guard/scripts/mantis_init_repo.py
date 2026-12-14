@@ -7,12 +7,13 @@ sem sobrescrever arquivos ja existentes (a menos que `--force` seja passado).
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_ROOT = REPO_ROOT / "templates"
-TEMPLATE_DIRS = {"python": "mantis-python", "typescript": "mantis-typescript"}
+TEMPLATE_DIRS = {name: f"mantis-{name}" for name in ("python", "typescript", "docs", "react", "django", "mixed", "automation", "runbooks")}
 GUIDANCE = REPO_ROOT.parent / "agent-rules/mantis-codex.section.md"
 BEGIN = "<!-- BEGIN MANTIS-CODEX -->"
 END = "<!-- END MANTIS-CODEX -->"
@@ -32,7 +33,7 @@ class ReportParser(argparse.ArgumentParser):
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = ReportParser(
-        description="Inicializa configuracoes MANTIS + Vertical Slices em um repositorio Python.",
+        description="Inicializa as configuracoes MANTIS de um repositorio.",
     )
     parser.add_argument("target", help="Diretorio raiz do repositorio alvo.")
     parser.add_argument(
@@ -43,7 +44,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--template",
-        choices=tuple(TEMPLATE_DIRS),
+        choices=("auto", *TEMPLATE_DIRS),
         default="python",
         help="Template MANTIS a aplicar (default: python).",
     )
@@ -97,13 +98,51 @@ def _guidance(target: Path, template_root: Path, scaffold: bool) -> tuple[bytes,
     return original, b"".join(lines[:first]) + block + trailing + b"".join(lines[last + 1:])
 
 
+def raise_walk_error(error: OSError) -> None:
+    raise error
+
+
+def detect_template(target: Path) -> str:
+    """Classify source files without following symlinks or inspecting generated output."""
+    paths = []
+    generated = {"node_modules", "dist", "build", "coverage", "__pycache__", "vendor"}
+    for directory, children, files in os.walk(target, onerror=raise_walk_error):
+        children[:] = [name for name in children if not name.startswith(".") and name not in generated]
+        relative = Path(directory).relative_to(target)
+        paths.extend(relative / name for name in files if not name.startswith("."))
+    suffixes = {path.suffix for path in paths}
+    names = {path.name for path in paths}
+    if "manage.py" in names and any("migrations" in path.parts for path in paths):
+        return "django"
+    if "package.json" in names and ".tsx" in suffixes:
+        return "react"
+    if ".py" in suffixes and suffixes.intersection({".js", ".mjs", ".ts", ".tsx"}):
+        return "mixed"
+    if ".py" in suffixes and suffixes.intersection({".sh", ".bash"}):
+        return "automation"
+    if ".py" in suffixes:
+        return "python"
+    if suffixes.intersection({".ts", ".tsx"}):
+        return "typescript"
+    if any(path.match("docs/runbooks/RB-*/*") for path in paths):
+        return "runbooks"
+    if ".md" in suffixes and suffixes <= {".md", ".html", ".svg", ".jpg", ".mmd", ".yml", ".yaml", ""}:
+        return "docs"
+    raise ValueError("template")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    template_root = TEMPLATES_ROOT / TEMPLATE_DIRS[args.template]
     target = Path(args.target).expanduser()
     if not target.is_dir():
         print("[ERRO] Diretório alvo ausente. Próximo passo: informe um diretório existente ou crie o checkout.", file=sys.stderr)
         return 1
+    try:
+        selected = detect_template(target) if args.template == "auto" else args.template
+    except ValueError:
+        print("[ERRO] Perfil indeterminado. Próximo passo: selecione --template explicitamente.", file=sys.stderr)
+        return 1
+    template_root = TEMPLATES_ROOT / TEMPLATE_DIRS[selected]
     if not template_root.is_dir():
         print("[ERRO] Template ausente. Próximo passo: restaure o pacote MANTIS no prefixo usado.", file=sys.stderr)
         return 1
@@ -146,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = "Simulação sem escrita" if args.dry_run else "Configuração MANTIS concluída"
     next_step = ("revise e repita sem --dry-run se quiser aplicar" if args.dry_run
                  else "valide o checkout com code-check")
-    print(f"[LOG] {mode} ({created} novos, {updated} atualizados, {preserved} preservados). "
+    print(f"[LOG] {mode} [{selected}] ({created} novos, {updated} atualizados, {preserved} preservados). "
           f"Próximo passo: {next_step}.")
     return 0
 

@@ -1,0 +1,9 @@
+ls:
+  .dir: kebab-case | regex:^\.github$
+  .md: kebab-case | SCREAMING_SNAKE_CASE
+  .yml: kebab-case
+  .yaml: kebab-case
+
+ignore:
+  - .git
+  - .serena

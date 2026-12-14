@@ -120,3 +120,19 @@ triagem por stdio, scanners em Podman isolado e decisão de promoção separada.
 Use `scan_python_snippet` antes de gravar Python e `scan_python_file` após editar.
 A CI e o hook local usam `sh scripts/check-python-security.sh`. Consulte a
 [preparação e o registro do MCP](docs/python-security.md).
+
+Para projetos existentes, `mantis-init . --profile adapt-existing --template react`
+aplica a política de nomes de componentes e arquivos auxiliares React/TypeScript.
+Os templates `django` e `docs` atendem serviços com migrações numeradas e
+repositórios documentais. Revise a política do consumidor e valide com
+`code-check .`. Os três perfis dispensam uma árvore de diretórios obrigatória.
+
+Use `sh install/install.sh install --profile full --agents codex --repo CAMINHO --yes`
+para instalar e identificar o perfil do checkout. A seleção examina os nomes e
+extensões dos fontes: Django, React/TSX, Python com JavaScript, automação Python
+com shell, Python, TypeScript, runbooks RB e documentação, nessa ordem. Um alvo
+indeterminado exige `--template NOME`. Para conferir a seleção antes de aplicar,
+use `mantis-init CAMINHO --template auto --profile adapt-existing --dry-run`.
+A reaplicação preserva políticas locais. Em GitHub Actions Linux x64, use
+`.github/actions/mantis` desta distribuição fixada por SHA, após preparar no
+PATH os linters declarados pelo consumidor.
