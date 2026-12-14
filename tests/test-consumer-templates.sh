@@ -9,6 +9,7 @@ for template in django react docs; do
     python3 "$root/packages/mantis-guard/scripts/mantis_init_repo.py" "$target" --template "$template" --profile adapt-existing
     case "$template" in
         django) mkdir -p "$target/service/migrations"
+                mkdir -p "$target/service/.pytest_cache" "$target/service/.ruff_cache"
                 good=service/migrations/0001_initial.py
                 bad=service/migrations/initial.py ;;
         react) good=App.lifecycle.tsx; bad=invalid-name.lifecycle.tsx ;;

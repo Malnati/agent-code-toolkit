@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 170,
-  "total_bytes": 887783,
+  "total_bytes": 887793,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -374,8 +374,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-django/.ls-lint.yml",
-      "sha256": "12d84583d2d3062a198169a3fb5bf73f81558b1bf6d3955467efc08ec64a0083",
-      "bytes": 376,
+      "sha256": "92b9219c39c6feaa982f9625ddc7edba82d2826aea356ec290bb90b3def7de46",
+      "bytes": 386,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-django/.ls-lint.yml",
