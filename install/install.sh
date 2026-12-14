@@ -242,7 +242,7 @@ cmd_install() {
     fi
     if [ -n "$MANTIS_REPO" ]; then
         MANTIS_REPO=$(git -C "$MANTIS_REPO" rev-parse --show-toplevel) || die "Checkout Git inválido"
-        "$REPO_ROOT/bin/mantis-init" "$MANTIS_REPO" --profile adapt-existing --template "${MANTIS_TEMPLATE:-auto}" --dry-run
+        "$REPO_ROOT/bin/mantis-init" "$MANTIS_REPO" --profile adapt-existing --template "${MANTIS_TEMPLATE:-auto}" --dry-run >>"${TOOLKIT_INSTALL_REPORT:-/dev/stdout}" 2>&1
     fi
     # Validate selected configurations before copying files or wiring memory.
     saved_dry_run=$DRY_RUN
@@ -260,7 +260,7 @@ cmd_install() {
         return 0
     fi
     if [ -n "$MANTIS_REPO" ]; then
-        "$PREFIX/bin/mantis-init" "$MANTIS_REPO" --profile adapt-existing --template "${MANTIS_TEMPLATE:-auto}"
+        "$PREFIX/bin/mantis-init" "$MANTIS_REPO" --profile adapt-existing --template "${MANTIS_TEMPLATE:-auto}" >>"${TOOLKIT_INSTALL_REPORT:-/dev/stdout}" 2>&1
     fi
     python3 -B "$REPO_ROOT/install/verify.py" --prefix "$PREFIX"
     log "Proximo passo: reinicie o Codex para carregar hooks/MCP; rode install/install.sh doctor."

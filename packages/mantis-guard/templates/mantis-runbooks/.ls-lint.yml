@@ -10,5 +10,7 @@ ls:
     .md: regex:^RB-[0-9]{3}-[a-z][a-z0-9-]*$ | kebab-case
 
 ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
   - .git
   - .serena

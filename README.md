@@ -42,6 +42,12 @@ principais: `--prefix`, `--profile`, `--agents codex`, `--dry-run`, `--yes`.
 Para servidores Ubuntu headless com Codex na VPS, use `--deployment codex-vps`
 (veja [docs/install.md](docs/install.md)).
 
+Para instalar a CI em um projeto GitHub, use `install --repo DIR` e simule com
+`--dry-run`. O toolkit identifica os componentes Python, Django, TypeScript e
+single-spa e gera um workflow versionado para pushes e pull requests.
+`upgrade --repo DIR` recalcula os checks e preserva workflows editados.
+[Instalação e regras de atualização](docs/install.md#ci-nos-projetos-github)
+
 ## Uso diário
 
 ```sh

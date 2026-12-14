@@ -11,6 +11,8 @@ ls:
   .json: kebab-case
 
 ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
   - .git
   - .ruff_cache
   - '**/.venv'

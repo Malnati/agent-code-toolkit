@@ -12,6 +12,8 @@ ls:
   .md: kebab-case | SCREAMING_SNAKE_CASE
 
 ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
   - .git
   - '**/node_modules'
   - dist

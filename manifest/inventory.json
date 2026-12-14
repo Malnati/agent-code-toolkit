@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 170,
-  "total_bytes": 887793,
+  "file_count": 180,
+  "total_bytes": 974145,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -340,9 +340,20 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/mantis-guard/scripts/ci_profiles.py",
+      "sha256": "de3a79d7ead7f8e58d9a59d182e41c8de20047008c406c68a889ebd16f2667a8",
+      "bytes": 6913,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/scripts/ci_profiles.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "packages/mantis-guard/scripts/mantis_init_repo.py",
-      "sha256": "fd92abe99b74bfa9b30d1f9e7acdf2c17802bd425d2dd6b4b9faf0e7cdc02fb8",
-      "bytes": 8219,
+      "sha256": "cbf67006010adc6f0492c6fba864b83c0da1ae726d093214b3d9c2a1c1eafb6e",
+      "bytes": 10124,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/scripts/mantis_init_repo.py",
@@ -351,9 +362,20 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/mantis-guard/scripts/project_ci.py",
+      "sha256": "d03bcadc6b1914cb5ea0231112152578c6909b5a037baf6bd346f7cf4e092849",
+      "bytes": 8086,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/scripts/project_ci.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "packages/mantis-guard/templates/mantis-automation/.ls-lint.yml",
-      "sha256": "09bfc690dffad3c4008b760e8f4dbd8afc53fccead1d492d5478ec47ec9dfd8e",
-      "bytes": 316,
+      "sha256": "9ef84c863a71a6066dd6e96d68feb4820319971132db616eb89ed3ceb7d9d104",
+      "bytes": 390,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-automation/.ls-lint.yml",
@@ -374,8 +396,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-django/.ls-lint.yml",
-      "sha256": "92b9219c39c6feaa982f9625ddc7edba82d2826aea356ec290bb90b3def7de46",
-      "bytes": 386,
+      "sha256": "350b2e9719814f9fbdb8c150047dd2c769fab1897b2bd0739e35d27bec9cfa1d",
+      "bytes": 460,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-django/.ls-lint.yml",
@@ -396,8 +418,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-docs/.ls-lint.yml",
-      "sha256": "2ba896df1f28fe0f2178d391a632a2af37408fc7fdf6af4b33ab77badfc2ab36",
-      "bytes": 152,
+      "sha256": "ab6d25f402716a74cc45f74b8393013d896715d5d3248d323f15d179c1135148",
+      "bytes": 226,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-docs/.ls-lint.yml",
@@ -418,8 +440,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-mixed/.ls-lint.yml",
-      "sha256": "bd99b50222c49fa791e8c2f174c782fd68ebf3b74e1c286d23ccb951d7a82c35",
-      "bytes": 376,
+      "sha256": "77cdeb882e63ff98967fe54ece7b8d95e466ab3f869f9c93d6f3e352238b72b0",
+      "bytes": 450,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-mixed/.ls-lint.yml",
@@ -451,8 +473,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-python/.ls-lint.yml",
-      "sha256": "72144dff1da8a1f9b85446c7dc09d64a3e91c23a9edfaf553154c31943ba2873",
-      "bytes": 800,
+      "sha256": "41064bb697e96ac241788eb3553cdb27816899db3eb97e6c63a9363c20c72358",
+      "bytes": 893,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-python/.ls-lint.yml",
@@ -594,8 +616,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-react/.ls-lint.yml",
-      "sha256": "36981be3f0e6d8f3a4aded4547fd30377aad4232f6806ab8d303e6582a8d4267",
-      "bytes": 413,
+      "sha256": "00c0fbf8a3f64ea19d0b34ffd1401e3280a2922c9bb0b5710d12ba8567bbeec0",
+      "bytes": 487,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-react/.ls-lint.yml",
@@ -616,8 +638,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-runbooks/.ls-lint.yml",
-      "sha256": "e3a394a575b673a56fa08d86c353b614d6e7f27d8e7547792b0308ab08822b3d",
-      "bytes": 321,
+      "sha256": "cfa5601670aa436f76f9d745f98c789bab766dd1830fc6ce2ac2a7e66dd4ce75",
+      "bytes": 395,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-runbooks/.ls-lint.yml",
@@ -637,6 +659,28 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/mantis-guard/templates/mantis-sspa/.ls-lint.yml",
+      "sha256": "436e3728871e7485c8fbbebbd529e2277eadcf31371893f0227610aa0ab4895e",
+      "bytes": 305,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/templates/mantis-sspa/.ls-lint.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mantis-guard/templates/mantis-sspa/AGENTS.md",
+      "sha256": "7253925d5fd64184c910c776042ca42137280ce3d1a9cb4e502a7e826493a01c",
+      "bytes": 43,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/templates/mantis-sspa/AGENTS.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "packages/mantis-guard/templates/mantis-typescript/.gitignore",
       "sha256": "174e53fd253404833e949d4b7bef972b5b90e216587ebdb6d1fb99cd550d9f5e",
       "bytes": 45,
@@ -649,8 +693,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-typescript/.ls-lint.yml",
-      "sha256": "090b6bfb91f75f43852a77ab008a99bc4fdcfbff61a0acef179e64f48206e855",
-      "bytes": 408,
+      "sha256": "f0c112d068c72fbd1e40bed5e75cbcffee06d618028e91e8d9b502fc74531e82",
+      "bytes": 482,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-typescript/.ls-lint.yml",
@@ -714,6 +758,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "packages/mantis-guard/templates/mantis-typescript/package-lock.json",
+      "sha256": "5e83f0663d524e67f228a7bb5bd14e6cd3af72feb25fc5efedfcef2c07100c12",
+      "bytes": 55169,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/templates/mantis-typescript/package-lock.json",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "packages/mantis-guard/templates/mantis-typescript/package.json",
       "sha256": "f80866df1543b5bad361788bb944a8badfbf9549dfa52041d102315b144fcda2",
       "bytes": 529,
@@ -770,8 +825,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-typescript/tsconfig.json",
-      "sha256": "4fe1fcb883bc790a8c63eb601cfaa34ff57c78fc9b39f34a34c50e1eb6d09081",
-      "bytes": 334,
+      "sha256": "8a4d47b5d78b9d53781166fd457a25de4dc924dcd7e5037adc99f4bd35cf7a17",
+      "bytes": 394,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-typescript/tsconfig.json",
@@ -1583,6 +1638,61 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/ci/check.sh",
+      "sha256": "b4a27e72d8113495f8b672756d3c0271a733643c61503f21468e9debfd6308e2",
+      "bytes": 1397,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/ci/check.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/ci/node-version",
+      "sha256": "8fb7215a78fb2dacb282d6fca135a48bd69892ad6560efa3c5a9c12b0200ac7c",
+      "bytes": 8,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/ci/node-version",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/ci/run-checks.py",
+      "sha256": "b3aa780d894560c018bc471a96d266c38468e25f44e742ddf9a3dabadbdb0161",
+      "bytes": 6754,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/ci/run-checks.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/ci/workflows/agent-code-toolkit-v0.1.0.yml",
+      "sha256": "af9895099ddc34ae294fc359f2b406c1de2e12f9c1f2e59c4f740dd2b619de2e",
+      "bytes": 577,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/ci/workflows/agent-code-toolkit-v0.1.0.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "install/ci/workflows/agent-code-toolkit-v0.1.1.yml",
+      "sha256": "da4f6402e44c1d2cf329c5750c5ec709028aa7447d19787d8a35ec2bbf11cc3f",
+      "bytes": 655,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/ci/workflows/agent-code-toolkit-v0.1.1.yml",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/codex-doctor.py",
       "sha256": "9dc344c5e7d23abc37c4c76e6cd9f798979d4d2de7796c082dcd41374e13fc27",
       "bytes": 8132,
@@ -1606,8 +1716,8 @@
     },
     {
       "path": "install/codex-workspace.py",
-      "sha256": "fae68ce34f67914672f4b4ce99568b3315b5b794e005650e8a4fd70bd2d86e83",
-      "bytes": 11981,
+      "sha256": "881f05a0af04051370e7cd994ba0ec40f6f1c6a7e3f369a3e9b8b260240f8083",
+      "bytes": 12001,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/codex-workspace.py",
@@ -1617,8 +1727,8 @@
     },
     {
       "path": "install/install.sh",
-      "sha256": "8a7e37ebb4091053f6e28f5f56664f2e05aa298694ba585ac2b2430f412cfbdd",
-      "bytes": 11163,
+      "sha256": "86d2d83fc8e006b979186586b4a4ff8ed2d2be5e67abe1387bffb3e77b96c35e",
+      "bytes": 11259,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/install.sh",
@@ -1639,8 +1749,8 @@
     },
     {
       "path": "install/lib/codex-vps.sh",
-      "sha256": "bf0f682e5308fbf7499c2257c7feedf61cd21165a808480f955b702efe5484c0",
-      "bytes": 13211,
+      "sha256": "5812742fdfaa067e88639b8450fc7286971ce0baec545d7485b5a446fe40b7d8",
+      "bytes": 13233,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-vps.sh",
@@ -1793,8 +1903,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "6168bd4c3917a7d563b5453f62b68cbd4f2d928007d1fe8456442be309c8751f",
-      "bytes": 10842,
+      "sha256": "e3683c974a509fb34b5d82c6e904dca645a14dddff0ee4a9b8fe95410e8d017b",
+      "bytes": 14192,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -1914,8 +2024,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "60fd80c3d2f1ae7232a5b481c8b2eb6bcdf731799476926327bd02ed7aed0186",
-      "bytes": 5668,
+      "sha256": "9b67b73e285a71e81c2ed2ca364b8de8c95147118a4e711536f57bea6ef97b5d",
+      "bytes": 6049,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",

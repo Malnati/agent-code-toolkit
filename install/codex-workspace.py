@@ -114,7 +114,7 @@ def origin_slug(raw: bytes) -> str | None:
     return None
 
 
-def git_read(checkout: Path, *args: str, deadline: float) -> bytes | None:
+def git_read(checkout: Path, *args: str, deadline: float, limit: int = 8192) -> bytes | None:
     left = deadline - time.monotonic()
     if left <= 0:
         raise TimeoutError
@@ -123,7 +123,7 @@ def git_read(checkout: Path, *args: str, deadline: float) -> bytes | None:
         command, cwd="/", env=GIT_ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, timeout=min(left, 3), check=False,
     )
-    if result.returncode == 0 and len(result.stdout) <= 8192:
+    if result.returncode == 0 and len(result.stdout) <= limit:
         return result.stdout
     return None
 

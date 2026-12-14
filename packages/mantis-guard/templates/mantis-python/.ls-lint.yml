@@ -1,5 +1,5 @@
 ls:
-  .dir: kebab-case | snake_case
+  .dir: kebab-case | snake_case | regex:^\.github$
 
   skills/*:
     .dir: kebab-case
@@ -30,6 +30,8 @@ ls:
     .py: regex:^(test_[a-z0-9_]+|conftest|__init__)$
 
 ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
   - .git
   - .venv
   - .rules
