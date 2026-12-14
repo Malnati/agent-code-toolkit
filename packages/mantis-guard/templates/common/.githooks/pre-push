@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Run the project's configured checks once per push."""
+import os
+import shutil
+import sys
+from pathlib import Path
+
+path = [entry for entry in os.get_exec_path() if Path(entry).is_absolute()]
+checker = shutil.which("code-check", path=os.pathsep.join(path))
+if not checker:
+    sys.exit("[ERRO] code-check ausente. Próximo passo: instale o agent-code-toolkit "
+             "(perfil minimal) e inclua o diretório bin no PATH.")
+
+# npm installs ESLint and Prettier locally. Keep the toolkit first on PATH.
+local_bin = Path.cwd() / "node_modules/.bin"
+if local_bin.is_dir():
+    os.environ["PATH"] = os.pathsep.join([*path, str(local_bin)])
+
+# Git supplies the remote and refs. code-check takes only the checkout root.
+try:
+    os.execv(checker, [checker, "."])
+except OSError:
+    sys.exit("[ERRO] Falha ao executar code-check. Próximo passo: confira a instalação do toolkit.")

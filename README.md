@@ -66,6 +66,24 @@ code-check .
 `analyze-similarity` resolve os pacotes no layout de repositório
 (`<repo>/packages`) ou no layout instalado (`<prefix>/lib/agent-code-toolkit`).
 
+## Clonar um projeto com pre-push
+
+O `mantis-init` cria `.githooks/pre-push` nos templates `python` e `typescript`.
+Depois que o projeto versionar o executável, use o comando abaixo **somente
+para repositórios confiáveis**. Ele ativa todos os hooks de `.githooks`
+nesse clone.
+
+```sh
+git clone -c core.hooksPath=.githooks https://github.com/organizacao/projeto.git
+```
+
+O Git comum não ativa hooks versionados ao clonar. O comando acima configura
+o Git localmente. Instale o perfil `minimal` e as dependências do projeto antes
+do primeiro push. O hook executa `code-check .` e bloqueia o envio se alguma
+verificação falhar ou faltar uma ferramenta necessária.
+
+Consulte [a preparação do projeto, os clones existentes e a CI](docs/install.md#pre-push-do-projeto).
+
 ## O que é instalado
 
 ```

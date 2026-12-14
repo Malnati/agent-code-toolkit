@@ -1,3 +1,4 @@
+.agent-code-toolkit/
 node_modules/
 dist/
 coverage/
