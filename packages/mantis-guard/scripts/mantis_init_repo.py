@@ -7,13 +7,18 @@ sem sobrescrever arquivos ja existentes (a menos que `--force` seja passado).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+import subprocess
 from pathlib import Path
+
+from ci_profiles import single_spa
+from project_ci import configure, github_root, sources
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_ROOT = REPO_ROOT / "templates"
-TEMPLATE_DIRS = {name: f"mantis-{name}" for name in ("python", "typescript", "docs", "react", "django", "mixed", "automation", "runbooks")}
+TEMPLATE_DIRS = {name: f"mantis-{name}" for name in ("python", "typescript", "docs", "react", "sspa", "django", "mixed", "automation", "runbooks")}
 GUIDANCE = REPO_ROOT.parent / "agent-rules/mantis-codex.section.md"
 BEGIN = "<!-- BEGIN MANTIS-CODEX -->"
 END = "<!-- END MANTIS-CODEX -->"
@@ -45,8 +50,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--template",
         choices=("auto", *TEMPLATE_DIRS),
-        default="python",
-        help="Template MANTIS a aplicar (default: python).",
+        help="Template MANTIS a aplicar (auto em checkouts GitHub; python em outros destinos).",
     )
     parser.add_argument("--dry-run", action="store_true", help="Apenas lista o que seria criado.")
     parser.add_argument("--force", action="store_true", help="Sobrescreve arquivos ja existentes.")
@@ -102,27 +106,40 @@ def raise_walk_error(error: OSError) -> None:
     raise error
 
 
-def detect_template(target: Path) -> str:
-    """Classify source files without following symlinks or inspecting generated output."""
+def local_paths(target: Path) -> list[Path]:
+    """Discover files in a standalone scaffold target."""
     paths = []
     generated = {"node_modules", "dist", "build", "coverage", "__pycache__", "vendor"}
     for directory, children, files in os.walk(target, onerror=raise_walk_error):
         children[:] = [name for name in children if not name.startswith(".") and name not in generated]
         relative = Path(directory).relative_to(target)
         paths.extend(relative / name for name in files if not name.startswith("."))
+    return paths
+
+
+def detect_template(target: Path, paths) -> str:
     suffixes = {path.suffix for path in paths}
     names = {path.name for path in paths}
-    if "manage.py" in names and any("migrations" in path.parts for path in paths):
+    if "manage.py" in names and ("settings.py" in names or any("migrations" in path.parts for path in paths)):
         return "django"
+    for manifest in (target / path for path in paths if path.name == "package.json"):
+        if manifest.is_symlink():
+            continue
+        try:
+            package = json.loads(manifest.read_text())
+        except (UnicodeError, ValueError):
+            continue
+        if isinstance(package, dict) and single_spa(package):
+            return "sspa"
     if "package.json" in names and ".tsx" in suffixes:
         return "react"
     if ".py" in suffixes and suffixes.intersection({".js", ".mjs", ".ts", ".tsx"}):
         return "mixed"
     if ".py" in suffixes and suffixes.intersection({".sh", ".bash"}):
         return "automation"
-    if ".py" in suffixes:
+    if suffixes & {".py", ".pyi"}:
         return "python"
-    if suffixes.intersection({".ts", ".tsx"}):
+    if "tsconfig.json" in names or suffixes.intersection({".ts", ".tsx", ".mts", ".cts"}):
         return "typescript"
     if any(path.match("docs/runbooks/RB-*/*") for path in paths):
         return "runbooks"
@@ -137,9 +154,18 @@ def main(argv: list[str] | None = None) -> int:
     if not target.is_dir():
         print("[ERRO] Diretório alvo ausente. Próximo passo: informe um diretório existente ou crie o checkout.", file=sys.stderr)
         return 1
+    github = github_root(target.resolve())
+    files = sources(github) if github else None
+    if github:
+        target = github
     try:
-        selected = detect_template(target) if args.template == "auto" else args.template
+        selected = args.template or ("auto" if github else "python")
+        if selected == "auto":
+            selected = detect_template(target, files if files is not None else local_paths(target))
     except ValueError:
+        if github and args.profile == "adapt-existing":
+            print("[INFORMAÇÃO] Nenhuma verificação aplicável. Próximo passo: revise o perfil quando o projeto mudar.")
+            return 0
         print("[ERRO] Perfil indeterminado. Próximo passo: selecione --template explicitamente.", file=sys.stderr)
         return 1
     template_root = TEMPLATES_ROOT / TEMPLATE_DIRS[selected]
@@ -153,6 +179,17 @@ def main(argv: list[str] | None = None) -> int:
         print("[ERRO] AGENTS.md não foi atualizado. Próximo passo: resolva marcadores MANTIS "
               "conflitantes ou use um arquivo regular.", file=sys.stderr)
         return 1
+    scaffold = _iter_template_files(args.profile, template_root)
+    package = target / "package.json"
+    if (template_root / "package-lock.json" in scaffold and package.exists() and not args.force
+            and (package.is_symlink() or package.read_bytes() != (template_root / "package.json").read_bytes())):
+        scaffold.remove(template_root / "package-lock.json")
+    if github:
+        for src in scaffold:
+            dest = target / src.relative_to(template_root)
+            if dest.resolve() != dest:
+                raise ValueError(f"destino de template com link simbólico: {dest.name!r}")
+        configure(github, files, template_root, selected, scaffold, args.dry_run)
     agents = target / "AGENTS.md"
     exists = agents.exists()
     created = int(not exists)
@@ -162,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         agents.write_bytes(guidance)
 
 
-    for src in _iter_template_files(args.profile, template_root):
+    for src in scaffold:
         rel = src.relative_to(template_root)
         if rel == Path("AGENTS.md"):
             continue
@@ -193,6 +230,9 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, UnicodeError):
+    except ValueError as exc:
+        print(f"[ERRO] Configuração inválida ({exc}). Próximo passo: revise o checkout.", file=sys.stderr)
+        raise SystemExit(1) from None
+    except (OSError, subprocess.SubprocessError):
         print("[ERRO] Configuração MANTIS não concluída. Próximo passo: confira os templates e as permissões do checkout.", file=sys.stderr)
         raise SystemExit(1) from None

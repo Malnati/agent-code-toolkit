@@ -5,5 +5,7 @@ ls:
   .yaml: kebab-case
 
 ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
   - .git
   - .serena

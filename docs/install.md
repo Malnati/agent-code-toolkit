@@ -52,7 +52,7 @@ sh install/install.sh install --deployment codex-vps --target-user dev \
   --repo /caminho/do/checkout --template python --yes
 ```
 
-Use `typescript` para o template TypeScript. O instalador sempre usa
+O perfil padrão é `auto`. `upgrade --repo` também atualiza a CI do checkout. Use `typescript` para selecionar esse template explicitamente. O instalador sempre usa
 `mantis-init` em modo `adapt-existing`: preserva a política existente e
 sincroniza apenas o bloco MANTIS (`<!-- BEGIN MANTIS-CODEX -->`) no `AGENTS.md`
 raiz, mesmo quando `.ls-lint.yml` já existe.
@@ -151,6 +151,62 @@ dados externos não são removidos.
 Valide scripts POSIX com `sh .github/scripts/lint-shell.sh`. O linter usa
 `shellcheck -s sh` nos `.sh` versionados e nos lançadores de shell de `bin/` e
 dos pacotes. Execute `sh tests/run.sh` para a suíte offline completa.
+
+## CI nos projetos GitHub
+
+Informe o checkout ou um subdiretório ao instalador. A instalação e o upgrade
+portáteis aceitam os mesmos argumentos de projeto que o deployment `codex-vps`.
+
+```sh
+sh install/install.sh install --repo /projetos/loja --dry-run
+sh install/install.sh install --repo /projetos/loja --yes
+sh install/install.sh upgrade --repo /projetos/loja --yes
+```
+
+O instalador reconhece um `origin` de github.com via HTTPS ou SSH. O plano lista
+a evidência por componente, as ferramentas selecionadas, os pré-requisitos
+ausentes e os arquivos a gravar ou preservar. A descoberta usa o índice e os
+arquivos locais novos aceitos pelo Git. Ela não executa código do destino.
+`mantis-init` usa o mesmo mecanismo. O argumento `--template` seleciona a
+política MANTIS de nomes e scaffolding. Em monorepos, os checks são escolhidos
+por componente, inclusive quando há diversas aplicações Django.
+
+| Perfil | Verificações |
+| --- | --- |
+| Python | Ruff, regras AST, BasedPyright quando configurado e a CLI de segurança Python com dependências auditáveis. |
+| Django | Verificações Python e `manage.py check` com ambiente preparado por lock uv ou requirements com versões fixadas. |
+| TypeScript | Regras AST, script de typecheck ou compilador do projeto, ESLint e Prettier conforme configuração. |
+| SSPA | Identificação de single-spa ou adaptador pelo manifesto, política de nomes para microfrontends e checks do pacote. |
+| Documentação e runbooks | Política MANTIS de nomes com ls-lint. |
+
+Versione `.agent-code-toolkit/`, o workflow e as configurações MANTIS geradas.
+O GitHub Actions roda em cada push e pull request com permissão de leitura.
+O comando `sh .agent-code-toolkit/check.sh` reproduz a etapa em Ubuntu com Git,
+Python 3.12, Node.js e uv. Usa um snapshot dos arquivos no índice Git, instala
+as ferramentas em um diretório temporário e prepara os pacotes npm com o
+lockfile aplicável. A auditoria de dependências provisiona o banco do Trivy
+antes da análise. Um check selecionado que não puder ser executado falha.
+
+### Atualização do workflow
+
+Os originais distribuídos em `install/ci/workflows/` são imutáveis. Para lançar
+uma alteração de YAML, acrescente um arquivo com a próxima versão estável
+`agent-code-toolkit-vMAJOR.MINOR.PATCH.yml` e conserve os anteriores. A seleção
+compara os três números. Uma mudança de perfil atualiza o bundle mesmo se o YAML
+for idêntico.
+
+O instalador compara os bytes do workflow existente com o original **daquela
+versão**. Uma cópia intacta antiga dá lugar à mais recente. Uma cópia editada
+é preservada como `agent-code-toolkit-vX.Y.Z-custom.yml`. Se esse nome já
+contiver outra edição, as seguintes recebem `-custom-2.yml`, `-custom-3.yml`
+e assim por diante. Um workflow legado sem versão ou com versão antiga
+desconhecida também é preservado. Uma versão instalada superior suspende a
+atualização de CI até o toolkit alcançar essa versão.
+
+O GitHub também executa os workflows `-custom.yml` conforme seus gatilhos.
+O inventário `.agent-code-toolkit/managed.json` identifica os arquivos do
+bundle. Ao encontrar edição local conflitante em um deles, o instalador indica
+o caminho antes de substituir o workflow.
 
 ## Instalação só de MCP
 

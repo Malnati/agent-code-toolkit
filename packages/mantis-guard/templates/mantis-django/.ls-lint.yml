@@ -9,6 +9,8 @@ ls:
     .py: regex:^(__init__|[0-9]{4}_[a-z][a-z0-9_]*)$
 
 ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
   - .git
   - '**/.venv'
   - '**/__pycache__'
