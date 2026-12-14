@@ -6,3 +6,4 @@ ls:
 
 ignore:
   - .git
+  - .serena

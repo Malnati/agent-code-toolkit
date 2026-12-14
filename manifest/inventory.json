@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 170,
-  "total_bytes": 887131,
+  "total_bytes": 887783,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -352,8 +352,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-automation/.ls-lint.yml",
-      "sha256": "bfb7793e0ad2d8abd648d63be5b28fa78315184b35e84345ea835a6b0b51732d",
-      "bytes": 304,
+      "sha256": "09bfc690dffad3c4008b760e8f4dbd8afc53fccead1d492d5478ec47ec9dfd8e",
+      "bytes": 316,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-automation/.ls-lint.yml",
@@ -374,8 +374,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-django/.ls-lint.yml",
-      "sha256": "09cd73d4fa11b59ac990a6967c3ab4c8b0c3856a5588fd07d9bc8875186205a3",
-      "bytes": 364,
+      "sha256": "12d84583d2d3062a198169a3fb5bf73f81558b1bf6d3955467efc08ec64a0083",
+      "bytes": 376,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-django/.ls-lint.yml",
@@ -396,8 +396,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-docs/.ls-lint.yml",
-      "sha256": "777b0c577a670c2cbc2fff17d07867c989c99ca581b7a27c5e73b0344ea1ab3a",
-      "bytes": 140,
+      "sha256": "2ba896df1f28fe0f2178d391a632a2af37408fc7fdf6af4b33ab77badfc2ab36",
+      "bytes": 152,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-docs/.ls-lint.yml",
@@ -418,8 +418,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-mixed/.ls-lint.yml",
-      "sha256": "b4c455cf171505191e313dd520f7c6ff676dc567380873c68b12ff7dbe5ee04e",
-      "bytes": 364,
+      "sha256": "bd99b50222c49fa791e8c2f174c782fd68ebf3b74e1c286d23ccb951d7a82c35",
+      "bytes": 376,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-mixed/.ls-lint.yml",
@@ -594,8 +594,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-react/.ls-lint.yml",
-      "sha256": "2384042f3325ee5676b19c500b95167d18efceb41a6de3d84590d39af58dfb5a",
-      "bytes": 401,
+      "sha256": "36981be3f0e6d8f3a4aded4547fd30377aad4232f6806ab8d303e6582a8d4267",
+      "bytes": 413,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-react/.ls-lint.yml",
@@ -616,8 +616,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-runbooks/.ls-lint.yml",
-      "sha256": "45d2f829b06a5d67a4ef2c63302bafb4d7840036444df56a9bc76d7114fe92ea",
-      "bytes": 309,
+      "sha256": "e3a394a575b673a56fa08d86c353b614d6e7f27d8e7547792b0308ab08822b3d",
+      "bytes": 321,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-runbooks/.ls-lint.yml",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/agents.md",
-      "sha256": "819bf6c163d30f8ee61d4c96ed09639d40d3ce36d914fddba92e2e367eb3e14a",
-      "bytes": 5173,
+      "sha256": "099db88944cf58d7bbbff1cad911344d66fd7d0c4abba0bbbdb4fdb6f234224b",
+      "bytes": 5753,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/agents.md",

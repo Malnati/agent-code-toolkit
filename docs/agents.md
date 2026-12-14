@@ -100,3 +100,13 @@ sem executar configuração JavaScript, scripts ou plugins do checkout. Falha de
 infraestrutura, limite de tempo ou configuração obrigatória não suportada
 resulta em validação incompleta, nunca em aprovação. `Stop` solicita no máximo
 uma rodada de correção por turno e nenhum hook desfaz edições.
+
+### Consultas semânticas em checkouts mistos
+
+Com Serena v2, selecione `agent_interface: tools` na configuração de usuário
+para disponibilizar as operações de símbolos diretamente ao Codex. Confira
+`get_symbols_overview` com um arquivo real. O runtime MCP é offline. Prepare
+o servidor de linguagem antes de abrir a sessão. Em checkouts Python e
+JavaScript, declare `python_basedpyright` e `typescript` no campo
+`language_servers` do projeto local Serena. Associe o BasedPyright ao binário
+do prefixo. O servidor TypeScript usa as versões fixadas pelo runtime Serena.
