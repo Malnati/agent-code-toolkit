@@ -33,6 +33,16 @@ class ComponentTests(unittest.TestCase):
             self.assertEqual([call[0] for call in calls], ["ls-lint", "uv sync", "basedpyright", "django-check"])
             self.assertEqual(calls[-1][1][0], root / ".venv/bin/python")
 
+    def test_explicit_python_files_still_respect_project_exclusions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "migration.py"
+            path.touch()
+            calls = []
+            with patch.dict(check.__globals__, run=lambda *args: calls.append(args)):
+                check(root, [{"path": ".", "profiles": ["python"], "checks": ["ruff"]}])
+            self.assertEqual(calls[-1][1], ["ruff", "check", "--force-exclude", "--", path])
+
     def test_shared_lock_runs_prettier_once_from_ignore_file_directory(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

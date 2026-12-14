@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 180,
-  "total_bytes": 974126,
+  "total_bytes": 974145,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1661,8 +1661,8 @@
     },
     {
       "path": "install/ci/run-checks.py",
-      "sha256": "2c151475a867fe9cf595552f3051f92dd182188c6709e4c05da038ee20b31fb2",
-      "bytes": 6735,
+      "sha256": "b3aa780d894560c018bc471a96d266c38468e25f44e742ddf9a3dabadbdb0161",
+      "bytes": 6754,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/ci/run-checks.py",

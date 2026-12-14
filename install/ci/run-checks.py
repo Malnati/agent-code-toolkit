@@ -96,7 +96,7 @@ def check(root, scopes):
                 npm_ready.add(npm)
         for label in row["checks"]:
             if label == "ruff":
-                batches(label, ["ruff", "check"], selected[cwd, "python"], cwd)
+                batches(label, ["ruff", "check", "--force-exclude"], selected[cwd, "python"], cwd)
             elif label.startswith("ast-"):
                 language = label.removeprefix("ast-")
                 paths = selected[cwd, language]
