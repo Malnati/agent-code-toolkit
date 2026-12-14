@@ -33,7 +33,7 @@ class WorkspaceTests(unittest.TestCase):
         self.policy.write_text("ls:\n  .md: kebab-case\n", encoding="utf-8")
         self.relative = "docs/team/draft"
         self.path = f"{self.relative}/sample.md"
-        self.git_origins = {self.checkout: b"https://user:" + b"PRIVATE_FIXTURE" + b"@github.com/Aneety/framey.git\0"}
+        self.git_origins = {self.checkout: b"https://user:" + b"PRIVATE_FIXTURE" + b"@github.com/example-org/sample-repo.git\0"}
         self.code = 0
         self.diagnostic = ""
         self.invoke(self.workspace["configure"], self.prefix, str(self.workspaces), "save")
@@ -66,7 +66,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertNotEqual(kwargs["cwd"], self.checkout)
         return subprocess.CompletedProcess(command, self.code, self.diagnostic.encode())
 
-    def validate(self, slug="Aneety/framey", relative="docs/team/draft"):
+    def validate(self, slug="example-org/sample-repo", relative="docs/team/draft"):
         with patch("subprocess.run", side_effect=self.run_command) as command:
             result = self.invoke(self.workspace["validate"], self.prefix, slug, relative)
         return result, command
@@ -107,11 +107,11 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.file.read_text(), "unchanged")
 
     def test_validation_preserves_files_and_index(self):
-        for slug, candidate in (("Aneety/framey", False), ("Aneeety/framey", True)):
+        for slug, candidate in (("example-org/sample-repo", False), ("examplee-org/sample-repo", True)):
             with self.subTest(slug=slug):
                 (status, report), command = self.validate(slug)
                 self.assertEqual(status, 0)
-                self.assertIn("Aneety/framey", report)
+                self.assertIn("example-org/sample-repo", report)
                 self.assertEqual("candidato" in report, candidate)
                 self.assertIn("validado, sem alterações necessárias", report)
                 self.assertEqual(command.call_count, 3)
@@ -120,26 +120,26 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_ambiguous_or_unverifiable_identity(self):
         another = self.make_checkout("second")
-        self.git_origins[another] = b"git@github.com:Other/framey.git\0"
-        (status, report), command = self.validate("Aneeety/framey", "docs//team/missing")
+        self.git_origins[another] = b"git@github.com:other-org/sample-repo.git\0"
+        (status, report), command = self.validate("examplee-org/sample-repo", "docs//team/missing")
         self.assertEqual(status, 2)
         self.assertIn("[ERRO] Identidade do checkout ausente ou ambígua.", report)
         self.assertIn("slug correto", report)
         self.assertNotIn("Diretório solicitado", report)
         self.assertTrue(all(call.args[0][0] == "/usr/bin/git" for call in command.call_args_list))
-        self.git_origins = {self.checkout: b"https://PRIVATE_FIXTURE@elsewhere.test/Aneety/framey.git\0"}
+        self.git_origins = {self.checkout: b"https://PRIVATE_FIXTURE@elsewhere.test/example-org/sample-repo.git\0"}
         (status, report), _ = self.validate()
         self.assertEqual(status, 2)
         self.assertIn("slug correto", report)
 
     def test_missing_directory_reports_canonical_checkout_and_requested_path(self):
         relative = "docs//team/missing"
-        for slug in ("Aneety/framey", "Aneeety/framey"):
+        for slug in ("example-org/sample-repo", "examplee-org/sample-repo"):
             with self.subTest(slug=slug):
                 (status, report), command = self.validate(slug, relative)
                 self.assertEqual(status, 2)
                 self.assertIn("[ERRO] Diretório solicitado indisponível", report)
-                self.assertIn("Aneety/framey", report)
+                self.assertIn("example-org/sample-repo", report)
                 self.assertIn(repr(relative), report)
                 self.assertIn("confira o caminho relativo dentro do checkout localizado", report)
                 self.assertNotIn("sessão", report)
@@ -199,7 +199,7 @@ class WorkspaceTests(unittest.TestCase):
         with patch.object(sys, "path", [str(hook), *sys.path]):
             guard = runpy.run_path(str(hook / "mantis_repo_guard.py"))["_restricted_preflight"]
         doctor = self.prefix / "bin/toolkit-doctor"
-        command = f"{doctor} --workspace Aneety/framey --path {self.relative}"
+        command = f"{doctor} --workspace example-org/sample-repo --path {self.relative}"
         with patch.object(shutil, "which", return_value=str(doctor)), patch("subprocess.Popen") as launch:
             for invocation, expected in (
                 (command, True),
@@ -207,7 +207,7 @@ class WorkspaceTests(unittest.TestCase):
                 (command + " && true", False),
                 (command + " > /tmp/test", False),
                 (command.replace("--path", "--path="), False),
-                (command.replace("Aneety/framey", "-x"), False),
+                (command.replace("example-org/sample-repo", "-x"), False),
                 (command.replace(str(doctor), "toolkit-doctor"), False),
             ):
                 with self.subTest(invocation=invocation):
