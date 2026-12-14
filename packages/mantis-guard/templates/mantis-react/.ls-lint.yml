@@ -1,0 +1,18 @@
+ls:
+  .dir: kebab-case | regex:^\.github$
+  .tsx: PascalCase | camelCase
+  .ts: camelCase | PascalCase
+  .messages.ts: PascalCase | camelCase
+  .config.ts: PascalCase | camelCase
+  .lifecycle.tsx: PascalCase
+  .d.ts: camelCase | kebab-case
+  .mjs: kebab-case
+  .json: kebab-case
+  .css: kebab-case
+  .md: kebab-case | SCREAMING_SNAKE_CASE
+
+ignore:
+  - .git
+  - '**/node_modules'
+  - dist
+  - coverage
