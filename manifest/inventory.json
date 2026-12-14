@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 180,
-  "total_bytes": 974145,
+  "file_count": 182,
+  "total_bytes": 982615,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -352,8 +352,8 @@
     },
     {
       "path": "packages/mantis-guard/scripts/mantis_init_repo.py",
-      "sha256": "cbf67006010adc6f0492c6fba864b83c0da1ae726d093214b3d9c2a1c1eafb6e",
-      "bytes": 10124,
+      "sha256": "2dc7627564be22494c94db8b286ecfd5f6e46fb92db91a605e9b97ed191c4c5a",
+      "bytes": 11861,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/scripts/mantis_init_repo.py",
@@ -368,6 +368,28 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/scripts/project_ci.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mantis-guard/templates/common/.githooks/pre-push",
+      "sha256": "81c87e04062cda07f3b22b8f87a9b88ebb2054ed5f8bd4df711b2f3ad6464998",
+      "bytes": 906,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/templates/common/.githooks/pre-push",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "packages/mantis-guard/templates/common/.github/workflows/mantis.yml",
+      "sha256": "c1e31067ae7b52091869922fe54889d6db40cabc8c5c52ed09d97faba647566b",
+      "bytes": 1402,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "packages/mantis-guard/templates/common/.github/workflows/mantis.yml",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -473,8 +495,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-python/.ls-lint.yml",
-      "sha256": "41064bb697e96ac241788eb3553cdb27816899db3eb97e6c63a9363c20c72358",
-      "bytes": 893,
+      "sha256": "7773d61bc559b011bdcc912a0f9380be5372efd2b53fd871d3d1285d013ea666",
+      "bytes": 919,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-python/.ls-lint.yml",
@@ -517,8 +539,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-python/pyproject.toml",
-      "sha256": "8508656ef86cd443f862407d58d394dab6eeca04696519a2709c28ba59952c03",
-      "bytes": 405,
+      "sha256": "741b4f81b78da5c1c3780b3eba83d07ffebe268f1f17359fa8598fa9a772afef",
+      "bytes": 446,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-python/pyproject.toml",
@@ -693,7 +715,7 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-typescript/.ls-lint.yml",
-      "sha256": "f0c112d068c72fbd1e40bed5e75cbcffee06d618028e91e8d9b502fc74531e82",
+      "sha256": "fdf0d5ea0201f30340800179d8a8435243cc8bb2c18a092fca3543a5699b833b",
       "bytes": 482,
       "mode": "source",
       "source": "agent-code-toolkit",
@@ -704,8 +726,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-typescript/.prettierignore",
-      "sha256": "d06643a37f59b138d40c6045190cb6752e6a8dbc3263f4c38b056be7a743bd83",
-      "bytes": 39,
+      "sha256": "c9ee262293328dcffa182993a7fa5e693da066fb9437a45b93e662531432a7e1",
+      "bytes": 60,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-typescript/.prettierignore",
@@ -737,8 +759,8 @@
     },
     {
       "path": "packages/mantis-guard/templates/mantis-typescript/AGENTS.md",
-      "sha256": "943cddfa034cb7ecbcf184a4e19c6cdc9cc5e2daa4fdf0aac15e40977a124b77",
-      "bytes": 835,
+      "sha256": "164af80df3117a8489e6847790322973e23d70f563cc27c53f44948356cc9282",
+      "bytes": 837,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "packages/mantis-guard/templates/mantis-typescript/AGENTS.md",
@@ -1903,8 +1925,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "e3683c974a509fb34b5d82c6e904dca645a14dddff0ee4a9b8fe95410e8d017b",
-      "bytes": 14192,
+      "sha256": "c33a8747ae8ec432b912c45df7186f5de0b09fe454e4db43bb280e077aedf838",
+      "bytes": 17753,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -2024,8 +2046,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "9b67b73e285a71e81c2ed2ca364b8de8c95147118a4e711536f57bea6ef97b5d",
-      "bytes": 6049,
+      "sha256": "d119ad380b7c9a016ad761cbc34b915c5ea5b48f3e88e1cd10c30128e6dfa0df",
+      "bytes": 6823,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",

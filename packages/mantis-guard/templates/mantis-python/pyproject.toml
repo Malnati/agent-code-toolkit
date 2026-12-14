@@ -1,4 +1,5 @@
 [tool.ruff]
+extend-exclude = [".agent-code-toolkit"]
 target-version = "py312"
 line-length = 100
 
