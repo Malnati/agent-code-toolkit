@@ -52,7 +52,7 @@ sh install/install.sh install --deployment codex-vps --target-user dev \
   --repo /caminho/do/checkout --template python --yes
 ```
 
-Use `typescript` para o template TypeScript. O instalador sempre usa
+O perfil padrão é `auto`. `upgrade --repo` também atualiza a CI do checkout. Use `typescript` para selecionar esse template explicitamente. O instalador sempre usa
 `mantis-init` em modo `adapt-existing`: preserva a política existente e
 sincroniza apenas o bloco MANTIS (`<!-- BEGIN MANTIS-CODEX -->`) no `AGENTS.md`
 raiz, mesmo quando `.ls-lint.yml` já existe.
@@ -112,6 +112,81 @@ chave incompatível interrompem a instalação antes de escrever. Revise
 O `toolkit-doctor` verifica o registro, a resposta de cada MCP (`ast-grep` e
 `serena`), as políticas globais e a confiança dos hooks gerenciados no Codex.
 
+## Pre-push do projeto
+
+### Preparação pelo mantenedor
+
+Na raiz de um projeto existente, escolha `python` ou `typescript`. O perfil
+`adapt-existing` preserva as configurações existentes. Para um projeto novo,
+omita `--profile adapt-existing` para gerar o template completo.
+
+```sh
+mantis-init . --template python --profile adapt-existing --dry-run
+mantis-init . --template python --profile adapt-existing
+git add --chmod=+x -- .githooks/pre-push
+git ls-files --stage -- .githooks/pre-push
+```
+
+Confira o modo `100755`, revise as alterações e publique o hook junto com as
+configurações do projeto. O gerador preserva o hook e o arquivo `mantis.yml`
+mesmo com `--force`. Se houver um hook próprio, integre `code-check .` nele e
+propague qualquer falha. O gerador não altera a configuração do Git.
+Em projetos com regras de nomes para diretórios, inclua `.githooks` e, se
+necessário, `.github` na lista `ignore` da política `.ls-lint.yml`.
+Se o projeto já usa Ruff ou Prettier, exclua o diretório gerado
+`.agent-code-toolkit` em `extend-exclude` do Ruff ou em `.prettierignore`.
+
+### Ativação para quem desenvolve
+
+Use apenas em projetos confiáveis. O Git pode executar qualquer hook
+presente em `.githooks`, inclusive durante o checkout. Esse diretório substitui
+o diretório padrão `.git/hooks` e prevalece sobre um `core.hooksPath` global.
+Se já usa hooks locais ou globais, confira o caminho efetivo com
+`git rev-parse --git-path hooks` e integre as verificações antes de trocar.
+
+Para um clone novo, passe `-c` **depois** de `clone` para persistir a opção.
+
+```sh
+git clone -c core.hooksPath=.githooks https://github.com/organizacao/projeto.git
+```
+
+Para um clone existente, após revisar os hooks, execute na raiz do projeto
+
+```sh
+git config --local core.hooksPath .githooks
+git config --local --get core.hooksPath
+test -x .githooks/pre-push && .githooks/pre-push
+```
+
+Para desfazer, restaure o valor local anterior ou, se não havia um,
+execute `git config --local --unset core.hooksPath`.
+
+O clone não instala dependências. Disponibilize Python 3.12+ e o diretório
+`bin` do perfil `minimal` no `PATH` do terminal ou cliente Git. Para TypeScript,
+execute `npm ci` com o lockfile do projeto. O hook procura ESLint e Prettier
+também em `node_modules/.bin`. Não baixa ferramentas.
+
+A cada push, `code-check .` examina a árvore de trabalho atual, inclusive
+alterações locais, conforme a configuração de ls-lint, Ruff, BasedPyright,
+Prettier, ESLint e ast-grep. Uma falha ou ferramenta ausente bloqueia o envio.
+Para ver os detalhes, execute o comando indicado no diretório do projeto.
+Se enviar outra branch ou tag, o conteúdo enviado pode diferir do checkout.
+
+### Verificação obrigatória no GitHub
+
+O [workflow de qualidade por perfil](#ci-nos-projetos-github) continua ativo
+nos projetos GitHub. Para gerar também `.github/workflows/mantis.yml` nos
+templates `python` e `typescript`, acrescente `--github-actions` ao
+`mantis-init` e versione o arquivo. O workflow executa `code-check .` em
+pull requests e na fila de merge. Usa uma revisão fixa do toolkit, instala
+as dependências com `uv sync --locked` quando há `uv.lock` e usa `npm ci`
+quando há `package.json`. Adapte esses passos se usar outro gerenciador.
+
+Depois da primeira execução, marque **MANTIS code-check** como obrigatório
+nas regras de proteção da branch de destino e exija pull requests. Essa
+configuração é feita no GitHub de cada projeto. O hook local pode ser
+ignorado com `git push --no-verify` ou ficar inativo em clones comuns.
+
 ## Instalação portátil (macOS e Linux)
 
 Requer Python 3.12+, Node.js 22.18+, npm, uv, curl, tar e unzip. Use um prefixo
@@ -151,6 +226,62 @@ dados externos não são removidos.
 Valide scripts POSIX com `sh .github/scripts/lint-shell.sh`. O linter usa
 `shellcheck -s sh` nos `.sh` versionados e nos lançadores de shell de `bin/` e
 dos pacotes. Execute `sh tests/run.sh` para a suíte offline completa.
+
+## CI nos projetos GitHub
+
+Informe o checkout ou um subdiretório ao instalador. A instalação e o upgrade
+portáteis aceitam os mesmos argumentos de projeto que o deployment `codex-vps`.
+
+```sh
+sh install/install.sh install --repo /projetos/loja --dry-run
+sh install/install.sh install --repo /projetos/loja --yes
+sh install/install.sh upgrade --repo /projetos/loja --yes
+```
+
+O instalador reconhece um `origin` de github.com via HTTPS ou SSH. O plano lista
+a evidência por componente, as ferramentas selecionadas, os pré-requisitos
+ausentes e os arquivos a gravar ou preservar. A descoberta usa o índice e os
+arquivos locais novos aceitos pelo Git. Ela não executa código do destino.
+`mantis-init` usa o mesmo mecanismo. O argumento `--template` seleciona a
+política MANTIS de nomes e scaffolding. Em monorepos, os checks são escolhidos
+por componente, inclusive quando há diversas aplicações Django.
+
+| Perfil | Verificações |
+| --- | --- |
+| Python | Ruff, regras AST, BasedPyright quando configurado e a CLI de segurança Python com dependências auditáveis. |
+| Django | Verificações Python e `manage.py check` com ambiente preparado por lock uv ou requirements com versões fixadas. |
+| TypeScript | Regras AST, script de typecheck ou compilador do projeto, ESLint e Prettier conforme configuração. |
+| SSPA | Identificação de single-spa ou adaptador pelo manifesto, política de nomes para microfrontends e checks do pacote. |
+| Documentação e runbooks | Política MANTIS de nomes com ls-lint. |
+
+Versione `.agent-code-toolkit/`, o workflow e as configurações MANTIS geradas.
+O GitHub Actions roda em cada push e pull request com permissão de leitura.
+O comando `sh .agent-code-toolkit/check.sh` reproduz a etapa em Ubuntu com Git,
+Python 3.12, Node.js e uv. Usa um snapshot dos arquivos no índice Git, instala
+as ferramentas em um diretório temporário e prepara os pacotes npm com o
+lockfile aplicável. A auditoria de dependências provisiona o banco do Trivy
+antes da análise. Um check selecionado que não puder ser executado falha.
+
+### Atualização do workflow
+
+Os originais distribuídos em `install/ci/workflows/` são imutáveis. Para lançar
+uma alteração de YAML, acrescente um arquivo com a próxima versão estável
+`agent-code-toolkit-vMAJOR.MINOR.PATCH.yml` e conserve os anteriores. A seleção
+compara os três números. Uma mudança de perfil atualiza o bundle mesmo se o YAML
+for idêntico.
+
+O instalador compara os bytes do workflow existente com o original **daquela
+versão**. Uma cópia intacta antiga dá lugar à mais recente. Uma cópia editada
+é preservada como `agent-code-toolkit-vX.Y.Z-custom.yml`. Se esse nome já
+contiver outra edição, as seguintes recebem `-custom-2.yml`, `-custom-3.yml`
+e assim por diante. Um workflow legado sem versão ou com versão antiga
+desconhecida também é preservado. Uma versão instalada superior suspende a
+atualização de CI até o toolkit alcançar essa versão.
+
+O GitHub também executa os workflows `-custom.yml` conforme seus gatilhos.
+O inventário `.agent-code-toolkit/managed.json` identifica os arquivos do
+bundle. Ao encontrar edição local conflitante em um deles, o instalador indica
+o caminho antes de substituir o workflow.
 
 ## Instalação só de MCP
 

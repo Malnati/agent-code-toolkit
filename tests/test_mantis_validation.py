@@ -167,6 +167,118 @@ class CheckerTests(unittest.TestCase):
             run.assert_not_called()
 
 
+class PrePushTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name).resolve()
+        self.repo = self.home / "projeto local"
+        self.repo.mkdir()
+        self.hook = self.repo / ".githooks/pre-push"
+
+    def init(self, *args, check=True):
+        return subprocess.run([str(INIT), str(self.repo), *args], check=check, text=True, capture_output=True)
+
+    def test_profiles_and_dry_run(self):
+        for language in ("python", "typescript"):
+            for profile in ("strict-mantis", "adapt-existing"):
+                with self.subTest(language=language, profile=profile):
+                    args = ("--template", language, "--profile", profile)
+                    self.init(*args, "--dry-run")
+                    self.assertFalse(self.hook.parent.exists())
+                    self.init(*args)
+                    self.assertTrue(os.access(self.hook, os.X_OK))
+                    self.hook.unlink()
+                    self.hook.parent.rmdir()
+
+    def test_preserves_custom_hook_even_with_force(self):
+        self.hook.parent.mkdir()
+        self.hook.write_bytes(b"custom\n")
+        before = self.hook.stat()
+        for args in ((), ("--force",)):
+            self.init(*args)
+            self.assertEqual(self.hook.read_bytes(), b"custom\n")
+            self.assertEqual(self.hook.stat().st_mode, before.st_mode)
+
+    def test_rejects_symlinks_without_writing_outside_the_project(self):
+        self.hook.parent.symlink_to(self.home, target_is_directory=True)
+        self.assertNotEqual(self.init("--force", check=False).returncode, 0)
+        self.assertFalse((self.home / "pre-push").exists())
+        self.hook.parent.unlink()
+        self.hook.parent.mkdir()
+        self.hook.symlink_to(self.home / "outside")
+        self.assertNotEqual(self.init(check=False).returncode, 0)
+        self.assertFalse((self.home / "outside").exists())
+
+    def test_optional_ci_is_created_only_on_request_and_never_replaced(self):
+        workflow = self.repo / ".github/workflows/mantis.yml"
+        self.init()
+        self.assertFalse(workflow.exists())
+        self.init("--github-actions", "--dry-run")
+        self.assertFalse(workflow.exists())
+        self.init("--github-actions", "--profile", "adapt-existing")
+        self.assertIn("code-check .", workflow.read_text(encoding="utf-8"))
+        workflow.write_bytes(b"custom\n")
+        self.init("--github-actions", "--force")
+        self.assertEqual(workflow.read_bytes(), b"custom\n")
+
+    def test_refuses_symlinked_workflow_directory(self):
+        (self.repo / ".github").symlink_to(self.home, target_is_directory=True)
+        self.assertNotEqual(self.init("--github-actions", check=False).returncode, 0)
+        self.assertFalse((self.home / "workflows").exists())
+        self.assertFalse(self.hook.exists())
+
+    def test_push_to_local_remote(self):
+        tools = self.home / "tools"
+        tools.mkdir()
+        (tools / "python3").symlink_to(sys.executable)
+        checker = tools / "code-check"
+        checker.symlink_to(ROOT / "bin/code-check")
+        self.init("--profile", "adapt-existing")
+        env = {
+            "HOME": str(self.home), "PATH": str(tools), "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_GLOBAL": os.devnull,
+        }
+
+        def git(*args, check=True):
+            return subprocess.run(
+                ["/usr/bin/git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", *args],
+                env=env, cwd=self.home, text=True, capture_output=True, check=check,
+            )
+
+        git("init", "-q", "-b", "main", str(self.repo))
+        git("-C", str(self.repo), "add", ".")
+        git("-C", str(self.repo), "commit", "-qm", "template")
+        git("clone", "--bare", str(self.repo), "remote.git")
+        git("clone", "-c", "core.hooksPath=.githooks", "remote.git", "clone")
+        clone = self.home / "clone"
+        self.assertTrue(os.access(clone / ".githooks/pre-push", os.X_OK))
+        self.assertIn("100755", git("-C", "clone", "ls-files", "-s", ".githooks/pre-push").stdout)
+        git("-C", "clone", "commit", "--allow-empty", "-qm", "candidate")
+        original = git("-C", "remote.git", "rev-parse", "main").stdout
+
+        def blocked(message):
+            result = git("-C", "clone", "push", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+            self.assertEqual(git("-C", "remote.git", "rev-parse", "main").stdout, original)
+
+        blocked("ls-lint")
+        (tools / "ast-grep").symlink_to("/usr/bin/true")
+        lint = tools / "ls-lint"
+        lint.write_text("#!/bin/sh\n[ ! -f invalid ]\n", encoding="utf-8")
+        lint.chmod(0o700)
+        (clone / "invalid").touch()
+        blocked("ls-lint")
+        (clone / "invalid").unlink()
+        checker.unlink()
+        blocked("code-check")
+        checker.symlink_to(ROOT / "bin/code-check")
+        git("-C", "clone", "push")
+        self.assertEqual(git("-C", "remote.git", "rev-parse", "main").stdout,
+                         git("-C", "clone", "rev-parse", "HEAD").stdout)
+
+
 class RestrictedSetupTests(unittest.TestCase):
     def test_scaffold_and_adoption_preserve_text(self):
         for profile, template in (("strict-mantis", "python"), ("strict-mantis", "typescript"),

@@ -87,3 +87,14 @@ for blocked in \
     "systemctl --user status example.service"; do
     hook "$blocked" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
 done
+
+# Install CI in the selected checkout with the same unprivileged path used for upgrades.
+as_user "$fresh" sh "$work/current/install/install.sh" install --deployment codex-vps \
+    --target-user "$fresh" --repo "$checkout" --yes
+installed_workflow="$checkout/.github/workflows/agent-code-toolkit-v0.1.1.yml"
+test -f "$installed_workflow"
+as_user "$fresh" sh -c 'printf "# site edit\n" >> "$1"' sh "$installed_workflow"
+as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment codex-vps \
+    --target-user "$fresh" --repo "$checkout" --yes
+cmp "$work/current/install/ci/workflows/agent-code-toolkit-v0.1.1.yml" "$installed_workflow"
+grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-custom.yml"

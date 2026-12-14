@@ -126,9 +126,9 @@ deployment_user() {
         if [ "$deployment_dry" = 1 ]; then
             "$REPO_ROOT/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template" --dry-run
         else
-            "$deployment_prefix/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template"
+            "$REPO_ROOT/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template"
         fi
-        if [ "$deployment_template" = python ] && [ "$deployment_dry" = 0 ]; then
+        if [ -f "$checkout/.serena/project.yml" ] && [ "$deployment_dry" = 0 ]; then
             deployment_serena "$checkout"
         fi
         return
@@ -212,13 +212,14 @@ EOF_ACCOUNT
     case "$deployment_prefix/" in
         */../* | */./* | *//* | *:*) die "Use um prefixo absoluto normalizado e sem ':'" ;;
     esac
+    if [ -n "$deployment_repo" ]; then deployment_template=${deployment_template:-auto}; fi
     case "$deployment_repo:$deployment_template" in
         :) ;;
         :* | *:) die "Use --repo junto com --template python|typescript" ;;
-        *:python | *:typescript)
+        *:auto | *:python | *:typescript | *:react | *:sspa | *:django | *:mixed | *:automation | *:docs | *:runbooks)
             case "$deployment_action" in
-                install | check) ;;
-                *) die "Use install para aderir um checkout" ;;
+                install | upgrade | check) ;;
+                *) die "Use install ou upgrade para aderir um checkout" ;;
             esac
             deployment_repo=$(realpath -m -- "$deployment_repo")
             ;;

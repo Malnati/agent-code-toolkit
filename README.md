@@ -42,6 +42,12 @@ principais: `--prefix`, `--profile`, `--agents codex`, `--dry-run`, `--yes`.
 Para servidores Ubuntu headless com Codex na VPS, use `--deployment codex-vps`
 (veja [docs/install.md](docs/install.md)).
 
+Para instalar a CI em um projeto GitHub, use `install --repo DIR` e simule com
+`--dry-run`. O toolkit identifica os componentes Python, Django, TypeScript e
+single-spa e gera um workflow versionado para pushes e pull requests.
+`upgrade --repo DIR` recalcula os checks e preserva workflows editados.
+[Instalação e regras de atualização](docs/install.md#ci-nos-projetos-github)
+
 ## Uso diário
 
 ```sh
@@ -59,6 +65,24 @@ code-check .
 
 `analyze-similarity` resolve os pacotes no layout de repositório
 (`<repo>/packages`) ou no layout instalado (`<prefix>/lib/agent-code-toolkit`).
+
+## Clonar um projeto com pre-push
+
+O `mantis-init` cria `.githooks/pre-push` nos templates `python` e `typescript`.
+Depois que o projeto versionar o executável, use o comando abaixo **somente
+para repositórios confiáveis**. Ele ativa todos os hooks de `.githooks`
+nesse clone.
+
+```sh
+git clone -c core.hooksPath=.githooks https://github.com/organizacao/projeto.git
+```
+
+O Git comum não ativa hooks versionados ao clonar. O comando acima configura
+o Git localmente. Instale o perfil `minimal` e as dependências do projeto antes
+do primeiro push. O hook executa `code-check .` e bloqueia o envio se alguma
+verificação falhar ou faltar uma ferramenta necessária.
+
+Consulte [a preparação do projeto, os clones existentes e a CI](docs/install.md#pre-push-do-projeto).
 
 ## O que é instalado
 
@@ -120,3 +144,19 @@ triagem por stdio, scanners em Podman isolado e decisão de promoção separada.
 Use `scan_python_snippet` antes de gravar Python e `scan_python_file` após editar.
 A CI e o hook local usam `sh scripts/check-python-security.sh`. Consulte a
 [preparação e o registro do MCP](docs/python-security.md).
+
+Para projetos existentes, `mantis-init . --profile adapt-existing --template react`
+aplica a política de nomes de componentes e arquivos auxiliares React/TypeScript.
+Os templates `django` e `docs` atendem serviços com migrações numeradas e
+repositórios documentais. Revise a política do consumidor e valide com
+`code-check .`. Os três perfis dispensam uma árvore de diretórios obrigatória.
+
+Use `sh install/install.sh install --profile full --agents codex --repo CAMINHO --yes`
+para instalar e identificar o perfil do checkout. A seleção examina os nomes e
+extensões dos fontes: Django, React/TSX, Python com JavaScript, automação Python
+com shell, Python, TypeScript, runbooks RB e documentação, nessa ordem. Um alvo
+indeterminado exige `--template NOME`. Para conferir a seleção antes de aplicar,
+use `mantis-init CAMINHO --template auto --profile adapt-existing --dry-run`.
+A reaplicação preserva políticas locais. Em GitHub Actions Linux x64, use
+`.github/actions/mantis` desta distribuição fixada por SHA, após preparar no
+PATH os linters declarados pelo consumidor.

@@ -1,0 +1,19 @@
+ls:
+  .dir: kebab-case | regex:^\.github$
+  .md: kebab-case | SCREAMING_SNAKE_CASE
+  .yml: kebab-case
+  .yaml: kebab-case
+  .py: snake_case | regex:^__init__$
+  .sh: kebab-case
+  .bash: kebab-case
+  .json: kebab-case
+
+ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
+  - .git
+  - .ruff_cache
+  - '**/.venv'
+  - '**/__pycache__'
+  - node_modules
+  - .serena
