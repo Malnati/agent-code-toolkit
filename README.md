@@ -153,7 +153,10 @@ triagem por stdio, scanners em Podman isolado e decisão de promoção separada.
 ## Segurança Python offline
 
 Use `scan_python_snippet` antes de gravar Python e `scan_python_file` após editar.
-A CI e o hook local usam `sh scripts/check-python-security.sh`. Consulte a
+A CI e o hook local usam `sh scripts/check-python-security.sh`. Em Linux
+preparado, use `sh scripts/check-python-security.sh --offline-ci` para
+executar ShellCheck, pytest e a auditoria Python do HEAD sem rede.
+Consulte a
 [preparação e o registro do MCP](docs/python-security.md).
 
 Para projetos existentes, `mantis-init . --profile adapt-existing --template react`
