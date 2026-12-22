@@ -108,23 +108,17 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d "$RUNNER_TEMP/execpolicy.XXXXXX")"
-          read -r url asset sha < <(jq -er '
+          trap 'rm -rf -- "$work"' EXIT
+          url=$(jq -er '
             .pinned_third_party[] | select(.name == "codex")
-            | [.url, .filenames["linux-amd64"], .assets["linux-amd64"]] | @tsv
+            | .url + "/" + .filenames["linux-amd64"]
           ' manifest/sources.lock)
-          curl -fsSL -o "$work/$asset" "$url/$asset"
-          printf '%s  %s\n' "$sha" "$work/$asset" | sha256sum -c -
-          tar -xzf "$work/$asset" -C "$work"
-          export CODEX_HOME="$work/home"
-          mkdir -p "$CODEX_HOME"
-          rules=install/assets/codex/mantis-restricted.rules
-          check_policy() {
-            "$work/bin/codex" execpolicy check --rules "$rules" -- "$@"
-          }
-          check_policy grep -R example . | jq -e '.decision == "forbidden"'
-          check_policy rg -t py example . | jq -e '.decision == "forbidden"'
-          check_policy grep -F -- example notes.md | jq -e '.matchedRules == []'
-          check_policy rg -F -- example notes.md | jq -e '.matchedRules == []'
+          export TOOLKIT_CODEX_ARCHIVE="$work/codex.tar.gz"
+          if ! curl -fsSL -o "$TOOLKIT_CODEX_ARCHIVE" -- "$url" 2>/dev/null; then
+            echo '[ERRO] Pacote Codex indisponível. Próximo passo: confira a rede e o pin no manifesto.' >&2
+            exit 1
+          fi
+          sh scripts/check-native-policy.sh
 
       - name: Validate offline TypeScript gate
         shell: bash

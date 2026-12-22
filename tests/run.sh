@@ -39,6 +39,7 @@ if [ "${RUN_SIMILARITY:-0}" = 1 ]; then
         --target "$REPO_ROOT" --output-dir "$REPO_ROOT/.report/similarity"
 fi
 report_step ci-do-projeto sh "$SCRIPT_DIR/test-project-ci.sh"
+report_step politica-nativa sh "$SCRIPT_DIR/test-native-policy.sh"
 report_step pre-commit sh "$SCRIPT_DIR/test-index.sh"
 report_step commit-msg sh "$SCRIPT_DIR/test-commit-msg.sh"
 report_step lint-shell sh "$SCRIPT_DIR/test-shell-lint.sh"

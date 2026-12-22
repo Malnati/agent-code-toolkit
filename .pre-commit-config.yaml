@@ -23,3 +23,10 @@ repos:
         stages: [commit-msg]
         always_run: true
         require_serial: true
+      - id: toolkit-native-policy
+        name: Política restrita do Codex
+        language: system
+        entry: sh scripts/check-native-policy.sh
+        stages: [manual]
+        pass_filenames: false
+        always_run: true

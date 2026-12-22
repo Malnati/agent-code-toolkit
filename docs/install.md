@@ -264,6 +264,36 @@ TOOLKIT_GIT_INTEGRATION=1 uv run --no-project --with pre-commit==4.5.1 \
   --with detect-secrets==1.5.0 sh tests/test-index.sh
 ```
 
+## Política nativa do Codex no clone
+
+O hook manual `toolkit-native-policy` executa os quatro casos de
+`execpolicy check` da política restrita, inclusive quando a instalação
+alvo for de desenvolvimento. Ele confere as duas recusas de busca
+estrutural e a ausência de regras correspondentes nas duas buscas
+literais em documento explícito. Nenhuma busca de exemplo é executada.
+
+Em um clone confiável no Ubuntu, use jq, GNU coreutils, tar, gzip e a
+versão de pre-commit indicada acima. Durante o provisionamento conectado,
+obtenha o pacote oficial correspondente à arquitetura do executor.
+Confira a versão, URL, nome e digest na entrada `codex` de
+`manifest/sources.lock` por uma fonte confiável. Guarde o arquivo
+`.tar.gz` fora do checkout. A validação local aceita um caminho absoluto,
+confere o SHA-256 de uma cópia privada antes de extrair e usa um HOME
+temporário sem credenciais. O verificador não baixa nem instala o Codex.
+Para código de terceiros, use um executor descartável sem credenciais.
+
+```sh
+export TOOLKIT_CODEX_ARCHIVE=/caminho/absoluto/codex.tar.gz
+pre-commit run toolkit-native-policy --hook-stage manual --all-files
+```
+
+O mesmo comando de validação está disponível diretamente com
+`sh scripts/check-native-policy.sh`. A etapa é manual para permitir
+a publicação parcial em Draft. Antes de aprovar a integração, valide a
+revisão candidata em checkout limpo e registre o resultado. O teste
+`sh tests/test-native-policy.sh` usa um pacote simulado e não certifica
+o binário real nem a configuração instalada no servidor.
+
 ## Pre-push do projeto
 
 ### Instalação local isolada por clone
