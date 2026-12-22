@@ -284,11 +284,16 @@ Para código de terceiros, use um executor descartável sem credenciais.
 
 ```sh
 export TOOLKIT_CODEX_ARCHIVE=/caminho/absoluto/codex.tar.gz
-pre-commit run toolkit-native-policy --hook-stage manual --all-files
+export TOOLKIT_EXPECT_COMMIT="$SHA_CANDIDATO"
+pre-commit run toolkit-native-policy --hook-stage manual --all-files --verbose
 ```
 
-O mesmo comando de validação está disponível diretamente com
-`sh scripts/check-native-policy.sh`. A etapa é manual para permitir
+O hook exige o SHA completo selecionado na revisão e verifica o HEAD antes
+e depois da execução. Usa as regras e o manifesto do commit em cópia
+privada, mesmo com edições no índice e no checkout. O comando direto
+equivalente é `sh scripts/check-candidate.sh --native-policy`.
+O diagnóstico avulso `sh scripts/check-native-policy.sh` lê os arquivos de
+trabalho e não comprova o resultado de um commit. A etapa é manual para permitir
 a publicação parcial em Draft. Antes de aprovar a integração, valide a
 revisão candidata em checkout limpo e registre o resultado. O teste
 `sh tests/test-native-policy.sh` usa um pacote simulado e não certifica
@@ -299,7 +304,7 @@ o binário real nem a configuração instalada no servidor.
 Use um clone confiável em Ubuntu com as ferramentas fixadas disponíveis em
 caminhos absolutos no PATH. Exporte o SHA completo do candidato escolhido
 durante a revisão. Para uma combinação de PR use o SHA da combinação.
-Os três hooks manuais do executor Python pre-commit exigem que o HEAD seja
+Os três hooks abaixo do executor Python pre-commit exigem que o HEAD seja
 essa revisão antes e depois de executar os testes.
 
 ```sh

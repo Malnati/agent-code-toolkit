@@ -122,7 +122,8 @@ STUB
         printf 'input.txt filter=fixture\n' > "$clone/.gitattributes"
         git -C "$clone" config filter.fixture.smudge 'sed s/tracked/changed/'
         printf 'public\n' > "$clone/.env.example"
-        git -C "$clone" add -- .gitattributes .env.example input.txt scripts packages/mcp-python-security/tests
+        cp "$root/.pre-commit-config.yaml" "$clone/"
+        git -C "$clone" add -- .pre-commit-config.yaml .gitattributes .env.example input.txt scripts packages/mcp-python-security/tests
         git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org commit -qm fixture
         head=$(git -C "$clone" rev-parse HEAD)
         printf 'private\n' > "$clone/.env"
@@ -187,6 +188,41 @@ STUB
         for name in shellcheck ast-grep trivy; do cp "$helpers/step" "$helpers/$name"; done
         for name in python mcp-python-security; do cp "$helpers/step" "$venv/$name"; done
 
+        if [ "${TOOLKIT_GIT_INTEGRATION:-0}" = 1 ]; then
+            (
+                cd "$clone" || exit 1
+                unset SKIP
+                export PRE_COMMIT_HOME="$fixture/cache-pre-commit"
+                export PYTHON_SECURITY_TOOL_DIR="$helpers" OFFLINE_CACHE_DIR="$cache"
+                printf '%s\n' "$current" > "$metadata"
+                printf 'fixture\n' > "$cache/db/trivy.db"
+                for scenario in pinned mismatch absent denied; do
+                    expected=$head
+                    case "$scenario" in
+                        mismatch) expected=$other ;;
+                        absent) expected='' ;;
+                    esac
+                    printf '%s\n' "$scenario" > "$helpers/scenario"
+                    : > "$helpers/events"
+                    status=0
+                    PATH="$helpers:$PATH" TOOLKIT_EXPECT_COMMIT="$expected" \
+                        pre-commit run toolkit-offline-security --hook-stage manual --all-files \
+                        --verbose > "$fixture/hook-log" 2>&1 || status=$?
+                    if [ "$scenario" = pinned ]; then
+                        [ "$status" = 0 ] || exit 75
+                        grep -Fq "Segurança Python offline aprovada para $head" "$fixture/hook-log"
+                        test "$(paste -sd ' ' "$helpers/events")" = 'lint tests audit'
+                    else
+                        test "$status" != 0
+                        grep -Fq 'Próximo passo:' "$fixture/hook-log"
+                        test ! -s "$helpers/events"
+                    fi
+                    if grep -Eq 'PRIVATE_FIXTURE|Traceback' "$fixture/hook-log"; then exit 76; fi
+                    test "$(git write-tree)" = "$before"
+                    test "$(cat input.txt)" = local
+                done
+            )
+        fi
         runner_cases='runner runner-denied runner-same'
         if [ "$(id -u)" = 0 ] || [ "$(id -g)" = 0 ]; then runner_cases=runner-root; fi
         for scenario in success pinned $runner_cases unpinned extra wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments \

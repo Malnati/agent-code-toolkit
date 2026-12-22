@@ -57,10 +57,46 @@ STUB
     jq -n --arg digest "${digest%% *}" \
         '{pinned_third_party:[{name:"codex",assets:{"linux-amd64":$digest,"linux-arm64":$digest}}]}' > manifest/sources.lock
     export TOOLKIT_CODEX_ARCHIVE="$archive"
+    cp "$root/scripts/check-candidate.sh" "$root/scripts/export-candidate.sh" scripts/
+    git add -- .pre-commit-config.yaml manifest/sources.lock "$rules" scripts
+    git -c user.name=Fixture -c user.email=fixture@example.org commit -qm fixture
+    head=$(git rev-parse HEAD)
+    printf 'permitted\n' > "$rules"
+    git add -- "$rules"
+    before=$(git write-tree)
+    printf 'invalid\n' > "$rules"
+    printf 'local\n' > manifest/sources.lock
+    for scenario in pinned absent different short unavailable; do
+        expected=$head
+        file=$archive
+        case "$scenario" in
+            absent) expected='' ;;
+            different) expected=$before ;;
+            short) expected=$(printf '%.10s' "$head") ;;
+            unavailable) file="$work/missing" ;;
+        esac
+        rc=0
+        TOOLKIT_EXPECT_COMMIT="$expected" TOOLKIT_CODEX_ARCHIVE="$file" \
+            sh scripts/check-candidate.sh --native-policy > "$work/log" 2>&1 || rc=$?
+        if [ "$scenario" = pinned ]; then
+            [ "$rc" = 0 ] || exit 72
+            grep -Fq "Quatro casos de execpolicy aprovados para $head" "$work/log"
+        else
+            [ "$rc" = 2 ] || exit 73
+        fi
+        grep -Fq 'Próximo passo:' "$work/log"
+        test "$(wc -l < "$work/log")" -eq 1
+        if grep -Eq 'PRIVATE_FIXTURE|Traceback' "$work/log"; then exit 74; fi
+    done
     if [ "${TOOLKIT_GIT_INTEGRATION:-0}" = 1 ]; then
-        git add -- .pre-commit-config.yaml manifest/sources.lock "$rules"
-        pre-commit run toolkit-native-policy --hook-stage manual --all-files || exit 71
+        TOOLKIT_EXPECT_COMMIT="$head" pre-commit run toolkit-native-policy --hook-stage manual \
+            --all-files --verbose > "$work/log" 2>&1 || exit 71
+        grep -Fq "Quatro casos de execpolicy aprovados para $head" "$work/log"
     fi
+    test "$(git write-tree)" = "$before"
+    test "$(cat "$rules")" = invalid
+    test "$(cat manifest/sources.lock)" = local
+    git show HEAD:manifest/sources.lock > manifest/sources.lock
     for scenario in success command-error permitted invalid matched unavailable relative missing-policy tampered; do
         printf '%s\n' "$scenario" > "$rules"
         export TOOLKIT_CODEX_ARCHIVE="$archive"
