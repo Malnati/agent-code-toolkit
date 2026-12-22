@@ -1,0 +1,65 @@
+name: agent-code-toolkit-lab
+services:
+  probe:
+    user: "1000:1000"
+    image: agent-code-toolkit-lab:local
+    pull_policy: never
+    build:
+      context: .
+      args:
+        CODEX_SHA: ${CODEX_SHA:?use make lab-setup}
+    init: true
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./.tmp/seccomp.json
+  codex:
+    image: agent-code-toolkit-lab:${LAB_IMAGE:-local}
+    pull_policy: never
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./.tmp/seccomp.json
+    command: ["sleep", "infinity"]
+    user: "1000:1000"
+    volumes:
+      - type: bind
+        source: ../../agent-code-toolkit
+        target: /srv/workspaces/agent-code-toolkit
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey
+        target: /srv/workspaces/framey
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-agents
+        target: /srv/workspaces/framey-agents
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-backend
+        target: /srv/workspaces/framey-backend
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-devops
+        target: /srv/workspaces/framey-devops
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-qa
+        target: /srv/workspaces/framey-qa
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-sspa
+        target: /srv/workspaces/framey-sspa
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-website
+        target: /srv/workspaces/framey-website
+        bind: {create_host_path: false}
+    environment:
+      CODEX_HOME: /home/dev/.codex
+      LAB_MODEL: ${LAB_MODEL:-}
+      HTTPS_PROXY: ${LAB_PROXY:-}
+      https_proxy: ${LAB_PROXY:-}
+      SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt

@@ -1,0 +1,6 @@
+**
+!probe.py
+!.tmp/
+.tmp/*
+!.tmp/codex.tgz
+!.tmp/proxy.crt
