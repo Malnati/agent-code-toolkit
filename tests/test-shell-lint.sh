@@ -107,6 +107,9 @@ if [ "$(uname -s)" = Linux ]; then
         git -C "$clone" add -- input.txt
         printf 'local\n' > "$clone/input.txt"
         before=$(git -C "$clone" write-tree)
+        other=$(git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org \
+            commit-tree "$before" -p "$head" -m concurrent)
+        printf '%s\n' "$other" > "$helpers/other"
         printf 'fixture\n' > "$cache/db/trivy.db"
         printf '{}\n' > "$cache/db/metadata.json"
         cat > "$helpers/unshare" <<'STUB'
@@ -141,18 +144,27 @@ esac
 printf '%s\n' "$step" >> "$PYTHON_SECURITY_TOOL_DIR/events"
 printf 'Traceback PRIVATE_FIXTURE\n' >&2
 printf 'PRIVATE_FIXTURE\n'
-if [ "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" = "$step" ]; then exit 73; fi
+scenario=$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")
+if [ "$scenario" = "$step" ]; then exit 73; fi
+if [ "$step" = audit ] && [ "$scenario" = moved ]; then
+    git -C "$PYTHON_SECURITY_TOOL_DIR/../checkout" update-ref HEAD "$(cat "$PYTHON_SECURITY_TOOL_DIR/other")"
+fi
 exit 0
 STUB
         chmod 755 "$helpers/unshare" "$helpers/step"
         for name in shellcheck ast-grep trivy; do cp "$helpers/step" "$helpers/$name"; done
         for name in python mcp-python-security; do cp "$helpers/step" "$venv/$name"; done
 
-        for scenario in success lint tests audit denied unchanged noop database tool arguments symlink; do
+        for scenario in success pinned wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments symlink; do
             printf '%s\n' "$scenario" > "$helpers/scenario"
             : > "$helpers/events"
             set -- --offline-ci
             case "$scenario" in
+                pinned|moved) set -- --offline-ci --expect-commit "$head" ;;
+                wrong) set -- --offline-ci --expect-commit "$other" ;;
+                shortened) set -- --offline-ci --expect-commit "$(printf '%.10s' "$head")" ;;
+                missing) set -- --offline-ci --expect-commit ;;
+                malformed) set -- --offline-ci --expect-commit "HEAD^{commit}" ;;
                 database) mv "$cache/db/trivy.db" "$cache/hidden" ;;
                 tool) chmod -x "$helpers/trivy" ;;
                 arguments) set -- --offline-ci unwanted ;;
@@ -174,13 +186,19 @@ STUB
             if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$fixture/output"; then exit 1; fi
             test "$(wc -l < "$fixture/output")" -eq 1
             case "$scenario" in
-                success) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
+                success|pinned) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
+                wrong) test "$status" = 2; grep -q 'SHA esperado' "$fixture/output" ;;
+                shortened|missing|malformed) test "$status" = 2 ;;
+                moved)
+                    test "$status" = 2
+                    grep -q 'HEAD mudou' "$fixture/output"
+                    git -C "$clone" update-ref HEAD "$head" "$other" ;;
                 lint|tests|audit) test "$status" = 73 ;;
                 denied) test "$status" = 72 ;;
                 *) test "$status" != 0 ;;
             esac
             case "$scenario" in
-                success|audit) expected='lint tests audit' ;;
+                success|pinned|moved|audit) expected='lint tests audit' ;;
                 tests) expected='lint tests' ;;
                 lint) expected=lint ;;
                 *) expected='' ;;
