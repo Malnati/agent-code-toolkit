@@ -54,6 +54,42 @@ PYTHON_SECURITY_TOOL_DIR = "/opt/security/bin"
 OFFLINE_CACHE_DIR = "/opt/security/trivy-cache"
 ```
 
+### Ativação opcional na conta Codex da VPS
+
+Para análise de snippets e arquivos no checkout do próprio toolkit, a conta
+operacional pode habilitar `mcp-python-security` explicitamente. O instalador
+normal não o habilita. A preparação requer Ubuntu, uma conta sem root,
+um checkout confiável, jq, uv, Python 3.12 e o deployment padrão em
+`~/.local/agent-code-toolkit` com Codex e ast-grep. Execute no terminal
+independente da conta quando o perfil restrito recusar esse comando.
+
+```sh
+sh scripts/setup-python-mcp.sh --install
+sh scripts/setup-python-mcp.sh --check
+```
+
+A instalação resolve o ambiente do pacote pelo lock em uma venv privada,
+sem instalação editável. Precisa de rede ou cache uv previamente preparado.
+A raiz permitida é o diretório do toolkit usado na instalação. O servidor
+é iniciado com ambiente limpo. O comando de registro usa a
+[CLI oficial do Codex](https://developers.openai.com/codex/mcp/).
+Registros conflitantes, desabilitados ou ilegíveis exigem revisão manual.
+A segunda execução confere o registro e a análise de uma cópia temporária
+do arquivo de identificação do pacote. A opção `--check` não instala nada.
+
+Abra outra sessão Codex na mesma conta e confira as ferramentas com
+`/mcp`. Teste `scan_python_snippet` e `scan_python_file` no checkout.
+O teste da CLI não comprova que o cliente já carregou a integração.
+Mantenha a auditoria de dependências em `sh scripts/check-python-security.sh
+--offline-ci` com Trivy preparado. A ativação não instala Trivy, não cria
+permissões de shell e não habilita acesso aos outros clones.
+
+Para desfazer, confira o nome e a origem do registro com `--check` e,
+se ele for o seu, use `codex mcp remove mcp-python-security`. A venv em
+`~/.local/share/agent-code-toolkit/python-security` é preservada. Para uma
+nova preparação, confirme que o servidor foi removido e mova o diretório
+anterior para um backup privado antes de repetir a instalação.
+
 ## Uso
 
 - `scan_python_snippet` recebe código Python antes da gravação no workspace.

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 190,
-  "total_bytes": 1081439,
+  "file_count": 191,
+  "total_bytes": 1088075,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -2013,8 +2013,8 @@
     },
     {
       "path": "docs/python-security.md",
-      "sha256": "b3f30012798ea715a909f098a707cf74ee5950154b7cc271ad123f5880d7c842",
-      "bytes": 9315,
+      "sha256": "390b496e2273d3a3a1f499f41f4591573fece7db103d70dfa49df0200c1a2fe9",
+      "bytes": 11280,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/python-security.md",
@@ -2117,6 +2117,17 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/migrate-framey-drafts.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "scripts/setup-python-mcp.sh",
+      "sha256": "752f2494a41e16b0154c1d1bfb6bcd76974c993034de8f74acdf3813c3b7611e",
+      "bytes": 4671,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/setup-python-mcp.sh",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"

@@ -22,6 +22,8 @@ cases() (
     test -f "$root/$gate" || exit 71
     cp "$root/$gate" "$fixture/$gate"
     cd "$fixture" || exit 2
+    mkdir -p packages/mcp-python-security/src/mcp_python_security
+    cp "$root/packages/mcp-python-security/src/mcp_python_security/__init__.py" packages/mcp-python-security/src/mcp_python_security/
     cp "$root/packages/mcp-python-security/uv.lock" packages/mcp-python-security/
     cp "$root/packages/mcp-python-security/pyproject.toml" packages/mcp-python-security/
     cat > "$tmp/codex" <<'STUB'
