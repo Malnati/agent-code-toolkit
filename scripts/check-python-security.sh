@@ -78,7 +78,7 @@ gid=$(/usr/bin/id -g)
 set -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$work" TMPDIR="$work" \
     PYTHON_SECURITY_TOOL_DIR="$tools" OFFLINE_CACHE_DIR="$cache" \
     TOOLKIT_PARENT_NET="$parent_net" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 \
-    GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
+    GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 GIT_ALLOW_PROTOCOL=file
 if [ "$network" = runner ]; then
     # Disposable runner only. Drop privileges before starting env or the shell.
     if [ "$uid" = 0 ] || [ "$gid" = 0 ]; then
@@ -113,17 +113,7 @@ progress=$("$@" /bin/sh -eu -c '
         commit=$(git rev-parse --verify "HEAD^{commit}")
         if [ -n "$4" ] && [ "$commit" != "$4" ]; then exit 2; fi
         printf "snapshot "
-        export GIT_INDEX_FILE="$HOME/index"
-        git -c core.sparseCheckout=false read-tree "$commit" >/dev/null
-        git ls-files --stage >"$HOME/entries"
-        grep_status=0
-        grep -Eq "^(120000|160000) " "$HOME/entries" || grep_status=$?
-        test "$grep_status" = 1
-        git ls-files -- ".env" "*/.env" >"$HOME/private"
-        test ! -s "$HOME/private"
-        mkdir "$HOME/source"
-        git -c core.sparseCheckout=false checkout-index --all --prefix="$HOME/source/" >/dev/null
-        unset GIT_INDEX_FILE
+        sh "$1/scripts/export-candidate.sh" "$commit" "$HOME" || exit 2
         cd "$HOME/source"
         export ALLOWED_WORKSPACE_DIR="$PWD"
         export PYTHONPATH="$PWD/packages/mcp-python-security/src"
@@ -167,7 +157,7 @@ case "$progress" in
     "net head snapshot database lint tests ") advice='execute os testes do MCP Python em ambiente isolado e corrija as falhas' ;;
     "net head snapshot database lint ") advice='execute ShellCheck nos dois scripts de segurança Python' ;;
     "net head snapshot database ") advice='confira o relógio, os metadados e o prazo da base Trivy. Atualize a base em ambiente conectado' ;;
-    "net head snapshot ") advice='confira HEAD, permissões, arquivos .env rastreados, links e submódulos' ;;
+    "net head snapshot ") advice='confira HEAD, permissões, arquivos .env ou .env.* privados rastreados, links e submódulos' ;;
     "net ") advice='verifique a identidade do usuário e do grupo e o isolamento da rede' ;;
     *) if [ "$network" = runner ]; then
            advice='confira o provisionamento de rede do executor descartável'

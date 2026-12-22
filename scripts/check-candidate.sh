@@ -34,37 +34,16 @@ validate() {
     root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P) || return 2
     work=$(mktemp -d /tmp/toolkit-candidate.XXXXXXXX) || return 2
     trap 'rm -rf -- "${work:?}"' EXIT
-    mkdir "$work/home" "$work/source" || return 2
+    mkdir "$work/home" || return 2
     home="$work/home"
     runtime=$PATH
     case ":$runtime:" in *::*|*:[!/]*) return 2 ;; esac
     stage=revisão
     [ "$(revision_git rev-parse --verify "HEAD^{commit}")" = "$candidate" ] || return 2
     stage=snapshot
-    revision_git ls-tree -rz "$candidate" > "$work/tree" || return 2
-    # Export raw objects without checkout filters, export-ignore or a working index.
     env -i HOME="$work/home" PATH=/usr/bin:/bin GIT_CONFIG_NOSYSTEM=1 \
         GIT_NO_REPLACE_OBJECTS=1 GIT_ALLOW_PROTOCOL=file \
-        xargs -0 -r sh -ec '
-            root=$1 dest=$2
-            shift 2
-            tab=$(printf "\\t")
-            for entry do
-                path=${entry#*"$tab"}
-                meta=${entry%%"$tab"*}
-                case "$meta" in "100644 blob "*|"100755 blob "*) ;; *) exit 1 ;; esac
-                case "/$path/" in */../*|*/./*|*/.git/*) exit 1 ;; esac
-                case "/$path" in
-                    */.env/*|*/.env.*/*) exit 1 ;;
-                    */.env.example) ;;
-                    */.env|*/.env.*) exit 1 ;;
-                esac
-                file="$dest/$path"
-                mkdir -p -- "${file%/*}"
-                git -C "$root" cat-file blob "${meta##* }" > "$file"
-                case "$meta" in 100755*) chmod 0700 "$file" ;; esac
-            done
-        ' snapshot "$root" "$work/source" < "$work/tree" || return 2
+        sh "$root/scripts/export-candidate.sh" "$candidate" "$work" || return 2
     cd "$work/source" || return 2
 
     if [ "$1" = --suite ]; then

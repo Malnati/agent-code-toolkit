@@ -28,6 +28,7 @@ cases() (
     mkdir scripts "$work/bin"
     gate=scripts/check-candidate.sh
     if [ -f "$root/$gate" ]; then cp "$root/$gate" "$gate"; fi
+    cp "$root/scripts/export-candidate.sh" scripts/
     cp "$root/.pre-commit-config.yaml" .
     for name in ts-deploy-sec-mcp similarity-typescript similarity-python; do
         dir="packages/$name"

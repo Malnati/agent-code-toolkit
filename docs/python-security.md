@@ -163,10 +163,11 @@ Adotamos o instante de `NextUpdate` como limite exclusivo para aprovação.
    ou a ausência de isolamento encerra a operação sem executar os analisadores.
 2. Resolve o HEAD dentro desse ambiente. Se houver divergência em relação
    ao SHA esperado, falha antes de executar os analisadores.
-   Prepara uma cópia temporária com
-   índice Git separado. Não incorpora alterações locais ou arquivos
-   não rastreados. Recusa links simbólicos, submódulos e arquivos .env
-   rastreados. Não troca a branch nem altera o índice do desenvolvedor.
+   Exporta os objetos originais com o mesmo leitor usado pela suíte, pelos
+   pacotes e pelo teste de instalação. Ignora transformações do checkout,
+   objetos de substituição, edições locais e o índice do desenvolvedor.
+   Recusa links, submódulos, arquivos .env e variantes privadas .env.* em
+   qualquer nível. O arquivo .env.example permanece disponível.
 3. Antes de executar os verificadores, exige arquivos regulares, sem links,
    e exatamente um documento JSON de versão 2. Interpreta `UpdatedAt` e
    `NextUpdate` em UTC com sufixo Z, na resolução de segundos. Aceita
