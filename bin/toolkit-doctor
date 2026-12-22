@@ -8,5 +8,7 @@ if [ "$#" -gt 0 ]; then
     printf '%s\n' '[ERRO] Argumentos do diagnóstico inválidos. Próximo passo: use --workspace organização/repo --path diretório-relativo.' >&2
     exit 2
 fi
-exec /bin/sh "$prefix/share/agent-code-toolkit/install/install.sh" doctor \
-    --deployment codex-vps --target-user "$(id -un)" --prefix "$prefix"
+installer="$prefix/share/agent-code-toolkit/install"
+deployment=$(/usr/bin/python3 -IB "$installer/codex_deployment.py" "$prefix" detect)
+exec /bin/sh "$installer/install.sh" doctor \
+    --deployment "$deployment" --target-user "$(id -un)" --prefix "$prefix"

@@ -129,6 +129,8 @@ parse_common_args() {
     AGENTS="${AGENTS:-codex}"
     DRY_RUN="${DRY_RUN:-0}"
     YES="${YES:-0}"
+    MANTIS_REPO=
+    MANTIS_TEMPLATE=
     INSTALL_SHOW_HELP="${INSTALL_SHOW_HELP:-0}"
     while [ "$#" -gt 0 ]; do
         case "$1" in
@@ -150,6 +152,15 @@ parse_common_args() {
                 shift 2
                 ;;
             --agents=*) AGENTS="${1#*=}" && shift ;;
+            --repo | --template)
+                [ "$#" -ge 2 ] && [ -n "$2" ] || die "$1 exige um valor"
+                # Read by install.sh after the shared parser returns.
+                # shellcheck disable=SC2034
+                case "$1" in
+                    --repo) MANTIS_REPO=$2 ;;
+                    --template) MANTIS_TEMPLATE=$2 ;;
+                esac
+                shift 2 ;;
             --dry-run) DRY_RUN=1 && shift ;;
             --yes | -y) YES=1 && shift ;;
             -h | --help) INSTALL_SHOW_HELP=1 && shift ;;

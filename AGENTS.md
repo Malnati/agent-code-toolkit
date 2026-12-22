@@ -5,13 +5,42 @@ vale para todas as sessões, tarefas e procedimentos executados pelo Codex e
 instalados pelo toolkit. As políticas superiores e as autorizações explícitas
 do ambiente prevalecem. Na dúvida de escopo, não ampliar permissões nem alcance.
 
-## Fluxo operacional (Codex macOS → GitHub → Codex VPS)
+## Política operacional de desenvolvimento
 
-- **Codex (único agente do projeto):** executa análise, planejamento,
-  implementação, validação de segurança e testes no macOS, submete mudanças
-  para o GitHub e acessa diretamente o Codex remoto na VPS (sem ponte
-  intermediária) para sincronizar o ambiente com `main`, aplicar instalações ou
-  upgrades e executar prompts no ambiente remoto.
+- Desenvolva diretamente no Codex Web, em checkouts autorizados ou pelo
+  conector GitHub da sessão. macOS e SSH são opcionais. Se o ambiente local
+  impedir a edição ou a execução de testes, use o conector para criar e
+  atualizar arquivos em uma branch de desenvolvimento. Confira o repositório,
+  a base e o SHA atual antes de escrever. Preserve o trabalho de terceiros.
+- Use TDD (vermelho → verde), testes unitários, fixtures e mocks. Cubra cada
+  fluxo de sucesso com pelo menos dois fluxos de exceção.
+- Antes de publicar, execute todas as verificações disponíveis. Registre cada
+  uma no PR com comando ou nome, revisão, resultado (aprovada, reprovada,
+  indisponível ou pendente) e motivo ou evidência sanitizada. Atualize o
+  registro a cada revisão.
+- Para toda solicitação com alterações versionáveis, faça commit seletivo,
+  push da branch de desenvolvimento e pull request para a branch padrão.
+  Publique entregas parciais em Draft Pull Request mesmo quando faltarem
+  ferramentas ou validações. A aprovação integral é exigida para o merge.
+- Proteja credenciais, integridade e escopo em todas as rotas. Revise o diff,
+  mantenha as proteções existentes e nunca desabilite hooks nem use o conector
+  para contornar uma recusa de segurança.
+- O agente responsável decide sobre o merge. Só integre após aprovação de
+  todas as validações aplicáveis ao SHA candidato, inclusive CI. Falha,
+  indisponibilidade ou pendência bloqueia o merge. Se a revisão mudar,
+  revalide antes de integrar.
+- Após cada merge, sincronize a branch padrão e confirme a integração pelo PR
+  e pelo SHA publicado. Confira as pontas local e remota contra o SHA revisado,
+  as worktrees e a ausência de trabalho novo. Exclua as branches integradas
+  locais e remotas somente após essas confirmações. Se houver divergência,
+  preserve o trabalho e registre a pendência.
+
+## Escopo do projeto
+
+- **Codex** executa análise, planejamento, implementação, segurança, testes e
+  publicação no GitHub. Para instalar a política acima no Codex da VPS, use
+  `codex-vps-development`. Mantenha a seção idêntica ao artefato distribuído
+  em `install/assets/codex/development.md`.
 - **Toolkit:** fornece análise determinística de similaridade estrutural
   Python/TypeScript, guardrail MANTIS fail-closed, registro dos servidores MCP
   `ast-grep` e `serena`, segurança Python offline (`mcp-python-security`) e
@@ -20,15 +49,12 @@ do ambiente prevalecem. Na dúvida de escopo, não ampliar permissões nem alcan
 
 ## Trabalho, segurança e testes
 
-- Use o checkout existente e os lockfiles `uv` e `npm` do repositório.
-- Se um script novo for necessário, use o interpretador Python do projeto e
-  siga TDD vermelho → verde com fixtures e mocks (sem integrações reais),
-  cobrindo todos os fluxos de sucesso e pelo menos dois fluxos de exceção por
-  sucesso.
+- Use o checkout autorizado disponível e os lockfiles `uv` e `npm` do repositório.
+  Use o interpretador Python do projeto e isole integrações nos testes unitários.
 - Antes de escrever código Python gerado, execute `scan_python_snippet`. Depois
-  de editar Python, execute `scan_python_file`; trate achados com
-  `explain_and_remediate_rule` e repita a verificação. Antes de commitar
-  mudanças em Python ou dependências, execute `scan_python_project` ou
+  de editar Python, execute `scan_python_file`. Trate achados com
+  `explain_and_remediate_rule` e repita a verificação. Para mudanças em
+  Python ou dependências, inclua `scan_python_project` ou
   `sh scripts/check-python-security.sh` com as ferramentas e o banco
   preparados. Consulte [segurança Python offline](docs/python-security.md).
 - Para estrutura de código, use o servidor MCP `ast-grep`; para navegação
@@ -38,19 +64,18 @@ do ambiente prevalecem. Na dúvida de escopo, não ampliar permissões nem alcan
   (`python3 scripts/build-inventory.py`) juntos. Preserve trabalho humano e
   branches não relacionados.
 
-## Publicação e atualização direta da VPS
+## Publicação e atualização da VPS
 
-1. Faça as alterações em uma branch isolada no macOS. Execute as análises de
-   segurança, a bateria de testes (`sh tests/run.sh`), o lint de shell
-   (`sh .github/scripts/lint-shell.sh`) e a verificação do inventário
-   (`sh install/verify.sh`) antes do commit.
-2. Faça commit seletivo (nunca `git add -A` / `git add .`), push pela rota
-   autorizada, abra um PR para `main`, acompanhe os checks da CI, conclua com
-   squash merge e registre o SHA publicado em `main`.
-3. Do macOS, conecte-se diretamente à VPS via SSH e confirme o remoto `origin`,
+1. Inclua as análises de segurança, `sh tests/run.sh`,
+   `sh .github/scripts/lint-shell.sh` e `sh install/verify.sh` no registro de
+   verificações. Documente limitações no Draft PR. Nunca use `git add -A`
+   ou `git add .`.
+2. Acompanhe a CI do PR para `main`. Se decidir integrar após a aprovação
+   integral, use squash merge e registre o SHA publicado em `main`.
+3. Para uma atualização autorizada da VPS, confirme o remoto `origin`,
    a branch `main` e a árvore limpa no clone remoto. Execute `git fetch --prune`
    e `git pull --ff-only` confirmando que o `HEAD` corresponde ao SHA publicado.
-4. Execute a simulação do instalador oficial (`--deployment codex-vps --dry-run`)
+4. Simule o instalador oficial (`--deployment codex-vps-development --dry-run`)
    para obter o SHA-256 do plano de dependências. Aplique o upgrade aprovado
    conforme as regras abaixo e valide com `toolkit-doctor` (hooks restritos,
    políticas e prontidão dos MCPs `ast-grep` e `serena`).
@@ -59,7 +84,7 @@ do ambiente prevalecem. Na dúvida de escopo, não ampliar permissões nem alcan
 
 ## Intervenção humana e logs na VPS
 
-Execute diretamente as etapas autorizadas via SSH e Codex remoto. Peça
+Execute as etapas autorizadas no ambiente da VPS. SSH é opcional. Peça
 intervenção do operador apenas quando a etapa exigir privilégios de `root` ou
 autorização humana explícita.
 
@@ -87,3 +112,14 @@ Modelo para `sh` na VPS (substitua os caminhos pelos valores absolutos reais):
 ```sh
 ( if umask 077 2>/dev/null && log=$(mktemp "/tmp/agent-code-toolkit-vps.XXXXXXXX" 2>/dev/null); then rc=0; ( cd "/caminho/absoluto/do/projeto" || { rc=$?; printf '%s\n' 'ERRO: Falha ao acessar o diretório do projeto. Confira o caminho e as permissões de acesso.' >&2; exit "$rc"; }; "/caminho/absoluto/do/projeto/.venv/bin/python" "/caminho/absoluto/do/projeto/scripts/intervencao.py" ) 2>/dev/null >"$log" 2>&1 || rc=$?; printf 'Código de saída: %s\nLog: %s\n' "$rc" "$log"; else rc=$?; printf 'Código de saída: %s\n' "$rc"; fi; exit "$rc" )
 ```
+
+## Autenticação na VPS do Framey
+
+Para orca, use o [mapeamento local de credenciais](docs/plano-git-hooks-codex-vps-development.md#credenciais-locais-de-orca).
+Em `/opt/agent-code-toolkit`, a chave `AGENT_CODE_TOOLKIT_PAT` de
+`/opt/agent-code-toolkit/.env` pertence a Malnati/agent-code-toolkit.
+Em `/opt/Framey/workspaces`, a chave `ANEETY_FRAMEY_PAT` de
+`/opt/Framey/.env` pertence apenas aos sete repositórios Aneety indicados.
+Confira a identidade dos remotos e limite GH_TOKEN à autenticação autorizada.
+Não exponha valores ao agente, hooks, builds, contêineres ou relatórios.
+Não altere a autenticação global nem versione arquivos privados.

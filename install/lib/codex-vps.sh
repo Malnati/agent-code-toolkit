@@ -91,6 +91,7 @@ deployment_doctor() {
         fi
     done
     python3 -B "$SCRIPT_DIR/verify.py" --prefix "$deployment_prefix" || result=1
+    /usr/bin/python3 -IB "$SCRIPT_DIR/codex_deployment.py" "$deployment_prefix" check "$CODEX_VPS_DEPLOYMENT" || result=1
     log "== Registro dos MCPs ast-grep e Serena =="
     deployment_mcp doctor --require-ready || result=1
     log "== Hooks, políticas e prontidão dos MCPs Codex =="
@@ -126,9 +127,9 @@ deployment_user() {
         if [ "$deployment_dry" = 1 ]; then
             "$REPO_ROOT/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template" --dry-run
         else
-            "$deployment_prefix/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template"
+            "$REPO_ROOT/bin/mantis-init" "$checkout" --profile adapt-existing --template "$deployment_template"
         fi
-        if [ "$deployment_template" = python ] && [ "$deployment_dry" = 0 ]; then
+        if [ -f "$checkout/.serena/project.yml" ] && [ "$deployment_dry" = 0 ]; then
             deployment_serena "$checkout"
         fi
         return
@@ -155,21 +156,31 @@ deployment_user() {
         (set -C; cat "$SCRIPT_DIR/assets/codex/.codex.ls-lint.yml" > "$codex_dir/.ls-lint.yml")
     fi
     deployment_workspace save
+    /usr/bin/python3 -IB "$SCRIPT_DIR/codex_deployment.py" "$deployment_prefix" save "$CODEX_VPS_DEPLOYMENT"
 }
 
 codex_vps() {
     deployment_action=$1
     shift
+    deployment_profile=''
     deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
-    deployment_dry=0 deployment_yes=0 deployment_workspace_root=''
+    deployment_dry=0 deployment_yes=0 deployment_workspace_root='' deployment_user_only=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
+            --user-only)
+                [ "$deployment_user_only" = 0 ] || die "--user-only repetido" "informe a opção uma única vez"
+                deployment_user_only=1; shift; continue ;;
             --dry-run) deployment_dry=1; shift; continue ;;
             --yes | -y) deployment_yes=1; shift; continue ;;
         esac
         [ "$#" -ge 2 ] || die "Falta valor para $1"
         case "$1" in
-            --deployment) [ "$2" = codex-vps ] || die "Deployment desconhecido: $2" ;;
+            --deployment)
+                [ -z "$deployment_profile" ] || die "Informe apenas um deployment"
+                case "$2" in
+                    codex-vps | codex-vps-development) deployment_profile=$2 ;;
+                    *) die "Deployment desconhecido: $2" ;;
+                esac ;;
             --target-user) deployment_name=$2 ;;
             --prefix) deployment_prefix=$2 ;;
             --repo) deployment_repo=$2 ;;
@@ -184,18 +195,19 @@ codex_vps() {
         esac
         shift 2
     done
+    [ -n "$deployment_profile" ] || die "Informe --deployment"
     case "$deployment_action" in
         check) deployment_dry=1 ;;
         install | upgrade | doctor) ;;
-        *) die "codex-vps aceita check, install, upgrade e doctor" ;;
+        *) die "$deployment_profile aceita check, install, upgrade e doctor" ;;
     esac
     if [ -n "$deployment_workspace_root" ]; then
         case "$deployment_action:$deployment_repo" in
             install: | upgrade:) ;;
-            *) die "--workspace-root fora de install ou upgrade." "use o deployment codex-vps sem --repo" ;;
+            *) die "--workspace-root fora de install ou upgrade." "use o deployment $deployment_profile sem --repo" ;;
         esac
     fi
-    [ "$(detect_os)" = linux ] || die "codex-vps requer Ubuntu Linux"
+    [ "$(detect_os)" = linux ] || die "$deployment_profile requer Ubuntu Linux"
     [ -n "$deployment_name" ] || die "--target-user é obrigatório"
     account=$(getent passwd "$deployment_name") || die "Usuário inexistente: $deployment_name"
     IFS=: read -r deployment_user_name _ deployment_uid _ _ deployment_home _ <<EOF_ACCOUNT
@@ -212,13 +224,14 @@ EOF_ACCOUNT
     case "$deployment_prefix/" in
         */../* | */./* | *//* | *:*) die "Use um prefixo absoluto normalizado e sem ':'" ;;
     esac
+    if [ -n "$deployment_repo" ]; then deployment_template=${deployment_template:-auto}; fi
     case "$deployment_repo:$deployment_template" in
         :) ;;
         :* | *:) die "Use --repo junto com --template python|typescript" ;;
-        *:python | *:typescript)
+        *:auto | *:python | *:typescript | *:react | *:sspa | *:django | *:mixed | *:automation | *:docs | *:runbooks)
             case "$deployment_action" in
-                install | check) ;;
-                *) die "Use install para aderir um checkout" ;;
+                install | upgrade | check) ;;
+                *) die "Use install ou upgrade para aderir um checkout" ;;
             esac
             deployment_repo=$(realpath -m -- "$deployment_repo")
             ;;
@@ -227,6 +240,57 @@ EOF_ACCOUNT
 
     if [ "$deployment_action" != doctor ] && [ "$deployment_dry" = 0 ]; then
         [ "$deployment_yes" = 1 ] || die "Revise com --dry-run e aplique com --yes"
+    fi
+    if [ "$deployment_user_only" = 1 ]; then
+        [ "$deployment_profile:$deployment_action:$deployment_repo" = codex-vps-development:upgrade: ] ||
+            die "--user-only requer upgrade de codex-vps-development" "retire --repo e confira o deployment"
+        [ "$(id -u)" = "$deployment_uid" ] ||
+            die "Conta divergente para --user-only" "execute como o usuário-alvo sem sudo"
+        [ "$(realpath -m -- "$deployment_prefix")" = "$deployment_prefix" ] &&
+            [ -f "$deployment_prefix/share/agent-code-toolkit/state/install.json" ] &&
+            [ -x "$deployment_prefix/bin/toolkit-doctor" ] &&
+            [ -w "$deployment_prefix" ] &&
+            [ "$(stat -c %u -- "$deployment_prefix")" = "$deployment_uid" ] ||
+            die "Prefixo ausente, indireto ou de outra conta" "confira --prefix e a instalação anterior"
+        if [ "$deployment_dry" = 0 ] && [ -z "$deployment_approval" ]; then
+            die "Plano MCP ausente" "simule com --dry-run e informe --approve-deps com o SHA-256 obtido"
+        fi
+        for package in bubblewrap ca-certificates curl git python3 ripgrep tar tmux unzip xz-utils util-linux; do
+            package_state=$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) || package_state=''
+            [ "$package_state" = installed ] ||
+                die "Pacote ausente ou indisponível: $package" "solicite o provisionamento do pacote e repita o plano"
+        done
+        python_version=$(dpkg-query -W -f='${Version}' python3 2>/dev/null) || python_version=''
+        dpkg --compare-versions "$python_version" ge 3.12 2>/dev/null ||
+            die "Python do Ubuntu incompatível" "confira o provisionamento de Python 3.12 ou superior"
+
+        # Reuse the normal unprivileged stage with a clean environment. Keep
+        # installer details out of the terminal and never forward a Git token.
+        result=0
+        summary=$(/usr/bin/env -i HOME="$deployment_home" USER="$deployment_user_name" \
+            LOGNAME="$deployment_user_name" CODEX_VPS_DEPLOYMENT="$deployment_profile" \
+            PATH=/usr/local/bin:/usr/bin:/bin /bin/sh "$SCRIPT_DIR/install.sh" --codex-vps-user \
+            "$deployment_action" "$deployment_prefix" "$deployment_dry" \
+            "$deployment_approval" "" "" "$deployment_workspace_root" 2>&1) || result=$?
+        if [ "$result" != 0 ]; then
+            case "$summary" in
+                *"SHA-256 diferente"*) advice="gere novamente o plano e confira --approve-deps" ;;
+                *"Atualização concorrente"*) advice="confira a operação ativa antes de repetir" ;;
+                *) advice="confira o prefixo, as dependências e o diagnóstico toolkit-doctor" ;;
+            esac
+            printf '[ERRO] Upgrade do usuário falhou (%s). Próximo passo: %s.\n' "$result" "$advice" >&2
+            exit "$result"
+        fi
+        if [ "$deployment_dry" = 1 ]; then
+            plan_json=$(printf '%s\n' "$summary" | sed -n '/^{/,$ { p; /^}/q; }')
+            [ -n "$plan_json" ] || die "Plano MCP indisponível" "confira a instalação e repita --dry-run"
+            printf '[LOG] %s em %s, sem APT. Próximo passo: revise o plano e o SHA-256 antes de aplicar.\n' \
+                "$deployment_profile" "$deployment_prefix" >&2
+            printf '%s\n' "$plan_json"
+        else
+            printf '%s\n' '[LOG] Upgrade do usuário concluído. Próximo passo: execute toolkit-doctor e confira o perfil em uma nova sessão.'
+        fi
+        return 0
     fi
     shift_to_user=0
     if [ "$(id -u)" != "$deployment_uid" ]; then
@@ -238,6 +302,7 @@ EOF_ACCOUNT
     fi
 
     if [ -z "$deployment_repo" ] && [ "$deployment_action" != doctor ]; then
+        log "Deployment: $deployment_profile"
         log "Usuário: $deployment_user_name ($deployment_uid), HOME=$deployment_home"
         log "Prefixo e executáveis: $deployment_prefix/bin"
         log "Configuração: $deployment_home/.codex"
@@ -258,12 +323,13 @@ EOF_ACCOUNT
     if [ "$shift_to_user" = 1 ]; then
         exec /usr/sbin/runuser -u "$deployment_user_name" -- env -i \
             HOME="$deployment_home" USER="$deployment_user_name" LOGNAME="$deployment_user_name" \
+            CODEX_VPS_DEPLOYMENT="$deployment_profile" \
             PATH=/usr/local/bin:/usr/bin:/bin sh "$SCRIPT_DIR/install.sh" --codex-vps-user \
             "$deployment_action" "$deployment_prefix" "$deployment_dry" \
             "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
     fi
     HOME=$deployment_home
-    export HOME
+    export HOME CODEX_VPS_DEPLOYMENT="$deployment_profile"
     codex_vps_as_user "$deployment_action" "$deployment_prefix" "$deployment_dry" \
         "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
 }
@@ -283,8 +349,9 @@ codex_vps_as_user() {
             expected=$(deployment_plan | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha256"])')
             [ "$expected" = "$deployment_approval" ] || die "SHA-256 diferente do plano MCP atual"
             mkdir -p "$deployment_prefix"
-            exec 9>"$deployment_prefix/.deployment.lock"
-            flock 9
+            [ ! -L "$deployment_prefix/.deployment.lock" ] || die "Lock inválido" "confira o prefixo e o arquivo de lock"
+            exec 9>>"$deployment_prefix/.deployment.lock"
+            flock -n 9 || die "Atualização concorrente" "confira a operação ativa antes de repetir"
             deployment_workspace check
         else
             deployment_dry=1

@@ -116,12 +116,12 @@ Opcoes:
   --prefix DIR        Prefixo de instalacao (padrao: ~/.local). Sem sudo.
   --profile NOME      minimal (padrao) ou full.
   --agents LISTA      Lista CSV suportada: codex (padrao: codex).
-  --deployment codex-vps --target-user USUARIO
-                      Ubuntu headless com Codex. Veja docs/install.md.
+  --deployment codex-vps|codex-vps-development --target-user USUARIO
+                      Ubuntu headless com Codex e hooks restritos. Veja docs/install.md.
   --workspace-root DIR
-                      Raiz absoluta dos checkouts para install e upgrade codex-vps.
-  --repo DIR --template python|typescript
-                      Adesão de checkout ao MANTIS no deployment codex-vps.
+                      Raiz absoluta dos checkouts para install e upgrade na VPS.
+  --repo DIR [--template NOME]
+                      Detecta o perfil MANTIS do checkout em install/upgrade.
   --approve-deps SHA  Aplica o plano de dependências MCP revisado.
   --dry-run           Mostra o que seria feito, sem escrever.
   --yes, -y           Nao pede confirmacao.
@@ -240,6 +240,10 @@ cmd_install() {
     if ! confirm "Aplicar instalacao em $PREFIX?"; then
         die "confirmacao explicita ausente" "revise com --dry-run ou aplique com --yes"
     fi
+    if [ -n "$MANTIS_REPO" ]; then
+        MANTIS_REPO=$(git -C "$MANTIS_REPO" rev-parse --show-toplevel) || die "Checkout Git inválido"
+        "$REPO_ROOT/bin/mantis-init" "$MANTIS_REPO" --profile adapt-existing --template "${MANTIS_TEMPLATE:-auto}" --dry-run >>"${TOOLKIT_INSTALL_REPORT:-/dev/stdout}" 2>&1
+    fi
     # Validate selected configurations before copying files or wiring memory.
     saved_dry_run=$DRY_RUN
     DRY_RUN=1
@@ -254,6 +258,9 @@ cmd_install() {
     if [ "$DRY_RUN" -eq 1 ]; then
         log "install: DRY-RUN concluido; nada foi escrito."
         return 0
+    fi
+    if [ -n "$MANTIS_REPO" ]; then
+        "$PREFIX/bin/mantis-init" "$MANTIS_REPO" --profile adapt-existing --template "${MANTIS_TEMPLATE:-auto}" >>"${TOOLKIT_INSTALL_REPORT:-/dev/stdout}" 2>&1
     fi
     python3 -B "$REPO_ROOT/install/verify.py" --prefix "$PREFIX"
     log "Proximo passo: reinicie o Codex para carregar hooks/MCP; rode install/install.sh doctor."
@@ -307,6 +314,11 @@ main() {
         usage
         return 0
     fi
+    case "$MANTIS_REPO:$MANTIS_TEMPLATE" in
+        :) ;;
+        :*) die "--template exige --repo" ;;
+        *) case "$command" in install | upgrade) ;; *) die "--repo exige install ou upgrade" ;; esac ;;
+    esac
     case "$command" in
         check) cmd_check ;;
         install) cmd_install ;;

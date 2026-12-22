@@ -1,0 +1,13 @@
+ls:
+  .ts: camelCase | PascalCase | kebab-case
+  .tsx: PascalCase | camelCase | kebab-case
+  .lifecycle.tsx: PascalCase | camelCase | kebab-case
+  .config.ts: kebab-case | camelCase
+  .d.ts: kebab-case | camelCase
+
+ignore:
+  - .git
+  - .agent-code-toolkit
+  - '**/node_modules'
+  - '**/dist'
+  - coverage

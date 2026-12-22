@@ -14,6 +14,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 RENDER = REPO / "install" / "render_config.py"
@@ -71,6 +72,48 @@ def config_files(home: Path) -> list[Path]:
 
 
 class ToolkitTests(unittest.TestCase):
+    def test_development_policy_is_scoped_and_preserves_restricted_hooks(self) -> None:
+        policy = (REPO / "install/assets/codex/development.md").read_text().strip()
+        self.assertIn(policy, (REPO / "AGENTS.md").read_text())
+        for term in ("Codex Web", "conector GitHub", "Draft Pull Request", "TDD", "mocks",
+                     "dois fluxos de exceção", "SHA", "locais e remotas", "hooks"):
+            self.assertIn(term, policy)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            rules = home / ".codex/AGENTS.md"
+            rules.parent.mkdir()
+            _ = rules.write_text("Operator instructions.\n")
+            with patch.dict(os.environ, CODEX_VPS_DEPLOYMENT="codex-vps-development"):
+                result = run_render(home, "codex", "mantis", "--dry-run", restricted=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(rules.read_text(), "Operator instructions.\n")
+                result = run_render(home, "codex", "mantis", restricted=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(rules.read_text().count(policy), 1)
+            hooks = rules.with_name("hooks.json").read_bytes()
+            for phase in (b"pre", b"post", b"stop"):
+                self.assertIn(b"--phase " + phase + b" --format codex --restricted-shell", hooks)
+            before = snapshot(home)
+            self.assertEqual(run_render(home, "codex", "mantis").returncode, 0)
+            self.assertEqual(snapshot(home), before)
+            with patch.dict(os.environ, CODEX_VPS_DEPLOYMENT="codex-vps"):
+                self.assertEqual(run_render(home, "codex", "mantis", restricted=True).returncode, 0)
+            self.assertNotIn(policy, rules.read_text())
+            self.assertIn("Operator instructions.", rules.read_text())
+            self.assertEqual(rules.with_name("hooks.json").read_bytes(), hooks)
+
+    def test_development_rejects_incompatible_config(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, CODEX_VPS_DEPLOYMENT="codex-vps-development"):
+            home = Path(tmp)
+            config = home / ".codex/config.toml"
+            config.parent.mkdir()
+            for invalid in ("[features]\nhooks = false", "allow_login_shell = true"):
+                _ = config.write_text(invalid)
+                before = snapshot(home)
+                result = run_render(home, "codex", "mantis", restricted=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(snapshot(home), before)
+
     def test_unsupported_engines_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp).resolve()
@@ -104,7 +147,8 @@ class ToolkitTests(unittest.TestCase):
                     self.assertIn(f"\n{shlex.quote(doctor)}\n", instructions)
                     self.assertIn("sem argumentos", instructions)
                     self.assertIn("--workspace organização/repo --path diretório-relativo", instructions)
-                    self.assertIn("terminal administrativo independente, conectado via SSH", instructions)
+                    self.assertNotIn("conectado via SSH", instructions)
+                    self.assertIn("SSH é opcional", instructions)
                     self.assertIn("Operator instructions.", instructions)
                     self.assertNotIn("Old instructions:", instructions)
                     before = snapshot(home)
@@ -119,6 +163,7 @@ class ToolkitTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             body = (home / ".codex/AGENTS.md").read_text()
             self.assertNotIn("toolkit-doctor", body)
+            self.assertNotIn("Draft Pull Request", body)
 
     def test_restricted_upgrade_preserves_commands_order_and_trust(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

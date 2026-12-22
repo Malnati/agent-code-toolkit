@@ -2,17 +2,25 @@
 
 ## Codex em servidor Ubuntu (VPS)
 
-Em Ubuntu 24.04 ou posterior, use o deployment `codex-vps`. Escolha uma conta
+Em Ubuntu 24.04 ou posterior, escolha `codex-vps-development` para instalar a
+[política de desenvolvimento](agents.md#perfil-restrito-codex-na-vps) ou
+`codex-vps` para o perfil restrito básico. Ambos aceitam `check`, `install`,
+`upgrade` e `doctor`, com os mesmos controles de segurança. Escolha uma conta
 não root existente. O instalador consulta o cadastro do sistema para localizar
 seu diretório pessoal. O prefixo padrão é `~/.local/agent-code-toolkit` da
 conta-alvo. Use `--prefix` para atualizar um prefixo existente em outro
 subdiretório dessa conta.
 
 ```sh
-sh install/install.sh install --deployment codex-vps --target-user dev --dry-run
-sudo sh install/install.sh install --deployment codex-vps --target-user dev \
+sh install/install.sh install --deployment codex-vps-development --target-user dev --dry-run
+sudo sh install/install.sh install --deployment codex-vps-development --target-user dev \
   --yes --approve-deps SHA_DO_PLANO
 ```
+
+Para migrar uma VPS existente, substitua `install` por `upgrade` nos dois
+comandos. Confira o nome do deployment no plano e mantenha a mesma seleção
+na aplicação. O SHA aprova as dependências MCP. A opção `--repo` trata
+somente da adesão do checkout e não troca a política de usuário.
 
 O plano mostra destinos, versões e hashes. Gere-o como a conta-alvo ou como
 root, sem baixar artefatos. `install` e `upgrade` começam como root para
@@ -32,9 +40,9 @@ gerenciado guarda a raiz em `share/agent-code-toolkit/state/workspace-root`. Um
 upgrade sem a opção preserva a raiz configurada.
 
 Faça login no Codex diretamente na VPS como o usuário-alvo (`<prefixo>/bin/codex login`
-ou com `<prefixo>/bin` no `PATH` da sessão SSH). O Codex no macOS pode então
-acessar a VPS diretamente via SSH para atualizar o repositório a partir de
-`main` no GitHub, rodar o instalador e executar prompts no Codex remoto.
+ou com `<prefixo>/bin` no `PATH` da sessão). SSH é opcional para administração.
+O desenvolvimento pode ocorrer diretamente no Codex Web, nos checkouts
+autorizados ou pelo conector GitHub disponível na sessão.
 
 Como o usuário-alvo, confira o estado com um ambiente mínimo:
 
@@ -46,13 +54,13 @@ PATH="$HOME/.local/agent-code-toolkit/bin:$PATH" \
 Para aderir um checkout posteriormente, execute como o usuário-alvo:
 
 ```sh
-sh install/install.sh install --deployment codex-vps --target-user dev \
+sh install/install.sh install --deployment codex-vps-development --target-user dev \
   --repo /caminho/do/checkout --template python --dry-run
-sh install/install.sh install --deployment codex-vps --target-user dev \
+sh install/install.sh install --deployment codex-vps-development --target-user dev \
   --repo /caminho/do/checkout --template python --yes
 ```
 
-Use `typescript` para o template TypeScript. O instalador sempre usa
+O perfil padrão é `auto`. `upgrade --repo` também atualiza a CI do checkout. Use `typescript` para selecionar esse template explicitamente. O instalador sempre usa
 `mantis-init` em modo `adapt-existing`: preserva a política existente e
 sincroniza apenas o bloco MANTIS (`<!-- BEGIN MANTIS-CODEX -->`) no `AGENTS.md`
 raiz, mesmo quando `.ls-lint.yml` já existe.
@@ -98,8 +106,9 @@ A busca literal usa `grep -F -- padrão arquivo...` ou
 `rg --no-config -F -- padrão arquivo...`. Cada alvo precisa ser um arquivo
 regular, com extensão `.md`, `.rst`, `.adoc` ou `.log` tanto no caminho
 informado quanto no destino resolvido. Não combine a busca com outras chamadas,
-redirecionamentos ou recursão. Testes e alterações Git continuam no terminal
-administrativo via SSH.
+redirecionamentos ou recursão. Execute os testes disponíveis em um checkout
+autorizado e acompanhe as validações restantes na CI. Preserve os hooks e
+respeite as restrições do shell ao publicar.
 
 Um hook restrito existente no `$CODEX_HOME` (por padrão `~/.codex`) mantém o
 modo restrito em instalações e upgrades comuns. Os comandos existentes no mesmo
@@ -111,6 +120,187 @@ chave incompatível interrompem a instalação antes de escrever. Revise
 
 O `toolkit-doctor` verifica o registro, a resposta de cada MCP (`ast-grep` e
 `serena`), as políticas globais e a confiança dos hooks gerenciados no Codex.
+
+### Confirmar o deployment instalado
+
+Ao concluir `install` ou `upgrade` da VPS, o instalador confere a política
+ativa e grava o nome do deployment em
+`<prefixo>/share/agent-code-toolkit/state/codex-deployment`. Simulações e
+operações com `--repo` preservam esse registro.
+
+Execute `<prefixo>/bin/toolkit-doctor` sem argumentos. Para o perfil de
+desenvolvimento, procure a mensagem `Política verificada para codex-vps-development.`
+e confira o resultado final dos hooks e dos MCPs. O diagnóstico compara a
+seção de desenvolvimento em `AGENTS.md` com o texto distribuído. Em instalações
+antigas sem registro, identifica o perfil pelo bloco gerenciado. Instruções
+pessoais fora desse bloco não selecionam o deployment.
+
+Para exigir um perfil específico, inclusive ao verificar uma instalação antiga,
+execute como a conta-alvo com o prefixo da instalação.
+
+```sh
+sh install/install.sh doctor --deployment codex-vps-development \
+  --target-user "$(id -un)" --prefix "$HOME/.local/agent-code-toolkit"
+```
+
+Se o registro for inválido, o perfil divergir ou a política de desenvolvimento
+estiver incompleta, o diagnóstico retorna erro sem imprimir o conteúdo do
+arquivo. Confira o perfil escolhido e as instruções locais antes de simular o
+upgrade. O diagnóstico não reescreve a política.
+
+### Upgrade da conta sem APT
+
+Em Ubuntu já provisionado, o próprio usuário não root pode atualizar uma
+instalação existente com `--user-only`. Execute no checkout confiável da
+revisão aprovada. A opção pertence somente ao comando `upgrade` com
+`codex-vps-development`, sem `--repo`. Omita `--prefix` para o caminho padrão.
+Use os mesmos argumentos na simulação e na aplicação.
+
+```sh
+sh install/install.sh upgrade --deployment codex-vps-development \
+  --target-user "$(id -un)" --user-only --dry-run
+```
+
+Confira os destinos do plano e substitua `SHA_DO_PLANO` pelo valor aprovado.
+
+```sh
+sh install/install.sh upgrade --deployment codex-vps-development \
+  --target-user "$(id -un)" --user-only --yes --approve-deps SHA_DO_PLANO
+"$HOME/.local/agent-code-toolkit/bin/toolkit-doctor"
+```
+
+O instalador verifica a conta, o prefixo anterior, pacotes do Ubuntu,
+util-linux e a versão do Python antes de chamar a etapa de usuário em
+ambiente limpo. O plano identifica as dependências MCP. Essa modalidade pode
+baixar runtimes e dependências do usuário. Não chama APT nem runuser.
+Se faltar pacote do sistema, peça o provisionamento ao administrador e
+repita a simulação. Uma atualização concorrente falha sem aguardar.
+
+O upgrade mantém os hooks restritos. Execute em terminal autorizado como
+a conta alvo. Confira o diagnóstico e abra nova sessão para validar a
+política. O comando não autoriza edição fora do checkout nem libera novos
+comandos no shell do Codex.
+
+## Pre-push do projeto
+
+### Instalação local isolada por clone
+
+Em um clone confiável com Git 2.31 ou superior, Python 3.12+ e o toolkit no
+PATH, use o modo local para instalar somente a cópia do pre-push Python
+distribuída pelo toolkit. Revise as regras do projeto e o executável
+`code-check` com suas dependências antes de ativar. A partir do checkout
+do toolkit, use `bin/mantis-init` em lugar de `mantis-init`.
+
+```sh
+mantis-init --local-pre-push plan /caminho/do/clone
+mantis-init --local-pre-push install /caminho/do/clone
+mantis-init --local-pre-push status /caminho/do/clone
+```
+
+O último argumento pode ser um subdiretório do clone. O plano não grava
+arquivos. A instalação é explícita em cada clone e pode ser repetida.
+O comando preserva a configuração Git e os arquivos versionados. Ele não
+executa a geração de templates, não cria workflows e não migra nem desativa
+os que já existirem. A adesão convencional por `--repo` continua separada.
+
+O destino é `.git/hooks/pre-push`. Um segundo link físico para o mesmo
+arquivo em `.git/hooks/.agent-code-toolkit-pre-push` identifica a instalação.
+O status exige que ambos sejam arquivos regulares, executáveis, com a mesma
+identidade e conteúdo igual ao modelo distribuído. O modo local recusa
+hooks sem registro, links simbólicos, diretório Git indireto, repositório
+bare, worktrees compartilhadas, variáveis que redirecionam o repositório
+e qualquer configuração de `core.hooksPath`. Preserve configurações e hooks
+personalizados. Nesses casos, revise manualmente a integração.
+
+Para desfazer uma instalação íntegra, execute
+
+```sh
+mantis-init --local-pre-push remove /caminho/do/clone
+```
+
+A remoção pode ser repetida. Remova a cópia com a versão que a instalou
+antes de substituir o modelo por outra versão. Se o conteúdo divergir,
+preserve ambos os arquivos e investigue a alteração antes de prosseguir.
+
+O hook chama `code-check .` no diretório de trabalho e propaga a falha ao
+Git. Regras ausentes podem deixar etapas sem cobertura. Confirme a política
+do projeto e execute `code-check .` na raiz antes do primeiro push. O hook
+não certifica o SHA enviado, não se aplica a alterações pela API e não
+substitui as validações integrais de merge. Use um ambiente sem segredos
+para os hooks e limite credenciais ao helper de autenticação.
+
+### Preparação pelo mantenedor
+
+Na raiz de um projeto existente, escolha `python` ou `typescript`. O perfil
+`adapt-existing` preserva as configurações existentes. Para um projeto novo,
+omita `--profile adapt-existing` para gerar o template completo.
+
+```sh
+mantis-init . --template python --profile adapt-existing --dry-run
+mantis-init . --template python --profile adapt-existing
+git add --chmod=+x -- .githooks/pre-push
+git ls-files --stage -- .githooks/pre-push
+```
+
+Confira o modo `100755`, revise as alterações e publique o hook junto com as
+configurações do projeto. O gerador preserva o hook e o arquivo `mantis.yml`
+mesmo com `--force`. Se houver um hook próprio, integre `code-check .` nele e
+propague qualquer falha. O gerador não altera a configuração do Git.
+Em projetos com regras de nomes para diretórios, inclua `.githooks` e, se
+necessário, `.github` na lista `ignore` da política `.ls-lint.yml`.
+Se o projeto já usa Ruff ou Prettier, exclua o diretório gerado
+`.agent-code-toolkit` em `extend-exclude` do Ruff ou em `.prettierignore`.
+
+### Ativação para quem desenvolve
+
+Use apenas em projetos confiáveis. O Git pode executar qualquer hook
+presente em `.githooks`, inclusive durante o checkout. Esse diretório substitui
+o diretório padrão `.git/hooks` e prevalece sobre um `core.hooksPath` global.
+Se já usa hooks locais ou globais, confira o caminho efetivo com
+`git rev-parse --git-path hooks` e integre as verificações antes de trocar.
+
+Para um clone novo, passe `-c` **depois** de `clone` para persistir a opção.
+
+```sh
+git clone -c core.hooksPath=.githooks https://github.com/organizacao/projeto.git
+```
+
+Para um clone existente, após revisar os hooks, execute na raiz do projeto
+
+```sh
+git config --local core.hooksPath .githooks
+git config --local --get core.hooksPath
+test -x .githooks/pre-push && .githooks/pre-push
+```
+
+Para desfazer, restaure o valor local anterior ou, se não havia um,
+execute `git config --local --unset core.hooksPath`.
+
+O clone não instala dependências. Disponibilize Python 3.12+ e o diretório
+`bin` do perfil `minimal` no `PATH` do terminal ou cliente Git. Para TypeScript,
+execute `npm ci` com o lockfile do projeto. O hook procura ESLint e Prettier
+também em `node_modules/.bin`. Não baixa ferramentas.
+
+A cada push, `code-check .` examina a árvore de trabalho atual, inclusive
+alterações locais, conforme a configuração de ls-lint, Ruff, BasedPyright,
+Prettier, ESLint e ast-grep. Uma falha ou ferramenta ausente bloqueia o envio.
+Para ver os detalhes, execute o comando indicado no diretório do projeto.
+Se enviar outra branch ou tag, o conteúdo enviado pode diferir do checkout.
+
+### Verificação obrigatória no GitHub
+
+O [workflow de qualidade por perfil](#ci-nos-projetos-github) continua ativo
+nos projetos GitHub. Para gerar também `.github/workflows/mantis.yml` nos
+templates `python` e `typescript`, acrescente `--github-actions` ao
+`mantis-init` e versione o arquivo. O workflow executa `code-check .` em
+pull requests e na fila de merge. Usa uma revisão fixa do toolkit, instala
+as dependências com `uv sync --locked` quando há `uv.lock` e usa `npm ci`
+quando há `package.json`. Adapte esses passos se usar outro gerenciador.
+
+Depois da primeira execução, marque **MANTIS code-check** como obrigatório
+nas regras de proteção da branch de destino e exija pull requests. Essa
+configuração é feita no GitHub de cada projeto. O hook local pode ser
+ignorado com `git push --no-verify` ou ficar inativo em clones comuns.
 
 ## Instalação portátil (macOS e Linux)
 
@@ -151,6 +341,62 @@ dados externos não são removidos.
 Valide scripts POSIX com `sh .github/scripts/lint-shell.sh`. O linter usa
 `shellcheck -s sh` nos `.sh` versionados e nos lançadores de shell de `bin/` e
 dos pacotes. Execute `sh tests/run.sh` para a suíte offline completa.
+
+## CI nos projetos GitHub
+
+Informe o checkout ou um subdiretório ao instalador. A instalação e o upgrade
+portáteis aceitam os mesmos argumentos de projeto que o deployment `codex-vps`.
+
+```sh
+sh install/install.sh install --repo /projetos/loja --dry-run
+sh install/install.sh install --repo /projetos/loja --yes
+sh install/install.sh upgrade --repo /projetos/loja --yes
+```
+
+O instalador reconhece um `origin` de github.com via HTTPS ou SSH. O plano lista
+a evidência por componente, as ferramentas selecionadas, os pré-requisitos
+ausentes e os arquivos a gravar ou preservar. A descoberta usa o índice e os
+arquivos locais novos aceitos pelo Git. Ela não executa código do destino.
+`mantis-init` usa o mesmo mecanismo. O argumento `--template` seleciona a
+política MANTIS de nomes e scaffolding. Em monorepos, os checks são escolhidos
+por componente, inclusive quando há diversas aplicações Django.
+
+| Perfil | Verificações |
+| --- | --- |
+| Python | Ruff, regras AST, BasedPyright quando configurado e a CLI de segurança Python com dependências auditáveis. |
+| Django | Verificações Python e `manage.py check` com ambiente preparado por lock uv ou requirements com versões fixadas. |
+| TypeScript | Regras AST, script de typecheck ou compilador do projeto, ESLint e Prettier conforme configuração. |
+| SSPA | Identificação de single-spa ou adaptador pelo manifesto, política de nomes para microfrontends e checks do pacote. |
+| Documentação e runbooks | Política MANTIS de nomes com ls-lint. |
+
+Versione `.agent-code-toolkit/`, o workflow e as configurações MANTIS geradas.
+O GitHub Actions roda em cada push e pull request com permissão de leitura.
+O comando `sh .agent-code-toolkit/check.sh` reproduz a etapa em Ubuntu com Git,
+Python 3.12, Node.js e uv. Usa um snapshot dos arquivos no índice Git, instala
+as ferramentas em um diretório temporário e prepara os pacotes npm com o
+lockfile aplicável. A auditoria de dependências provisiona o banco do Trivy
+antes da análise. Um check selecionado que não puder ser executado falha.
+
+### Atualização do workflow
+
+Os originais distribuídos em `install/ci/workflows/` são imutáveis. Para lançar
+uma alteração de YAML, acrescente um arquivo com a próxima versão estável
+`agent-code-toolkit-vMAJOR.MINOR.PATCH.yml` e conserve os anteriores. A seleção
+compara os três números. Uma mudança de perfil atualiza o bundle mesmo se o YAML
+for idêntico.
+
+O instalador compara os bytes do workflow existente com o original **daquela
+versão**. Uma cópia intacta antiga dá lugar à mais recente. Uma cópia editada
+é preservada como `agent-code-toolkit-vX.Y.Z-custom.yml`. Se esse nome já
+contiver outra edição, as seguintes recebem `-custom-2.yml`, `-custom-3.yml`
+e assim por diante. Um workflow legado sem versão ou com versão antiga
+desconhecida também é preservado. Uma versão instalada superior suspende a
+atualização de CI até o toolkit alcançar essa versão.
+
+O GitHub também executa os workflows `-custom.yml` conforme seus gatilhos.
+O inventário `.agent-code-toolkit/managed.json` identifica os arquivos do
+bundle. Ao encontrar edição local conflitante em um deles, o instalador indica
+o caminho antes de substituir o workflow.
 
 ## Instalação só de MCP
 

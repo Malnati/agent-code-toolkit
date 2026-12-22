@@ -1,0 +1,16 @@
+ls:
+  .dir: kebab-case | regex:^\.github$
+  .md: kebab-case | SCREAMING_SNAKE_CASE
+  .yml: kebab-case
+  .yaml: kebab-case
+
+  docs/runbooks:
+    .dir: kebab-case | regex:^RB-[0-9]{3}-[a-z][a-z0-9-]*$
+  docs/standards/specializations:
+    .md: regex:^RB-[0-9]{3}-[a-z][a-z0-9-]*$ | kebab-case
+
+ignore:
+  - .agent-code-toolkit
+  - '.github/workflows/agent-code-toolkit-v*.yml'
+  - .git
+  - .serena

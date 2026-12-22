@@ -4,6 +4,7 @@ set -eu
 
 work=$1
 fresh=toolkit-fresh
+deployment=codex-vps
 
 as_user() {
     user=$1
@@ -14,7 +15,7 @@ as_user() {
 plan() {
     source=$1 action=$2 account=$3
     shift 3
-    sh "$source/install/install.sh" "$action" --deployment codex-vps --target-user "$account" --dry-run "$@" >"$work/plan"
+    sh "$source/install/install.sh" "$action" --deployment "$deployment" --target-user "$account" --dry-run "$@" >"$work/plan"
     sed -n '/^{/,$p' "$work/plan" | jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))'
 }
 
@@ -22,7 +23,7 @@ apply() {
     source=$1 action=$2 account=$3
     shift 3
     approval=$(plan "$source" "$action" "$account" "$@")
-    sh "$source/install/install.sh" "$action" --deployment codex-vps --target-user "$account" --yes --approve-deps "$approval" "$@"
+    sh "$source/install/install.sh" "$action" --deployment "$deployment" --target-user "$account" --yes --approve-deps "$approval" "$@"
 }
 
 useradd --create-home "$fresh"
@@ -49,7 +50,28 @@ config="$prefix/share/agent-code-toolkit/state/workspace-root"
 [ -f "$fresh_home/.codex/hooks.json" ]
 [ -f "$fresh_home/.codex/config.toml" ]
 
+rules="$fresh_home/.codex/AGENTS.md"
+profile="$prefix/share/agent-code-toolkit/state/codex-deployment"
+[ "$(cat "$profile")" = codex-vps ]
+if grep -F 'Draft Pull Request' "$rules"; then exit 1; fi
+deployment=codex-vps-development
 apply "$work/current" upgrade "$fresh"
+[ "$(cat "$profile")" = "$deployment" ]
+grep -F 'Draft Pull Request' "$rules"
+grep -F 'Codex Web' "$rules"
+[ "$(cat "$config")" = "$workspaces" ]
+
+# Exercise the real upgrade with the target account and no system provisioning.
+approval=$(plan "$work/current" upgrade "$fresh")
+as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --user-only --yes --approve-deps "$approval" >"$work/user-upgrade" 2>&1
+grep -q 'Próximo passo:' "$work/user-upgrade"
+grep -qF 'Draft Pull Request' "$rules"
+[ "$(cat "$config")" = "$workspaces" ]
+if as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --user-only --yes --approve-deps invalid >"$work/user-bad" 2>&1; then exit 1; fi
+if sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --user-only --dry-run >"$work/root-bad" 2>&1; then exit 1; fi
 [ "$(cat "$config")" = "$workspaces" ]
 
 doctor="$prefix/bin/toolkit-doctor"
@@ -71,6 +93,7 @@ as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/doctor"
 grep -F 'Hooks restritos PreToolUse, PostToolUse e Stop ativos.' "$work/doctor"
 grep -F 'MCP ast-grep pronto.' "$work/doctor"
 grep -F 'MCP serena pronto.' "$work/doctor"
+grep -F 'Política verificada para codex-vps-development.' "$work/doctor"
 
 hook() {
     jq -nc --arg cwd "$fresh_home" --arg cmd "$1" \
@@ -87,3 +110,23 @@ for blocked in \
     "systemctl --user status example.service"; do
     hook "$blocked" | jq -e '.hookSpecificOutput.permissionDecision == "deny"'
 done
+
+# Install CI in the selected checkout with the same unprivileged path used for upgrades.
+as_user "$fresh" sh "$work/current/install/install.sh" install --deployment codex-vps \
+    --target-user "$fresh" --repo "$checkout" --yes
+installed_workflow="$checkout/.github/workflows/agent-code-toolkit-v0.1.1.yml"
+test -f "$installed_workflow"
+as_user "$fresh" sh -c 'printf "# site edit\n" >> "$1"' sh "$installed_workflow"
+as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --repo "$checkout" --yes
+cmp "$work/current/install/ci/workflows/agent-code-toolkit-v0.1.1.yml" "$installed_workflow"
+grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-custom.yml"
+[ "$(cat "$profile")" = "$deployment" ]
+
+# Exercise the installed diagnostic with a damaged policy on this disposable VM.
+as_user "$fresh" sed -i 's/Codex Web/PRIVATE_FIXTURE/' "$rules"
+status=0
+as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/drift" 2>&1 || status=$?
+[ "$status" = 1 ]
+grep -F 'Política de deployment inválida' "$work/drift"
+if grep -q 'PRIVATE_FIXTURE' "$work/drift"; then exit 1; fi
