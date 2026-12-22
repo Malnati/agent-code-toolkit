@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 186,
-  "total_bytes": 1058493,
+  "file_count": 187,
+  "total_bytes": 1063031,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1947,8 +1947,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "45216c3792d4baa002f767463d712f13afa5289a562d4eabab0a42c89bf817b3",
-      "bytes": 23655,
+      "sha256": "a1b58addea10b8ca4ba10901d738338380da39496a92cf482f5bf8835ca9e89f",
+      "bytes": 26021,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -2056,6 +2056,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "scripts/check-commit-msg.sh",
+      "sha256": "9aba5aeaf798ba5f66b205c5365dab45f7f3326dd875a61121bc956cf70d6ac0",
+      "bytes": 1954,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/check-commit-msg.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "scripts/check-python-security.sh",
       "sha256": "72fbf215e3b61c42791686cbf494c4e08be363fdf219d7be7f81629ce1fc2b55",
       "bytes": 8932,
@@ -2112,8 +2123,8 @@
     },
     {
       "path": ".pre-commit-config.yaml",
-      "sha256": "98dcda975e38736091ea8809596dd8daae809c04924f9f8e241ae9890c88ac5e",
-      "bytes": 349,
+      "sha256": "e9c8f0bc412f9fd7f6efe59a79f69ad69da65ac4b74dcdfe4a702492eee14af4",
+      "bytes": 567,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": ".pre-commit-config.yaml",

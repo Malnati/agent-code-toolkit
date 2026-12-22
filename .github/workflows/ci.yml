@@ -97,7 +97,11 @@ jobs:
       - name: Run test suite
         env:
           RUN_SIMILARITY: "1"
-        run: uv run --no-project --with mcp==1.26.0 sh tests/run.sh
+          TOOLKIT_GIT_INTEGRATION: "1"
+        run: >-
+          uv run --no-project --with mcp==1.26.0
+          --with pre-commit==4.5.1 --with detect-secrets==1.5.0
+          sh tests/run.sh
 
       - name: Verify native restricted policy with pinned Codex
         shell: bash

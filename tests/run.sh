@@ -27,7 +27,7 @@ report_step() {
     if "$@" >/dev/null 2>&1; then
         passed=$((passed + 1))
     else
-        failed="$failed $name"
+        failed="$failed $name($?)"
     fi
 }
 
@@ -39,6 +39,7 @@ if [ "${RUN_SIMILARITY:-0}" = 1 ]; then
         --target "$REPO_ROOT" --output-dir "$REPO_ROOT/.report/similarity"
 fi
 report_step ci-do-projeto sh "$SCRIPT_DIR/test-project-ci.sh"
+report_step commit-msg sh "$SCRIPT_DIR/test-commit-msg.sh"
 report_step lint-shell sh "$SCRIPT_DIR/test-shell-lint.sh"
 report_step MANTIS python3 -B "$REPO_ROOT/packages/mantis-guard/hook/mantis_repo_guard.py" --self-test
 report_step templates-consumidores sh "$SCRIPT_DIR/test-consumer-templates.sh"
