@@ -24,3 +24,8 @@ coverage/
 
 # Local Serena configuration and cache
 /.serena/
+
+# Private environment files at the checkout root
+/.env
+/.env.*
+!/.env.example

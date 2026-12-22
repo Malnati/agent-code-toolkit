@@ -61,6 +61,19 @@ grep -F 'Draft Pull Request' "$rules"
 grep -F 'Codex Web' "$rules"
 [ "$(cat "$config")" = "$workspaces" ]
 
+# Exercise the real upgrade with the target account and no system provisioning.
+approval=$(plan "$work/current" upgrade "$fresh")
+as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --user-only --yes --approve-deps "$approval" >"$work/user-upgrade" 2>&1
+grep -q 'Próximo passo:' "$work/user-upgrade"
+grep -qF 'Draft Pull Request' "$rules"
+[ "$(cat "$config")" = "$workspaces" ]
+if as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --user-only --yes --approve-deps invalid >"$work/user-bad" 2>&1; then exit 1; fi
+if sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
+    --target-user "$fresh" --user-only --dry-run >"$work/root-bad" 2>&1; then exit 1; fi
+[ "$(cat "$config")" = "$workspaces" ]
+
 doctor="$prefix/bin/toolkit-doctor"
 index_before=$(sha256sum "$checkout/.git/index")
 as_user "$fresh" "$doctor" --workspace example-orgg/sample-repo --path docs/team/draft >"$work/workspace-doctor"

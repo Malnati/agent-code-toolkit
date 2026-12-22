@@ -112,3 +112,14 @@ Modelo para `sh` na VPS (substitua os caminhos pelos valores absolutos reais):
 ```sh
 ( if umask 077 2>/dev/null && log=$(mktemp "/tmp/agent-code-toolkit-vps.XXXXXXXX" 2>/dev/null); then rc=0; ( cd "/caminho/absoluto/do/projeto" || { rc=$?; printf '%s\n' 'ERRO: Falha ao acessar o diretório do projeto. Confira o caminho e as permissões de acesso.' >&2; exit "$rc"; }; "/caminho/absoluto/do/projeto/.venv/bin/python" "/caminho/absoluto/do/projeto/scripts/intervencao.py" ) 2>/dev/null >"$log" 2>&1 || rc=$?; printf 'Código de saída: %s\nLog: %s\n' "$rc" "$log"; else rc=$?; printf 'Código de saída: %s\n' "$rc"; fi; exit "$rc" )
 ```
+
+## Autenticação na VPS do Framey
+
+Para orca, use o [mapeamento local de credenciais](docs/plano-git-hooks-codex-vps-development.md#credenciais-locais-de-orca).
+Em `/opt/agent-code-toolkit`, a chave `AGENT_CODE_TOOLKIT_PAT` de
+`/opt/agent-code-toolkit/.env` pertence a Malnati/agent-code-toolkit.
+Em `/opt/Framey/workspaces`, a chave `ANEETY_FRAMEY_PAT` de
+`/opt/Framey/.env` pertence apenas aos sete repositórios Aneety indicados.
+Confira a identidade dos remotos e limite GH_TOKEN à autenticação autorizada.
+Não exponha valores ao agente, hooks, builds, contêineres ou relatórios.
+Não altere a autenticação global nem versione arquivos privados.

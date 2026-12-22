@@ -164,9 +164,12 @@ codex_vps() {
     shift
     deployment_profile=''
     deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
-    deployment_dry=0 deployment_yes=0 deployment_workspace_root=''
+    deployment_dry=0 deployment_yes=0 deployment_workspace_root='' deployment_user_only=0
     while [ "$#" -gt 0 ]; do
         case "$1" in
+            --user-only)
+                [ "$deployment_user_only" = 0 ] || die "--user-only repetido" "informe a opção uma única vez"
+                deployment_user_only=1; shift; continue ;;
             --dry-run) deployment_dry=1; shift; continue ;;
             --yes | -y) deployment_yes=1; shift; continue ;;
         esac
@@ -238,6 +241,57 @@ EOF_ACCOUNT
     if [ "$deployment_action" != doctor ] && [ "$deployment_dry" = 0 ]; then
         [ "$deployment_yes" = 1 ] || die "Revise com --dry-run e aplique com --yes"
     fi
+    if [ "$deployment_user_only" = 1 ]; then
+        [ "$deployment_profile:$deployment_action:$deployment_repo" = codex-vps-development:upgrade: ] ||
+            die "--user-only requer upgrade de codex-vps-development" "retire --repo e confira o deployment"
+        [ "$(id -u)" = "$deployment_uid" ] ||
+            die "Conta divergente para --user-only" "execute como o usuário-alvo sem sudo"
+        [ "$(realpath -m -- "$deployment_prefix")" = "$deployment_prefix" ] &&
+            [ -f "$deployment_prefix/share/agent-code-toolkit/state/install.json" ] &&
+            [ -x "$deployment_prefix/bin/toolkit-doctor" ] &&
+            [ -w "$deployment_prefix" ] &&
+            [ "$(stat -c %u -- "$deployment_prefix")" = "$deployment_uid" ] ||
+            die "Prefixo ausente, indireto ou de outra conta" "confira --prefix e a instalação anterior"
+        if [ "$deployment_dry" = 0 ] && [ -z "$deployment_approval" ]; then
+            die "Plano MCP ausente" "simule com --dry-run e informe --approve-deps com o SHA-256 obtido"
+        fi
+        for package in bubblewrap ca-certificates curl git python3 ripgrep tar tmux unzip xz-utils util-linux; do
+            package_state=$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) || package_state=''
+            [ "$package_state" = installed ] ||
+                die "Pacote ausente ou indisponível: $package" "solicite o provisionamento do pacote e repita o plano"
+        done
+        python_version=$(dpkg-query -W -f='${Version}' python3 2>/dev/null) || python_version=''
+        dpkg --compare-versions "$python_version" ge 3.12 2>/dev/null ||
+            die "Python do Ubuntu incompatível" "confira o provisionamento de Python 3.12 ou superior"
+
+        # Reuse the normal unprivileged stage with a clean environment. Keep
+        # installer details out of the terminal and never forward a Git token.
+        result=0
+        summary=$(/usr/bin/env -i HOME="$deployment_home" USER="$deployment_user_name" \
+            LOGNAME="$deployment_user_name" CODEX_VPS_DEPLOYMENT="$deployment_profile" \
+            PATH=/usr/local/bin:/usr/bin:/bin /bin/sh "$SCRIPT_DIR/install.sh" --codex-vps-user \
+            "$deployment_action" "$deployment_prefix" "$deployment_dry" \
+            "$deployment_approval" "" "" "$deployment_workspace_root" 2>&1) || result=$?
+        if [ "$result" != 0 ]; then
+            case "$summary" in
+                *"SHA-256 diferente"*) advice="gere novamente o plano e confira --approve-deps" ;;
+                *"Atualização concorrente"*) advice="confira a operação ativa antes de repetir" ;;
+                *) advice="confira o prefixo, as dependências e o diagnóstico toolkit-doctor" ;;
+            esac
+            printf '[ERRO] Upgrade do usuário falhou (%s). Próximo passo: %s.\n' "$result" "$advice" >&2
+            exit "$result"
+        fi
+        if [ "$deployment_dry" = 1 ]; then
+            plan_json=$(printf '%s\n' "$summary" | sed -n '/^{/,$ { p; /^}/q; }')
+            [ -n "$plan_json" ] || die "Plano MCP indisponível" "confira a instalação e repita --dry-run"
+            printf '[LOG] %s em %s, sem APT. Próximo passo: revise o plano e o SHA-256 antes de aplicar.\n' \
+                "$deployment_profile" "$deployment_prefix" >&2
+            printf '%s\n' "$plan_json"
+        else
+            printf '%s\n' '[LOG] Upgrade do usuário concluído. Próximo passo: execute toolkit-doctor e confira o perfil em uma nova sessão.'
+        fi
+        return 0
+    fi
     shift_to_user=0
     if [ "$(id -u)" != "$deployment_uid" ]; then
         if [ "$(id -u)" = 0 ]; then
@@ -295,8 +349,9 @@ codex_vps_as_user() {
             expected=$(deployment_plan | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha256"])')
             [ "$expected" = "$deployment_approval" ] || die "SHA-256 diferente do plano MCP atual"
             mkdir -p "$deployment_prefix"
-            exec 9>"$deployment_prefix/.deployment.lock"
-            flock 9
+            [ ! -L "$deployment_prefix/.deployment.lock" ] || die "Lock inválido" "confira o prefixo e o arquivo de lock"
+            exec 9>>"$deployment_prefix/.deployment.lock"
+            flock -n 9 || die "Atualização concorrente" "confira a operação ativa antes de repetir"
             deployment_workspace check
         else
             deployment_dry=1
