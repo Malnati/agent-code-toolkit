@@ -20,7 +20,7 @@ O guard é sempre invocado pelo caminho absoluto do prefixo com `--format codex`
 <prefix>/bin/mantis-guard --phase post --format codex
 ```
 
-No perfil restrito da VPS (`--deployment codex-vps`), os eventos `PreToolUse`,
+Nos deployments `codex-vps` e `codex-vps-development`, os eventos `PreToolUse`,
 `PostToolUse` e `Stop` recebem `--restricted-shell <prefix>/bin/toolkit-doctor`.
 O guard também aceita `--format stderr` para execução direta via linha de
 comando, retornando `0` para permitido e `2` para bloqueio fail-closed, sempre
@@ -75,6 +75,21 @@ não carregar, execute `install/install.sh mcp doctor --scope user --agents code
 com o `--prefix` usado na instalação; não substitua a busca estrutural por shell.
 
 ## Perfil restrito Codex na VPS
+
+O deployment `codex-vps-development` inclui a
+[política operacional](../AGENTS.md#política-operacional-de-desenvolvimento)
+no bloco gerenciado de `AGENTS.md` do usuário. O arquivo distribuído
+[`development.md`](../install/assets/codex/development.md) deve coincidir com
+a seção canônica. Uma atualização portátil preserva a seleção. Escolher
+`codex-vps` explicitamente remove a seção de desenvolvimento do bloco
+gerenciado e mantém os hooks restritos.
+
+O conector GitHub depende das permissões da sessão. Quando o ambiente local
+impedir edição ou testes, confira o SHA e o escopo da branch de desenvolvimento
+no conector antes de criar ou atualizar arquivos. Registre cada verificação no
+PR e mantenha a entrega em Draft enquanto houver pendências. Reconfirme o SHA
+após a CI e antes do merge. Nenhum perfil amplia permissões de shell, fornece
+credenciais ou autoriza ignorar uma negativa de segurança.
 
 O deployment [Codex em servidor Ubuntu (VPS)](install.md#codex-em-servidor-ubuntu-vps)
 registra `ast-grep` e `serena` na configuração global do Codex e fornece a

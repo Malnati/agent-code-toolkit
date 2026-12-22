@@ -116,10 +116,10 @@ Opcoes:
   --prefix DIR        Prefixo de instalacao (padrao: ~/.local). Sem sudo.
   --profile NOME      minimal (padrao) ou full.
   --agents LISTA      Lista CSV suportada: codex (padrao: codex).
-  --deployment codex-vps --target-user USUARIO
-                      Ubuntu headless com Codex. Veja docs/install.md.
+  --deployment codex-vps|codex-vps-development --target-user USUARIO
+                      Ubuntu headless com Codex e hooks restritos. Veja docs/install.md.
   --workspace-root DIR
-                      Raiz absoluta dos checkouts para install e upgrade codex-vps.
+                      Raiz absoluta dos checkouts para install e upgrade na VPS.
   --repo DIR [--template NOME]
                       Detecta o perfil MANTIS do checkout em install/upgrade.
   --approve-deps SHA  Aplica o plano de dependências MCP revisado.

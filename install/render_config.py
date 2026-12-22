@@ -393,6 +393,20 @@ MANTIS_HANDLERS = {"codex": _mantis_codex}
 RULES_FILES = {"codex": (".codex", "AGENTS.md")}
 
 
+def _development_policy(path: Path) -> str:
+    deployment = os.environ.get("CODEX_VPS_DEPLOYMENT")
+    if not deployment and path.is_file():
+        # A portable upgrade must preserve an existing managed development profile.
+        current = path.read_text(encoding="utf-8")
+        managed = current.partition(BEGIN_MARKER)[2].partition(END_MARKER)[0]
+        if "<!-- codex-vps-development -->" in managed:
+            deployment = "codex-vps-development"
+    if deployment != "codex-vps-development":
+        return ""
+    asset = Path(__file__).parent / "assets/codex/development.md"
+    return "\n<!-- codex-vps-development -->\n" + asset.read_text(encoding="utf-8").strip() + "\n"
+
+
 def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_run: bool) -> list[Path]:
     _, filename = RULES_FILES[engine]
     path = _codex_home(home) / filename
@@ -415,9 +429,9 @@ def _render_rules(engine: str, home: Path, prefix: Path, uninstall: bool, dry_ru
                 "onde os hooks existentes validam as edições. Se o diretório estiver indisponível, informe o "
                 "slug canônico e o caminho solicitado, e oriente: confira o caminho relativo dentro do checkout "
                 "localizado, sem pedir outra sessão. Se a identidade for ambígua, peça o slug correto.\n"
-                "- Use um terminal administrativo independente, conectado via SSH, para executar "
-                "testes, fazer alterações Git e administrar o ambiente.\n"
-                + END_MARKER
+                "- SSH é opcional para administração da VPS. Respeite os limites desta sessão. "
+                "Execute testes e operações Git nas rotas autorizadas pelo projeto.\n"
+                + _development_policy(path) + END_MARKER
             ))
         _upsert_text_block(path, body, dry_run)
     return [path]

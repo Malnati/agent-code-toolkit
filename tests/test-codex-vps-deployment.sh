@@ -4,6 +4,7 @@ set -eu
 
 work=$1
 fresh=toolkit-fresh
+deployment=codex-vps
 
 as_user() {
     user=$1
@@ -14,7 +15,7 @@ as_user() {
 plan() {
     source=$1 action=$2 account=$3
     shift 3
-    sh "$source/install/install.sh" "$action" --deployment codex-vps --target-user "$account" --dry-run "$@" >"$work/plan"
+    sh "$source/install/install.sh" "$action" --deployment "$deployment" --target-user "$account" --dry-run "$@" >"$work/plan"
     sed -n '/^{/,$p' "$work/plan" | jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))'
 }
 
@@ -22,7 +23,7 @@ apply() {
     source=$1 action=$2 account=$3
     shift 3
     approval=$(plan "$source" "$action" "$account" "$@")
-    sh "$source/install/install.sh" "$action" --deployment codex-vps --target-user "$account" --yes --approve-deps "$approval" "$@"
+    sh "$source/install/install.sh" "$action" --deployment "$deployment" --target-user "$account" --yes --approve-deps "$approval" "$@"
 }
 
 useradd --create-home "$fresh"
@@ -49,7 +50,12 @@ config="$prefix/share/agent-code-toolkit/state/workspace-root"
 [ -f "$fresh_home/.codex/hooks.json" ]
 [ -f "$fresh_home/.codex/config.toml" ]
 
+rules="$fresh_home/.codex/AGENTS.md"
+if grep -F 'Draft Pull Request' "$rules"; then exit 1; fi
+deployment=codex-vps-development
 apply "$work/current" upgrade "$fresh"
+grep -F 'Draft Pull Request' "$rules"
+grep -F 'Codex Web' "$rules"
 [ "$(cat "$config")" = "$workspaces" ]
 
 doctor="$prefix/bin/toolkit-doctor"
@@ -94,7 +100,7 @@ as_user "$fresh" sh "$work/current/install/install.sh" install --deployment code
 installed_workflow="$checkout/.github/workflows/agent-code-toolkit-v0.1.1.yml"
 test -f "$installed_workflow"
 as_user "$fresh" sh -c 'printf "# site edit\n" >> "$1"' sh "$installed_workflow"
-as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment codex-vps \
+as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
     --target-user "$fresh" --repo "$checkout" --yes
 cmp "$work/current/install/ci/workflows/agent-code-toolkit-v0.1.1.yml" "$installed_workflow"
 grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-custom.yml"

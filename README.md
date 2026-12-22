@@ -39,8 +39,11 @@ Perfis:
 
 Comandos: `check`, `install`, `doctor`, `upgrade`, `uninstall`. Opções
 principais: `--prefix`, `--profile`, `--agents codex`, `--dry-run`, `--yes`.
-Para servidores Ubuntu headless com Codex na VPS, use `--deployment codex-vps`
-(veja [docs/install.md](docs/install.md)).
+Em servidores Ubuntu, use `--deployment codex-vps-development` para instalar a
+[política de desenvolvimento](AGENTS.md#política-operacional-de-desenvolvimento)
+com suporte a Codex Web, checkouts autorizados e conector GitHub. Esse perfil
+mantém os hooks restritos de `codex-vps`. Veja como
+[instalar e atualizar a VPS](docs/install.md#codex-em-servidor-ubuntu-vps).
 
 Para instalar a CI em um projeto GitHub, use `install --repo DIR` e simule com
 `--dry-run`. O toolkit identifica os componentes Python, Django, TypeScript e
