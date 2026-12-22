@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 186,
-  "total_bytes": 1043627,
+  "total_bytes": 1051063,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -2013,8 +2013,8 @@
     },
     {
       "path": "docs/python-security.md",
-      "sha256": "e8792a32474923187d6ae4c9218c8a3f7c0aab947e8cb140a87c4cfb554d5def",
-      "bytes": 3987,
+      "sha256": "c0bd421b9823161afd83c1dc7a7249c3ab1dd9ce1ba10fbf47bcb0336e1b9cc5",
+      "bytes": 6393,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/python-security.md",
@@ -2057,8 +2057,8 @@
     },
     {
       "path": "scripts/check-python-security.sh",
-      "sha256": "f5089f9604bed5c7c3bdfe31fbca32bffc69155ea5a9bd4bd958ce10a9bf8015",
-      "bytes": 339,
+      "sha256": "fd6b6330c43e01f6ddef4b891d2c8b8c84cb3b5af3e679de9c192c307caa178d",
+      "bytes": 5222,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/check-python-security.sh",
@@ -2090,8 +2090,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "1661595311d8a9cfa206b108d124c5f20e684103431e78e3681c0e05e1b1b151",
-      "bytes": 7617,
+      "sha256": "701ad2c69dddd563b50c4d86bb3ec5ac6940c562715a6536673a4603c3938678",
+      "bytes": 7764,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",

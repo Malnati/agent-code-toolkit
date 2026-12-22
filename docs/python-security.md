@@ -84,3 +84,45 @@ pre-commit, prepare-o previamente e rode `pre-commit run python-security --all-f
 O gate falha para achados HIGH/CRITICAL e para verificações incompletas.
 A CI provisiona ferramentas e dados antes de executar testes e auditoria em um
 namespace de rede isolado.
+
+### Validação local do commit no Linux
+
+Execute em um clone **confiável** do toolkit após a preparação acima, com
+Python 3.12, Git, ShellCheck, util-linux com `unshare --map-current-user` e
+suporte a namespaces de usuário e rede. Escolha um checkout com o código
+do scanner e a venv correspondentes à revisão que pretende validar. Mantenha
+`PYTHON_SECURITY_TOOL_DIR` e `OFFLINE_CACHE_DIR` em caminhos absolutos de
+confiança. Confira a atualidade da base do Trivy no provisionamento.
+
+```sh
+sh scripts/check-python-security.sh --offline-ci
+```
+
+O modo local executa as verificações do job de segurança do Python sem
+instalar ferramentas, baixar uma base ou solicitar sudo. A preparação com
+`uv sync --locked` e os downloads verificados continuam em uma etapa separada.
+O comando exige a base e seus metadados. A presença dos arquivos por si só
+não comprova a atualidade da base.
+
+1. Abre um namespace de rede como o usuário atual, em ambiente limpo, e
+   compara a identidade com a do namespace original. Uma recusa do kernel
+   ou a ausência de isolamento encerra a operação sem executar os analisadores.
+2. Resolve o HEAD dentro desse ambiente. Prepara uma cópia temporária com
+   índice Git separado. Não incorpora alterações locais ou arquivos
+   não rastreados. Recusa links simbólicos, submódulos e arquivos .env
+   rastreados. Não troca a branch nem altera o índice do desenvolvedor.
+3. Executa ShellCheck nos dois scripts de segurança, pytest no pacote do
+   MCP e o scanner Python com limiar HIGH. Para na primeira falha. Emite um
+   resumo com SHA em caso de sucesso ou orientação para a etapa com falha.
+   Códigos não zero impedem aprovação. O diretório temporário é removido
+   ao sair normalmente ou por falha nas verificações.
+
+Use o SHA impresso ao registrar o resultado no PR. Se a revisão mudar,
+repita a validação. O isolamento é de rede. Os arquivos do usuário continuam
+sujeitos às permissões do sistema. Não execute revisões não confiáveis neste
+ambiente. Para código externo, use um executor descartável sem credenciais.
+
+O comando sem argumentos conserva a saída JSON do scanner e o escopo do
+checkout para o pre-commit. A validação do HEAD é explícita, pois executar
+essa modalidade antes do commit examinaria a revisão anterior. Ainda não há
+publicação automática de status ou remoção do workflow existente.
