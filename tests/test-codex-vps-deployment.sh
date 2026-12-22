@@ -125,6 +125,22 @@ cmp "$work/current/install/ci/workflows/agent-code-toolkit-v0.1.1.yml" "$install
 grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-custom.yml"
 [ "$(cat "$profile")" = "$deployment" ]
 
+# Opt-in only. Verify a real Codex registry, isolated Python environment and doctor.
+setup="$work/current/scripts/setup-python-mcp.sh"
+if [ ! -f "$setup" ]; then
+    printf '%s\n' '[ERRO] Registro opcional ausente. Próximo passo: disponibilize setup-python-mcp.sh.' >&2
+    exit 71
+fi
+before=$(sha256sum "$fresh_home/.codex/hooks.json" "$rules")
+as_user "$fresh" sh "$setup" --install
+as_user "$fresh" sh "$setup" --check
+as_user "$fresh" sh "$setup" --install
+[ "$before" = "$(sha256sum "$fresh_home/.codex/hooks.json" "$rules")" ]
+as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/scanner-doctor"
+as_user "$fresh" "$prefix/bin/codex" mcp remove mcp-python-security >/dev/null 2>&1
+if as_user "$fresh" sh "$setup" --check >"$work/no-scanner" 2>&1; then exit 1; fi
+grep -q 'Próximo passo:' "$work/no-scanner"
+
 # Exercise the installed diagnostic with a damaged policy on this disposable VM.
 as_user "$fresh" sed -i 's/Codex Cloud/PRIVATE_FIXTURE/' "$rules"
 status=0
