@@ -79,3 +79,110 @@ rm "$mock_path/git"
 printf '#!/bin/sh\nexit 29\n' >"$mock_path/git"
 chmod +x "$mock_path/git"
 run_case git-falhou Linux yes fail 0 29
+
+# The Python security entrypoint uses a separate, trusted clone. Exercise
+# its dispatcher with a file-only Git fixture and no real scanner or network.
+if [ "$(uname -s)" = Linux ]; then
+    (
+        unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG_COUNT
+        export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
+        fixture="$work/security fixture"
+        clone="$fixture/checkout"
+        package="$clone/packages/mcp-python-security"
+        venv="$package/.venv/bin"
+        helpers="$fixture/tools"
+        cache="$fixture/cache"
+        gate="$clone/scripts/check-python-security.sh"
+        mkdir -p "$helpers" "$venv" "$cache/db" "$clone/scripts" "$package/tests"
+        cp "$root/scripts/check-python-security.sh" "$gate"
+        touch "$clone/scripts/setup-python-security-tools.sh" "$package/tests/example.txt"
+        printf 'tracked\n' > "$clone/input.txt"
+        git init -q --template= "$clone"
+        git -C "$clone" add -- input.txt scripts packages/mcp-python-security/tests
+        git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org commit -qm fixture
+        head=$(git -C "$clone" rev-parse HEAD)
+        printf 'private\n' > "$clone/.env"
+        printf 'untracked\n' > "$clone/untracked.txt"
+        printf 'staged\n' > "$clone/input.txt"
+        git -C "$clone" add -- input.txt
+        printf 'local\n' > "$clone/input.txt"
+        before=$(git -C "$clone" write-tree)
+        printf 'fixture\n' > "$cache/db/trivy.db"
+        printf '{}\n' > "$cache/db/metadata.json"
+        cat > "$helpers/unshare" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$1 $2 $3" = "--user --map-current-user --net" ] || exit 80
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${PYTHONSTARTUP-}" ] || exit 81
+shift 3
+case "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" in
+    denied) printf 'PRIVATE_FIXTURE\n' >&2; exit 72 ;;
+    unchanged) exec "$@" ;;
+    noop) exit 0 ;;
+esac
+# Only this test double models a different parent namespace.
+export TOOLKIT_PARENT_NET=fixture
+exec "$@"
+STUB
+        cat > "$helpers/step" <<'STUB'
+#!/bin/sh
+set -eu
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${PYTHONSTARTUP-}" ] || exit 82
+[ "$(cat input.txt)" = tracked ] || exit 83
+[ ! -e .env ] && [ ! -e untracked.txt ] && [ ! -e .git ] || exit 84
+case "${0##*/}" in
+    shellcheck) step=lint; [ "$1 $2 $3 $4" = "-s sh -S warning" ] || exit 85 ;;
+    python) step=tests; [ "$1 $2" = "-m pytest" ] || exit 86 ;;
+    mcp-python-security)
+        step=audit
+        [ "$*" = '--check . --severity HIGH' ] && [ "$ALLOWED_WORKSPACE_DIR" = "$PWD" ] || exit 87 ;;
+    *) exit 88 ;;
+esac
+printf '%s\n' "$step" >> "$PYTHON_SECURITY_TOOL_DIR/events"
+printf 'Traceback PRIVATE_FIXTURE\n' >&2
+printf 'PRIVATE_FIXTURE\n'
+if [ "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" = "$step" ]; then exit 73; fi
+exit 0
+STUB
+        chmod 755 "$helpers/unshare" "$helpers/step"
+        for name in shellcheck ast-grep trivy; do cp "$helpers/step" "$helpers/$name"; done
+        for name in python mcp-python-security; do cp "$helpers/step" "$venv/$name"; done
+
+        for scenario in success lint tests audit denied unchanged noop database tool arguments; do
+            printf '%s\n' "$scenario" > "$helpers/scenario"
+            : > "$helpers/events"
+            set -- --offline-ci
+            case "$scenario" in
+                database) mv "$cache/db/trivy.db" "$cache/hidden" ;;
+                tool) chmod -x "$helpers/trivy" ;;
+                arguments) set -- --offline-ci unwanted ;;
+            esac
+            status=0
+            PATH="$helpers:$PATH" GH_TOKEN=synthetic GITHUB_TOKEN=synthetic PYTHONSTARTUP=synthetic \
+                PYTHON_SECURITY_TOOL_DIR="$helpers" OFFLINE_CACHE_DIR="$cache" \
+                sh "$gate" "$@" > "$fixture/output" 2>&1 || status=$?
+            case "$scenario" in
+                database) mv "$cache/hidden" "$cache/db/trivy.db" ;;
+                tool) chmod +x "$helpers/trivy" ;;
+            esac
+            grep -q 'Próximo passo:' "$fixture/output"
+            if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$fixture/output"; then exit 1; fi
+            test "$(wc -l < "$fixture/output")" -eq 1
+            case "$scenario" in
+                success) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
+                lint|tests|audit) test "$status" = 73 ;;
+                denied) test "$status" = 72 ;;
+                *) test "$status" != 0 ;;
+            esac
+            case "$scenario" in
+                success|audit) expected='lint tests audit' ;;
+                tests) expected='lint tests' ;;
+                lint) expected=lint ;;
+                *) expected='' ;;
+            esac
+            test "$(paste -sd ' ' "$helpers/events")" = "$expected"
+            test "$(git -C "$clone" write-tree)" = "$before"
+            test "$(cat "$clone/input.txt")" = local
+        done
+    )
+fi
