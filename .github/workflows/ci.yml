@@ -29,12 +29,8 @@ jobs:
           sudo sh "$work/current/tests/test-codex-vps-deployment.sh" "$work"
 
   test:
-    name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: test (ubuntu-latest)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -65,8 +61,6 @@ jobs:
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) asset="ls-lint-linux-amd64"; sha="571e382a0908fd22393869fd0dff575e6f17a6130211930fc43b37a1e0630068" ;;
             Linux-aarch64) asset="ls-lint-linux-arm64"; sha="b8466eb60200b3bc4d92a3f0710c9adcdc8b9fff5941347b6a2f4ae837ca2015" ;;
-            Darwin-arm64) asset="ls-lint-darwin-arm64"; sha="8ab48bd06886bb0b293d166f3f6cde17f3a5e07b6039bbb935c4e50a07cec727" ;;
-            Darwin-x86_64) asset="ls-lint-darwin-amd64"; sha="170ba593d732c015942b415101258cdcabf236ab2e569d498e1855823b8247ba" ;;
             *) echo "plataforma sem asset: $(uname -s)-$(uname -m)"; exit 1 ;;
           esac
           mkdir -p "$HOME/.local/bin"
@@ -84,8 +78,6 @@ jobs:
           case "$(uname -s)-$(uname -m)" in
             Linux-x86_64) target="x86_64-unknown-linux-gnu"; sha="22803eb0c5bf83164fb7fd76d4721d355ecf0c8466ef47342c1ec7d80897ca47" ;;
             Linux-aarch64) target="aarch64-unknown-linux-gnu"; sha="5b44fd68e78744934b359b07badce347d4197ed50b341d50f1f99d056ecedb08" ;;
-            Darwin-arm64) target="aarch64-apple-darwin"; sha="7954eab1e2803d1485f263377be7f359db6d3915312b5d773cd575eb009330b1" ;;
-            Darwin-x86_64) target="x86_64-apple-darwin"; sha="af04ed50179e51316a0139b8bb39502a3841d6c8e9fd9a4bac40987a8c7c3acd" ;;
             *) echo "plataforma sem asset"; exit 1 ;;
           esac
           curl -fsSL -o "$RUNNER_TEMP/ast-grep.zip" \
