@@ -118,7 +118,10 @@ STUB
         touch "$clone/scripts/setup-python-security-tools.sh" "$package/tests/example.txt"
         printf 'tracked\n' > "$clone/input.txt"
         git init -q --template= "$clone"
-        git -C "$clone" add -- input.txt scripts packages/mcp-python-security/tests
+        printf 'input.txt filter=fixture\n' > "$clone/.gitattributes"
+        git -C "$clone" config filter.fixture.smudge 'sed s/tracked/changed/'
+        printf 'public\n' > "$clone/.env.example"
+        git -C "$clone" add -- .gitattributes .env.example input.txt scripts packages/mcp-python-security/tests
         git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org commit -qm fixture
         head=$(git -C "$clone" rev-parse HEAD)
         printf 'private\n' > "$clone/.env"
@@ -151,7 +154,7 @@ STUB
 #!/bin/sh
 set -eu
 [ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${PYTHONSTARTUP-}" ] || exit 82
-[ "$(cat input.txt)" = tracked ] || exit 83
+[ "$(cat input.txt)" = tracked ] && [ "$(cat .env.example)" = public ] || exit 83
 [ ! -e .env ] && [ ! -e untracked.txt ] && [ ! -e .git ] || exit 84
 case "${0##*/}" in
     shellcheck) step=lint; [ "$1 $2 $3 $4" = "-s sh -S warning" ] || exit 85 ;;
@@ -184,7 +187,7 @@ STUB
         runner_cases='runner runner-denied runner-same'
         if [ "$(id -u)" = 0 ] || [ "$(id -g)" = 0 ]; then runner_cases=runner-root; fi
         for scenario in success pinned $runner_cases unpinned extra wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments \
-            expired future absent bad-date bad-json wrong-schema multiple clock-error expires replace-db replace-json symlink; do
+            expired future absent bad-date bad-json wrong-schema multiple clock-error expires replace-db replace-json private-local private-prod symlink; do
             printf '%s\n' "$current" > "$metadata"
             printf 'fixture\n' > "$cache/db/trivy.db"
             printf '%s\n' "$scenario" > "$helpers/scenario"
@@ -209,6 +212,19 @@ STUB
                 database) mv "$cache/db/trivy.db" "$cache/hidden" ;;
                 tool) chmod -x "$helpers/trivy" ;;
                 arguments) set -- --offline-ci unwanted ;;
+                private-local|private-prod)
+                    file=.env.local
+                    if [ "$scenario" = private-prod ]; then file=nested/.env.production; fi
+                    # A second index allows the same innocuous blob to exercise private path rejection.
+                    temporary="$fixture/temporary-index"
+                    GIT_INDEX_FILE="$temporary" git -C "$clone" read-tree "$head"
+                    blob=$(git -C "$clone" rev-parse "$head:input.txt")
+                    GIT_INDEX_FILE="$temporary" git -C "$clone" update-index --add --cacheinfo "100644,$blob,$file"
+                    tree=$(GIT_INDEX_FILE="$temporary" git -C "$clone" write-tree)
+                    private=$(git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org \
+                        commit-tree "$tree" -p "$head" -m fixture)
+                    git -C "$clone" update-ref HEAD "$private" "$head"
+                    set -- --offline-ci --expect-commit "$private" ;;
                 symlink)
                     ln -s input.txt "$clone/indirect"
                     git -C "$clone" add -- indirect
@@ -220,6 +236,7 @@ STUB
                 PYTHON_SECURITY_TOOL_DIR="$helpers" OFFLINE_CACHE_DIR="$cache" \
                 sh "$gate" "$@" > "$fixture/output" 2>&1 || status=$?
             case "$scenario" in
+                private-local|private-prod) git -C "$clone" update-ref HEAD "$head" "$private" ;;
                 database) mv "$cache/hidden" "$cache/db/trivy.db" ;;
                 tool) chmod +x "$helpers/trivy" ;;
             esac
@@ -239,6 +256,7 @@ STUB
                     test "$status" = 2
                     grep -q 'HEAD mudou' "$fixture/output"
                     git -C "$clone" update-ref HEAD "$head" "$other" ;;
+                private-local|private-prod) test "$status" != 0; grep -Fq 'arquivos .env' "$fixture/output" ;;
                 lint|tests|audit) test "$status" = 73 ;;
                 denied) test "$status" = 72 ;;
                 *) test "$status" != 0 ;;
