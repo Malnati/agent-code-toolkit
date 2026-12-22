@@ -23,6 +23,7 @@ finish() {
     exit "$status"
 }
 trap finish EXIT
+unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG_COUNT SKIP
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
 export HOME="$work" PRE_COMMIT_HOME="$work/cache"
@@ -104,7 +105,7 @@ for scenario in valid multiline missing blank invalid-byte nul extra absent fore
         link) rm "$message"; ln -s ../other "$message" ;;
         finding) printf 'finding\n' >> "$message"; expected=1 ;;
         scanner-error) printf 'scanner-error\n' >> "$message"; expected=39 ;;
-        scanner-missing) chmod -x "$scanner" ;;
+        scanner-missing) chmod 0644 "$scanner"; test ! -x "$scanner" ;;
     esac
     if [ -f "$message" ]; then cp "$message" "$work/original"; fi
     rc=0
