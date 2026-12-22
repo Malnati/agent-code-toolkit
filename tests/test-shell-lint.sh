@@ -8,7 +8,7 @@ mkdir "$work/path" "$work/repo"
 mock_path="$work/path"
 linter="$root/.github/scripts/lint-shell.sh"
 sh_bin=$(command -v sh)
-for utility in git head cp mktemp rm xargs sh; do
+for utility in git head mktemp rm xargs sh; do
     ln -s "$(command -v "$utility")" "$mock_path/$utility"
 done
 cd "$work/repo"
@@ -24,61 +24,46 @@ newline.sh'
 printf '#!/bin/sh\n' >"$newline_file"
 git add -- bin/wrapper bin/not-shell packages/example/run-isolated 'script with spaces.sh' "$newline_file"
 
-cat >"$mock_path/uname" <<'MOCK'
-#!/bin/sh
-printf '%s\n' "$MOCK_OS"
-MOCK
-cat >"$mock_path/brew" <<'MOCK'
-#!/bin/sh
-set -eu
-[ "$*" = 'install shellcheck' ]
-printf '%s\n' brew >>"$EVENTS"
-case "$MOCK_INSTALL" in
-    success) cp "$MOCK_CHECKER" "$MOCK_PATH/shellcheck" ;;
-    noop) ;;
-    fail) exit 23 ;;
-esac
-MOCK
 cat >"$work/checker" <<'MOCK'
 #!/bin/sh
 set -eu
 [ "$#" -eq 8 ] && [ "$1 $2 $3 $4 $5 $6 $7" = '-s sh -S warning -e SC1091 --' ] || exit 90
 printf '%s\n' "$8" >>"$EVENTS"
+printf 'PRIVATE_FIXTURE\n' >&2
 exit "$MOCK_LINT_STATUS"
 MOCK
-chmod +x "$mock_path/uname" "$mock_path/brew" "$work/checker"
+chmod +x "$work/checker"
 
 run_case() {
-    label=$1 os=$2 installed=$3 install_result=$4 lint_status=$5 expected=$6
-    shift 6
+    label=$1 installed=$2 lint_status=$3 expected=$4
+    shift 4
     rm -f "$mock_path/shellcheck"
     if [ "$installed" = yes ]; then
         cp "$work/checker" "$mock_path/shellcheck"
     fi
     : >"$work/events"
     status=0
-    PATH="$mock_path" MOCK_PATH="$mock_path" MOCK_CHECKER="$work/checker" \
-        EVENTS="$work/events" MOCK_OS="$os" MOCK_INSTALL="$install_result" \
+    PATH="$mock_path" EVENTS="$work/events" \
         MOCK_LINT_STATUS="$lint_status" "$sh_bin" "$linter" >"$work/output" 2>&1 || status=$?
-    if [ "$status" != "$expected" ] || [ "$(cat "$work/events")" != "$(printf '%s\n' "$@")" ]; then
-        printf '%s: esperado código %s; recebido %s\n' "$label" "$expected" "$status" >&2
-        cat "$work/output" "$work/events" >&2
+    if [ "$status" != "$expected" ] || [ "$(cat "$work/events")" != "$(printf '%s\n' "$@")" ] ||
+        [ "$(wc -l < "$work/output")" -ne 1 ] || grep -q 'PRIVATE_FIXTURE' "$work/output" ||
+        ! grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/output"; then
+        printf '[ERRO] Cenário %s falhou (esperado %s, recebido %s). Próximo passo: confira eventos e resumo de lint.\n' \
+            "$label" "$expected" "$status" >&2
         exit 1
     fi
 }
 
 set -- bin/wrapper packages/example/run-isolated "$newline_file" 'script with spaces.sh'
-run_case disponível Darwin yes fail 0 0 "$@"
-run_case instalação Darwin no success 0 0 brew "$@"
-run_case instalação-falhou Darwin no fail 0 23 brew
-run_case binário-ausente Darwin no noop 0 1 brew
-run_case ausente-no-linux Linux no fail 0 1
-run_case lint-falhou Linux yes fail 17 1 bin/wrapper
+run_case disponível yes 0 0 "$@"
+run_case ausente no 0 1
+run_case lint-falhou yes 17 1 bin/wrapper
+TMPDIR="$work/missing" run_case temporário-indisponível yes 0 1
 
 rm "$mock_path/git"
-printf '#!/bin/sh\nexit 29\n' >"$mock_path/git"
+printf '#!/bin/sh\nprintf "PRIVATE_FIXTURE\\n" >&2\nexit 29\n' >"$mock_path/git"
 chmod +x "$mock_path/git"
-run_case git-falhou Linux yes fail 0 29
+run_case git-falhou yes 0 29
 
 # The Python security entrypoint uses a separate, trusted clone. Exercise
 # its dispatcher with a file-only Git fixture and no real scanner or network.
@@ -94,7 +79,31 @@ if [ "$(uname -s)" = Linux ]; then
         cache="$fixture/cache"
         gate="$clone/scripts/check-python-security.sh"
         mkdir -p "$helpers" "$venv" "$cache/db" "$clone/scripts" "$package/tests"
-        cp "$root/scripts/check-python-security.sh" "$gate"
+        # Replace only the absolute launcher in the private copy. Never run sudo in fixtures.
+        sed 's@/usr/bin/sudo@"$PYTHON_SECURITY_TOOL_DIR/mock-sudo"@g' \
+            "$root/scripts/check-python-security.sh" > "$gate"
+        cat > "$helpers/mock-sudo" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$1 $2 $3" = "-n /usr/bin/unshare --net" ] || exit 91
+[ "$4 $5 $6 $7" = "--setgid $(id -g) --setuid $(id -u)" ] || exit 92
+shift 7
+[ "$1 $2" = "/usr/bin/env -i" ] || exit 93
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}" ] || exit 94
+case "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" in
+    runner-denied) exit 74 ;;
+    runner-same) exec "$@" ;;
+esac
+for arg do
+    shift
+    case "$arg" in
+        TOOLKIT_PARENT_NET=*) arg='TOOLKIT_PARENT_NET=fixture' ;;
+    esac
+    set -- "$@" "$arg"
+done
+exec "$@"
+STUB
+        chmod 755 "$helpers/mock-sudo"
         touch "$clone/scripts/setup-python-security-tools.sh" "$package/tests/example.txt"
         printf 'tracked\n' > "$clone/input.txt"
         git init -q --template= "$clone"
@@ -107,6 +116,9 @@ if [ "$(uname -s)" = Linux ]; then
         git -C "$clone" add -- input.txt
         printf 'local\n' > "$clone/input.txt"
         before=$(git -C "$clone" write-tree)
+        other=$(git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org \
+            commit-tree "$before" -p "$head" -m concurrent)
+        printf '%s\n' "$other" > "$helpers/other"
         printf 'fixture\n' > "$cache/db/trivy.db"
         printf '{}\n' > "$cache/db/metadata.json"
         cat > "$helpers/unshare" <<'STUB'
@@ -141,18 +153,32 @@ esac
 printf '%s\n' "$step" >> "$PYTHON_SECURITY_TOOL_DIR/events"
 printf 'Traceback PRIVATE_FIXTURE\n' >&2
 printf 'PRIVATE_FIXTURE\n'
-if [ "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" = "$step" ]; then exit 73; fi
+scenario=$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")
+if [ "$scenario" = "$step" ]; then exit 73; fi
+if [ "$step" = audit ] && [ "$scenario" = moved ]; then
+    git -C "$PYTHON_SECURITY_TOOL_DIR/../checkout" update-ref HEAD "$(cat "$PYTHON_SECURITY_TOOL_DIR/other")"
+fi
 exit 0
 STUB
         chmod 755 "$helpers/unshare" "$helpers/step"
         for name in shellcheck ast-grep trivy; do cp "$helpers/step" "$helpers/$name"; done
         for name in python mcp-python-security; do cp "$helpers/step" "$venv/$name"; done
 
-        for scenario in success lint tests audit denied unchanged noop database tool arguments symlink; do
+        runner_cases='runner runner-denied runner-same'
+        if [ "$(id -u)" = 0 ] || [ "$(id -g)" = 0 ]; then runner_cases=runner-root; fi
+        for scenario in success pinned $runner_cases unpinned extra wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments symlink; do
             printf '%s\n' "$scenario" > "$helpers/scenario"
             : > "$helpers/events"
             set -- --offline-ci
             case "$scenario" in
+                unpinned) set -- --offline-ci --sudo-net ;;
+                extra) set -- --offline-ci --expect-commit "$head" --sudo-net extra ;;
+                runner|runner-*) set -- --offline-ci --expect-commit "$head" --sudo-net ;;
+                pinned|moved) set -- --offline-ci --expect-commit "$head" ;;
+                wrong) set -- --offline-ci --expect-commit "$other" ;;
+                shortened) set -- --offline-ci --expect-commit "$(printf '%.10s' "$head")" ;;
+                missing) set -- --offline-ci --expect-commit ;;
+                malformed) set -- --offline-ci --expect-commit "HEAD^{commit}" ;;
                 database) mv "$cache/db/trivy.db" "$cache/hidden" ;;
                 tool) chmod -x "$helpers/trivy" ;;
                 arguments) set -- --offline-ci unwanted ;;
@@ -174,13 +200,21 @@ STUB
             if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$fixture/output"; then exit 1; fi
             test "$(wc -l < "$fixture/output")" -eq 1
             case "$scenario" in
-                success) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
+                runner-denied) test "$status" = 74 ;;
+                runner-same|runner-root|unpinned|extra) test "$status" = 2 ;;
+                success|pinned|runner) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
+                wrong) test "$status" = 2; grep -q 'SHA esperado' "$fixture/output" ;;
+                shortened|missing|malformed) test "$status" = 2 ;;
+                moved)
+                    test "$status" = 2
+                    grep -q 'HEAD mudou' "$fixture/output"
+                    git -C "$clone" update-ref HEAD "$head" "$other" ;;
                 lint|tests|audit) test "$status" = 73 ;;
                 denied) test "$status" = 72 ;;
                 *) test "$status" != 0 ;;
             esac
             case "$scenario" in
-                success|audit) expected='lint tests audit' ;;
+                success|pinned|runner|moved|audit) expected='lint tests audit' ;;
                 tests) expected='lint tests' ;;
                 lint) expected=lint ;;
                 *) expected='' ;;

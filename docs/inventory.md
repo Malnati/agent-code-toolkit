@@ -21,8 +21,9 @@ habilita avisos de drift contra um checkout explicitamente escolhido pelo usuari
 Nenhum clone e descoberto automaticamente. Drift de fonte gera apenas aviso;
 arquivos instalados ausentes ou alterados causam falha.
 
-Ao mudar codigo, regenere o inventario e valide sua reproducibilidade. Para
-atualizar terceiros, atualize pins e checksums e valide em Linux e macOS no CI.
+Ao mudar código, regenere o inventário e valide sua reprodutibilidade.
+Ao atualizar dependências de terceiros, confira versões e checksums no Linux.
+Valide o instalador em uma instância descartável de Ubuntu 24.04.
 
 ## Inventário funcional de MCP
 

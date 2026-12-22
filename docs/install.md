@@ -1,4 +1,4 @@
-# Instalação (macOS e Ubuntu VPS)
+# Instalação para Codex Cloud e VPS Ubuntu
 
 ## Codex em servidor Ubuntu (VPS)
 
@@ -41,8 +41,9 @@ upgrade sem a opção preserva a raiz configurada.
 
 Faça login no Codex diretamente na VPS como o usuário-alvo (`<prefixo>/bin/codex login`
 ou com `<prefixo>/bin` no `PATH` da sessão). SSH é opcional para administração.
-O desenvolvimento pode ocorrer diretamente no Codex Web, nos checkouts
-autorizados ou pelo conector GitHub disponível na sessão.
+Use o Codex Cloud ou a VPS Ubuntu com o checkout autorizado ou o conector
+GitHub disponível na sessão. Publique cada mudança em PR sem aguardar
+aprovação. Mantenha o PR em rascunho enquanto houver validações pendentes.
 
 Como o usuário-alvo, confira o estado com um ambiente mínimo:
 
@@ -302,7 +303,7 @@ nas regras de proteção da branch de destino e exija pull requests. Essa
 configuração é feita no GitHub de cada projeto. O hook local pode ser
 ignorado com `git push --no-verify` ou ficar inativo em clones comuns.
 
-## Instalação portátil (macOS e Linux)
+## Instalação portátil em Linux
 
 Requer Python 3.12+, Node.js 22.18+, npm, uv, curl, tar e unzip. Use um prefixo
 de usuário, sem `sudo`.

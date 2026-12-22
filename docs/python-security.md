@@ -79,11 +79,11 @@ packages/mcp-python-security/.venv/bin/python -m pytest -q packages/mcp-python-s
 sh scripts/check-python-security.sh
 ```
 
-O hook local `python-security` chama o mesmo comando do pipeline. Caso use
+O hook local `python-security` mantém a chamada sem argumentos. Caso use
 pre-commit, prepare-o previamente e rode `pre-commit run python-security --all-files`.
 O gate falha para achados HIGH/CRITICAL e para verificações incompletas.
-A CI provisiona ferramentas e dados antes de executar testes e auditoria em um
-namespace de rede isolado.
+Na transição, o job existente provisiona ferramentas e dados e chama a
+mesma validação de commit disponível no clone Linux.
 
 ### Validação local do commit no Linux
 
@@ -98,6 +98,21 @@ confiança. Confira a atualidade da base do Trivy no provisionamento.
 sh scripts/check-python-security.sh --offline-ci
 ```
 
+Para uma revisão de PR, obtenha o SHA esperado da fonte autorizada quando
+selecionar o candidato. Guarde esse valor antes de iniciar a validação.
+Use a mesma revisão que o executor deve testar, inclusive quando a revisão
+for o resultado da combinação da base com o head. Não substitua o SHA
+esperado por uma leitura tardia da branch.
+
+```sh
+sh scripts/check-python-security.sh --offline-ci --expect-commit "$SHA_CANDIDATO"
+```
+
+A opção exige o hash completo em minúsculas (40 ou 64 dígitos hexadecimais).
+Abreviações, nomes de branches, expressões Git e argumentos extras são
+recusados. O modo sem `--expect-commit` seleciona o HEAD no início da análise.
+A chamada sem argumento continua examinando o checkout para o pre-commit.
+
 O modo local executa as verificações do job de segurança do Python sem
 instalar ferramentas, baixar uma base ou solicitar sudo. A preparação com
 `uv sync --locked` e os downloads verificados continuam em uma etapa separada.
@@ -107,7 +122,9 @@ não comprova a atualidade da base.
 1. Abre um namespace de rede como o usuário atual, em ambiente limpo, e
    compara a identidade com a do namespace original. Uma recusa do kernel
    ou a ausência de isolamento encerra a operação sem executar os analisadores.
-2. Resolve o HEAD dentro desse ambiente. Prepara uma cópia temporária com
+2. Resolve o HEAD dentro desse ambiente. Se houver divergência em relação
+   ao SHA esperado, falha antes de executar os analisadores.
+   Prepara uma cópia temporária com
    índice Git separado. Não incorpora alterações locais ou arquivos
    não rastreados. Recusa links simbólicos, submódulos e arquivos .env
    rastreados. Não troca a branch nem altera o índice do desenvolvedor.
@@ -116,6 +133,22 @@ não comprova a atualidade da base.
    resumo com SHA em caso de sucesso ou orientação para a etapa com falha.
    Códigos não zero impedem aprovação. O diretório temporário é removido
    ao sair normalmente ou por falha nas verificações.
+4. Confere o HEAD novamente após a auditoria. Se tiver mudado ou não puder
+   ser consultado, recusa o resultado. Confirme a revisão e repita o comando.
+   Essa conferência não bloqueia mudanças posteriores na branch.
+
+O job `offline-security` usa `GITHUB_SHA` como revisão esperada e o checkout
+não persiste a credencial. A seleção de eventos durante a transição permanece
+inalterada. Apenas no executor descartável, o job acrescenta `--sudo-net`
+após `--expect-commit SHA`. Essa opção exige a revisão completa e uma conta
+com UID e GID diferentes de zero. O executor usa `sudo -n` para criar o
+namespace com `/usr/bin/unshare`, que volta ao UID e GID da conta antes
+de executar `env` e o shell. A validação confere ambos os IDs e a troca
+de namespace antes de ler o commit. A recusa interrompe a execução.
+
+No clone local e na VPS, use os comandos sem essa opção. Não há tentativa
+automática de elevar privilégios. Se o kernel recusar o isolamento local,
+use um ambiente Linux compatível e mantenha a validação pendente.
 
 Use o SHA impresso ao registrar o resultado no PR. Se a revisão mudar,
 repita a validação. O isolamento é de rede. Os arquivos do usuário continuam

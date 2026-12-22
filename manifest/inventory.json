@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 186,
-  "total_bytes": 1051222,
+  "total_bytes": 1055608,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1650,8 +1650,8 @@
     },
     {
       "path": "install/assets/codex/development.md",
-      "sha256": "018e558ff793280459f93cadb4770a9a531b33cdf04165c2b1f802a4d986efdd",
-      "bytes": 1956,
+      "sha256": "884a4aa18ee6cc908018d5026e56f84160ed148d963116251dd99ec3c8f6c084",
+      "bytes": 2027,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/assets/codex/development.md",
@@ -1947,8 +1947,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "ad13241bcd015e9ed2cf11fca01281cf5f015001246827425bb524b3dad020b0",
-      "bytes": 23558,
+      "sha256": "45216c3792d4baa002f767463d712f13afa5289a562d4eabab0a42c89bf817b3",
+      "bytes": 23655,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -1958,8 +1958,8 @@
     },
     {
       "path": "docs/inventory.md",
-      "sha256": "93c73a5565b684c8b16224ab82a67278c810c65d1d7c5631cac44891f3c1d7c7",
-      "bytes": 6789,
+      "sha256": "593c30cf9f649698c8108cdac2bc6b6375c10d6ae758818fc3aae69cd4fc9623",
+      "bytes": 6854,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/inventory.md",
@@ -1991,8 +1991,8 @@
     },
     {
       "path": "docs/plano-git-hooks-codex-vps-development.md",
-      "sha256": "f8049f50d5722aa311c9153d961c4088f94b427c9c9c868a8e8ddc2be2025af2",
-      "bytes": 23986,
+      "sha256": "59abe3a0f6fba3ae7d74132ce66c6df42e43909ae9a635686a63f427ce3242f5",
+      "bytes": 24544,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/plano-git-hooks-codex-vps-development.md",
@@ -2013,8 +2013,8 @@
     },
     {
       "path": "docs/python-security.md",
-      "sha256": "c0bd421b9823161afd83c1dc7a7249c3ab1dd9ce1ba10fbf47bcb0336e1b9cc5",
-      "bytes": 6393,
+      "sha256": "ee2c56faba053c0b3c3b0d01ab526d9a6aa5b6cdd7d4cddedce051f47768509b",
+      "bytes": 8316,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/python-security.md",
@@ -2057,8 +2057,8 @@
     },
     {
       "path": "scripts/check-python-security.sh",
-      "sha256": "fd6b6330c43e01f6ddef4b891d2c8b8c84cb3b5af3e679de9c192c307caa178d",
-      "bytes": 5222,
+      "sha256": "c01007d5b80615f28b560c287aed27d900b3ace6047241d40d5a8fbee7d48ac4",
+      "bytes": 7046,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/check-python-security.sh",
@@ -2090,8 +2090,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "c87b74df3c9ef7ee628fa0b2b7c26159d994c671cb37567f13f59d2f0563489f",
-      "bytes": 7923,
+      "sha256": "865cc2fb924d3c9cadaf4c216f7caaffd0c3f6c0174d999403a0c9cd23ff6365",
+      "bytes": 8092,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
@@ -2101,8 +2101,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "ded9e77bf49d60c8efee27ce947379740743e24fdf19807fb9c50672a24d901a",
-      "bytes": 7707,
+      "sha256": "73433c4bcacccb9430d3218a3638a879ba41655e7f6bf179fe0a578aa9d0fb82",
+      "bytes": 7778,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "AGENTS.md",
@@ -2123,8 +2123,8 @@
     },
     {
       "path": ".github/workflows/python-security.yml",
-      "sha256": "bd0f7d0e9deed6ee54f5a91f3e8ab4ebab60b376840e01d57d0d64ed017dc9ba",
-      "bytes": 1507,
+      "sha256": "5dce389f1631733d03b529a8c0705ba5ff1ebbda872b1705d3031e30f8f8b72f",
+      "bytes": 1115,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": ".github/workflows/python-security.yml",

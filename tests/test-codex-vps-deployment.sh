@@ -58,7 +58,9 @@ deployment=codex-vps-development
 apply "$work/current" upgrade "$fresh"
 [ "$(cat "$profile")" = "$deployment" ]
 grep -F 'Draft Pull Request' "$rules"
-grep -F 'Codex Web' "$rules"
+grep -Fq 'Codex Cloud' "$rules"
+grep -Fq 'commit, push e pull request sem aprovação prévia' "$rules"
+grep -Fq 'aprovação integral é exigida somente para o merge' "$rules"
 [ "$(cat "$config")" = "$workspaces" ]
 
 # Exercise the real upgrade with the target account and no system provisioning.
@@ -124,7 +126,7 @@ grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-cus
 [ "$(cat "$profile")" = "$deployment" ]
 
 # Exercise the installed diagnostic with a damaged policy on this disposable VM.
-as_user "$fresh" sed -i 's/Codex Web/PRIVATE_FIXTURE/' "$rules"
+as_user "$fresh" sed -i 's/Codex Cloud/PRIVATE_FIXTURE/' "$rules"
 status=0
 as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/drift" 2>&1 || status=$?
 [ "$status" = 1 ]

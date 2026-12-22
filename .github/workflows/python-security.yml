@@ -14,12 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Lint Python security shell scripts
-        run: |
-          shellcheck -s sh -S warning \
-            scripts/setup-python-security-tools.sh \
-            scripts/check-python-security.sh
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -38,11 +34,5 @@ jobs:
           uv sync --locked --python 3.12 --project packages/mcp-python-security
           sh scripts/setup-python-security-tools.sh
 
-      - name: Test and audit in a network namespace without interfaces
-        run: |
-          sudo --preserve-env=PYTHON_SECURITY_TOOL_DIR,OFFLINE_CACHE_DIR \
-            unshare --net --setgid "$(id -g)" --setuid "$(id -u)" \
-            sh -ec '
-              packages/mcp-python-security/.venv/bin/python -m pytest -q packages/mcp-python-security/tests
-              sh scripts/check-python-security.sh
-            '
+      - name: Validate the checked-out revision with the local offline command
+        run: sh scripts/check-python-security.sh --offline-ci --expect-commit "$GITHUB_SHA" --sudo-net

@@ -1,7 +1,7 @@
 # agent-code-toolkit
 
-Toolkit aberto e portável para máquinas macOS e servidores Ubuntu que rodam o
-Codex. Centraliza em `~/.codex` e `~/.local` quatro capacidades:
+Toolkit para desenvolvimento no Codex Cloud e em VPS Ubuntu.
+Centraliza em `~/.codex` e `~/.local` quatro capacidades.
 
 1. **Similaridade estrutural** — analisadores deterministas de AST para Python
    (Tree-sitter) e TypeScript/TSX (Compiler API), com relatórios de duplicidade.
@@ -47,7 +47,7 @@ Comandos: `check`, `install`, `doctor`, `upgrade`, `uninstall`. Opções
 principais: `--prefix`, `--profile`, `--agents codex`, `--dry-run`, `--yes`.
 Em servidores Ubuntu, use `--deployment codex-vps-development` para instalar a
 [política de desenvolvimento](AGENTS.md#política-operacional-de-desenvolvimento)
-com suporte a Codex Web, checkouts autorizados e conector GitHub. Esse perfil
+com suporte a Codex Cloud, checkouts autorizados e conector GitHub. Esse perfil
 mantém os hooks restritos de `codex-vps`. Veja como
 [instalar e atualizar a VPS](docs/install.md#codex-em-servidor-ubuntu-vps).
 
@@ -132,7 +132,7 @@ e [como registrar apenas os MCPs escolhidos](docs/install.md#instalação-só-de
 
 - [Arquitetura e fluxo](docs/architecture.md)
 - [Verificação offline de releases via MCP](docs/deploy-sec-mcp.md)
-- [Instalação macOS e Ubuntu VPS](docs/install.md)
+- [Instalação para Codex Cloud e VPS Ubuntu](docs/install.md)
 - [Integração com o Codex](docs/agents.md)
 - [Inventário e drift](docs/inventory.md)
 - [Pins e atualização](docs/pinning.md)
@@ -145,8 +145,9 @@ sh tests/run.sh
 sh install/verify.sh
 ```
 
-A CI roda a mesma bateria em `ubuntu-latest` e `macos-latest`, com similaridade
-Python habilitada (`RUN_SIMILARITY=1`).
+Durante a migração para Git hooks, a suíte roda em `ubuntu-latest` com
+`RUN_SIMILARITY=1`. O teste do instalador usa Ubuntu 24.04 descartável.
+Provisione ShellCheck antes de rodar `sh .github/scripts/lint-shell.sh`.
 
 ## Gate offline de releases TypeScript
 
@@ -159,6 +160,7 @@ Use `scan_python_snippet` antes de gravar Python e `scan_python_file` após edit
 A CI e o hook local usam `sh scripts/check-python-security.sh`. Em Linux
 preparado, use `sh scripts/check-python-security.sh --offline-ci` para
 executar ShellCheck, pytest e a auditoria Python do HEAD sem rede.
+Acrescente `--expect-commit "$SHA_CANDIDATO"` para exigir a revisão selecionada.
 Consulte a
 [preparação e o registro do MCP](docs/python-security.md).
 
