@@ -4,6 +4,26 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# Only synthetic paths are inspected. Keep global ignore rules out of the fixture.
+(
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    privacy="$tmp/private inputs"
+    git init -q "$privacy" || exit 1
+    cp "$root/.gitignore" "$privacy/.gitignore" || exit 1
+    for path in .env .env.local .env.production .env.example environment.md; do
+        status=0
+        git -C "$privacy" -c core.excludesFile=/dev/null check-ignore -q -- "$path" || status=$?
+        case "$path" in
+            .env.example|environment.md) test "$status" = 1 || exit 1 ;;
+            *) test "$status" = 0 || exit 1 ;;
+        esac
+    done
+) >/dev/null 2>&1 || {
+    printf '%s\n' '[ERRO] Proteção dos arquivos locais inconclusiva. Próximo passo: confira o Git e as exceções de .env no .gitignore.' >&2
+    exit 1
+}
+
 target="$tmp/project with spaces"
 git init -q "$target"
 git -C "$target" remote add origin git@github.com:example/project.git
@@ -159,4 +179,91 @@ if [ "$(uname -s)" = Linux ] && [ "$(id -u)" != 0 ]; then
     if sh "$root/install/install.sh" check --deployment codex-vps --deployment codex-vps-development \
         --target-user "$(id -un)" > "$tmp/bad" 2>&1; then exit 1; fi
     grep -F 'apenas um deployment' "$tmp/bad"
+fi
+
+# Exercise the user-only dispatcher with a fake Ubuntu account, package
+# database and isolated child. No real home, downloads or OS provisioning.
+if [ "$(uname -s)" = Linux ]; then
+    fixture="$tmp/upgrade fixture"
+    account_home="$fixture/home"
+    user_prefix="$account_home/.local/agent-code-toolkit"
+    state="$user_prefix/share/agent-code-toolkit/state"
+    mkdir -p "$fixture/bin" "$state" "$user_prefix/bin"
+    touch "$state/install.json" "$user_prefix/bin/toolkit-doctor"
+    chmod +x "$user_prefix/bin/toolkit-doctor"
+    cat > "$fixture/bin/mock" <<'STUB'
+#!/bin/sh
+case "${0##*/}" in
+    getent) printf 'fixture:x:1001:1001::%s:/bin/sh\n' "$FAKE_HOME" ;;
+    id) printf '%s\n' "$FAKE_UID" ;;
+    stat) printf '1001\n' ;;
+    dpkg-query)
+        [ "$MISSING" != "$3" ] || exit 1
+        printf 'installed' ;;
+    apt-get|runuser) touch "$FAKE_HOME/privileged"; exit 91 ;;
+    *) exit 92 ;;
+esac
+STUB
+    chmod +x "$fixture/bin/mock"
+    for tool in getent id stat dpkg-query apt-get runuser; do
+        ln -s mock "$fixture/bin/$tool"
+    done
+    cat > "$fixture/install.sh" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$1" = --codex-vps-user ] && [ "$2" = upgrade ] || exit 80
+[ "$CODEX_VPS_DEPLOYMENT" = codex-vps-development ]
+[ "$3" = "$HOME/.local/agent-code-toolkit" ]
+[ -z "${GH_TOKEN-}${CODEX_HOME-}${FAKE_HOME-}" ]
+[ -z "$6" ] && [ -z "$7" ] || exit 81
+[ "$8" = "$HOME/workspaces" ]
+printf '%s\n' "$4" > "$HOME/child"
+if [ "$4" = 1 ]; then
+    printf '{ "sha256": "fixture" }\n'
+else
+    [ "$5" = "approved" ] || exit 82
+    printf 'private child output\n'
+fi
+STUB
+    for scenario in plan apply profile install repo other root missing absent duplicate child; do
+        rm -f "$account_home/child"
+        status=0
+        (
+            set -eu
+            . "$root/install/lib/common.sh"
+            . "$root/install/pins.sh"
+            . "$root/install/lib/codex-vps.sh"
+            export SCRIPT_DIR="$fixture" PATH="$fixture/bin:$PATH"
+            export FAKE_HOME="$account_home" FAKE_UID=1001 MISSING='' GH_TOKEN=synthetic CODEX_HOME=/wrong
+            verb=upgrade profile=codex-vps-development
+            set -- --yes --approve-deps approved
+            case "$scenario" in
+                plan) set -- --dry-run ;;
+                profile) profile=codex-vps ;;
+                install) verb=install ;;
+                repo) set -- "$@" --repo "$target" ;;
+                other) FAKE_UID=1002 ;;
+                root) FAKE_UID=0 ;;
+                missing) MISSING=bubblewrap ;;
+                absent) set -- "$@" --prefix "$account_home/absent" ;;
+                duplicate) set -- "$@" --user-only ;;
+                child) set -- --yes --approve-deps rejected ;;
+            esac
+            codex_vps "$verb" --deployment "$profile" --target-user fixture --user-only \
+                --workspace-root "$account_home/workspaces" "$@"
+        ) > "$tmp/dispatch" 2>&1 || status=$?
+        test ! -e "$account_home/privileged"
+        if grep -Eq 'synthetic|private child output|Traceback' "$tmp/dispatch"; then exit 1; fi
+        case "$scenario" in
+            plan) test "$status" = 0 && test "$(cat "$account_home/child")" = 1 || exit 1
+                grep -q 'sha256' "$tmp/dispatch" ;;
+            apply) test "$status" = 0 && test "$(cat "$account_home/child")" = 0 || exit 1
+                grep -q 'Próximo passo:' "$tmp/dispatch" ;;
+            child) test "$status" = 82
+                grep -q 'Próximo passo:' "$tmp/dispatch" ;;
+            *) test "$status" != 0
+                test ! -e "$account_home/child"
+                grep -q 'passo:' "$tmp/dispatch" ;;
+        esac
+    done
 fi
