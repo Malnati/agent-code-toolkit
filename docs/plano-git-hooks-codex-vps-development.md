@@ -6,6 +6,15 @@ do Framey. Revisão de referência `8ea627bf139f76d28d9999a78944c57ed1b703b5`
 hooks do Codex continuam restritos. A instalação de um perfil por si só não
 comprova edição, execução de testes ou publicação na VPS.
 
+## Ambientes de desenvolvimento e aceite
+
+O trabalho ocorre no Codex Cloud e na VPS Ubuntu. A suíte e a validação de
+segurança rodam em Linux. Para testar o instalador, use Ubuntu 24.04
+descartável. Registre separadamente a implantação e o diagnóstico da VPS
+real. Não agende verificações de macOS nem exija esse resultado para o
+merge. Durante a migração, preserve os nomes dos checks Ubuntu e confirme
+se a proteção da branch exige algum contexto obsoleto.
+
 ## Entregas e dependências
 
 | Prioridade | Entrega | Condição de saída |
@@ -24,8 +33,9 @@ explícita. Registrar impedimentos separadamente para cada entrega.
 
 ## Publicação incremental
 
-Usar uma branch de desenvolvimento a partir da main atualizada, revisar o
-diff e publicar commits seletivos em PR. Se a execução local estiver
+Para toda alteração versionável, fazer commit seletivo, push e abertura ou
+atualização de PR sem aguardar aprovação. Usar uma branch de desenvolvimento
+a partir da main atualizada e revisar o diff. Se a execução local estiver
 indisponível, seguir a política do [AGENTS.md](../AGENTS.md) e usar o conector
 autorizado. Respeitar recusas de segurança, proteger credenciais e preservar
 trabalho humano. Registrar revisão, comando, resultado, evidência sanitizada e
@@ -43,7 +53,7 @@ e os disparos residuais por repositório, sem presumir um valor de cobrança.
 
 | Origem na base | Trabalho e aceite |
 | --- | --- |
-| `.github/workflows/ci.yml`, job test | Orquestrar ShellCheck, suíte completa com similaridade, Ruff, ls-lint, ast-grep, lint e typecheck TypeScript, testes dos analisadores e CLI, inventário, instalação e simulação em HOME temporário. Preservar Linux e macOS e as políticas nativas aplicáveis. |
+| `.github/workflows/ci.yml`, job test | Orquestrar ShellCheck, suíte completa com similaridade, Ruff, ls-lint, ast-grep, lint e typecheck TypeScript, testes dos analisadores e CLI, inventário, instalação e simulação em HOME temporário. Validar em Ubuntu com as políticas nativas do Codex. |
 | Mesmo arquivo, job codex-vps | Executar em Ubuntu 24.04 descartável com snapshot do SHA candidato. Isolar o provisionamento privilegiado dos hooks e da conta operacional. |
 | `.github/workflows/python-security.yml` | Reproduzir pins, lint, pytest, preparação da base e auditoria offline em rede efetivamente isolada. Bloquear aprovação se o isolamento ou a base falharem. |
 | `.github/actions/mantis/action.yml` | Preservar .ls-lint.yml, verificação do binário por digest e code-check. |

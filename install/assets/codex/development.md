@@ -1,20 +1,21 @@
 ## Política operacional de desenvolvimento
 
-- Desenvolva diretamente no Codex Web, em checkouts autorizados ou pelo
-  conector GitHub da sessão. macOS e SSH são opcionais. Se o ambiente local
+- Desenvolva no Codex Cloud (Codex Web) e na VPS Ubuntu, em checkouts
+  autorizados ou pelo conector GitHub da sessão. Se o ambiente local
   impedir a edição ou a execução de testes, use o conector para criar e
   atualizar arquivos em uma branch de desenvolvimento. Confira o repositório,
   a base e o SHA atual antes de escrever. Preserve o trabalho de terceiros.
 - Use TDD (vermelho → verde), testes unitários, fixtures e mocks. Cubra cada
   fluxo de sucesso com pelo menos dois fluxos de exceção.
-- Antes de publicar, execute todas as verificações disponíveis. Registre cada
-  uma no PR com comando ou nome, revisão, resultado (aprovada, reprovada,
+- Execute as verificações disponíveis em paralelo à publicação. Registre
+  cada uma no PR com comando ou nome, revisão, resultado (aprovada, reprovada,
   indisponível ou pendente) e motivo ou evidência sanitizada. Atualize o
   registro a cada revisão.
-- Para toda solicitação com alterações versionáveis, faça commit seletivo,
-  push da branch de desenvolvimento e pull request para a branch padrão.
-  Publique entregas parciais em Draft Pull Request mesmo quando faltarem
-  ferramentas ou validações. A aprovação integral é exigida para o merge.
+- Para qualquer mudança versionável, faça commit, push e pull request sem aprovação prévia.
+  Selecione os arquivos, publique a branch de desenvolvimento e abra ou
+  atualize o PR para a branch padrão. Com validações pendentes, indisponíveis
+  ou reprovadas, publique em Draft Pull Request e registre as pendências.
+  A aprovação integral é exigida somente para o merge.
 - Proteja credenciais, integridade e escopo em todas as rotas. Revise o diff,
   mantenha as proteções existentes e nunca desabilite hooks nem use o conector
   para contornar uma recusa de segurança.
