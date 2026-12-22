@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 188,
-  "total_bytes": 1069086,
+  "file_count": 189,
+  "total_bytes": 1073844,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1947,8 +1947,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "54704a90b2a1afb9527b36ed2de195302833f0f510c1d40d6ce60b3815be701f",
-      "bytes": 27905,
+      "sha256": "5c8bfb6cf3fb9ac08fb2c21c4b6743ae9b83741d6fb33ab0a695bbf168c7e6f4",
+      "bytes": 29479,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -2078,6 +2078,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "scripts/check-native-policy.sh",
+      "sha256": "68fcf7b2bb6c965ccc08cd052a7c18936662ea632dd82c780672446dba7f2362",
+      "bytes": 2954,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/check-native-policy.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "scripts/check-python-security.sh",
       "sha256": "72fbf215e3b61c42791686cbf494c4e08be363fdf219d7be7f81629ce1fc2b55",
       "bytes": 8932,
@@ -2134,8 +2145,8 @@
     },
     {
       "path": ".pre-commit-config.yaml",
-      "sha256": "4166113ad53862dda9c3ff8843e5a70b5933361f1ef9b32d5632f16e75037587",
-      "bytes": 828,
+      "sha256": "e69c6c676422c634897833b048db8ff1bfe6f232ce13b8eb971587215f6dc12d",
+      "bytes": 1058,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": ".pre-commit-config.yaml",
