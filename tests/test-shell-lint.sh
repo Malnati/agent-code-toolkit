@@ -94,7 +94,31 @@ if [ "$(uname -s)" = Linux ]; then
         cache="$fixture/cache"
         gate="$clone/scripts/check-python-security.sh"
         mkdir -p "$helpers" "$venv" "$cache/db" "$clone/scripts" "$package/tests"
-        cp "$root/scripts/check-python-security.sh" "$gate"
+        # Replace only the absolute launcher in the private copy. Never run sudo in fixtures.
+        sed 's@/usr/bin/sudo@"$PYTHON_SECURITY_TOOL_DIR/mock-sudo"@g' \
+            "$root/scripts/check-python-security.sh" > "$gate"
+        cat > "$helpers/mock-sudo" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$1 $2 $3" = "-n /usr/bin/unshare --net" ] || exit 91
+[ "$4 $5 $6 $7" = "--setgid $(id -g) --setuid $(id -u)" ] || exit 92
+shift 7
+[ "$1 $2" = "/usr/bin/env -i" ] || exit 93
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}" ] || exit 94
+case "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" in
+    runner-denied) exit 74 ;;
+    runner-same) exec "$@" ;;
+esac
+for arg do
+    shift
+    case "$arg" in
+        TOOLKIT_PARENT_NET=*) arg='TOOLKIT_PARENT_NET=fixture' ;;
+    esac
+    set -- "$@" "$arg"
+done
+exec "$@"
+STUB
+        chmod 755 "$helpers/mock-sudo"
         touch "$clone/scripts/setup-python-security-tools.sh" "$package/tests/example.txt"
         printf 'tracked\n' > "$clone/input.txt"
         git init -q --template= "$clone"
@@ -155,11 +179,16 @@ STUB
         for name in shellcheck ast-grep trivy; do cp "$helpers/step" "$helpers/$name"; done
         for name in python mcp-python-security; do cp "$helpers/step" "$venv/$name"; done
 
-        for scenario in success pinned wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments symlink; do
+        runner_cases='runner runner-denied runner-same'
+        if [ "$(id -u)" = 0 ] || [ "$(id -g)" = 0 ]; then runner_cases=runner-root; fi
+        for scenario in success pinned $runner_cases unpinned extra wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments symlink; do
             printf '%s\n' "$scenario" > "$helpers/scenario"
             : > "$helpers/events"
             set -- --offline-ci
             case "$scenario" in
+                unpinned) set -- --offline-ci --sudo-net ;;
+                extra) set -- --offline-ci --expect-commit "$head" --sudo-net extra ;;
+                runner|runner-*) set -- --offline-ci --expect-commit "$head" --sudo-net ;;
                 pinned|moved) set -- --offline-ci --expect-commit "$head" ;;
                 wrong) set -- --offline-ci --expect-commit "$other" ;;
                 shortened) set -- --offline-ci --expect-commit "$(printf '%.10s' "$head")" ;;
@@ -186,7 +215,9 @@ STUB
             if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$fixture/output"; then exit 1; fi
             test "$(wc -l < "$fixture/output")" -eq 1
             case "$scenario" in
-                success|pinned) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
+                runner-denied) test "$status" = 74 ;;
+                runner-same|runner-root|unpinned|extra) test "$status" = 2 ;;
+                success|pinned|runner) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
                 wrong) test "$status" = 2; grep -q 'SHA esperado' "$fixture/output" ;;
                 shortened|missing|malformed) test "$status" = 2 ;;
                 moved)
@@ -198,7 +229,7 @@ STUB
                 *) test "$status" != 0 ;;
             esac
             case "$scenario" in
-                success|pinned|moved|audit) expected='lint tests audit' ;;
+                success|pinned|runner|moved|audit) expected='lint tests audit' ;;
                 tests) expected='lint tests' ;;
                 lint) expected=lint ;;
                 *) expected='' ;;

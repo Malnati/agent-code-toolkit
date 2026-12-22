@@ -139,10 +139,16 @@ não comprova a atualidade da base.
 
 O job `offline-security` usa `GITHUB_SHA` como revisão esperada e o checkout
 não persiste a credencial. A seleção de eventos durante a transição permanece
-inalterada. O job não solicita sudo nem repete a orquestração do lint,
-pytest e scanner. Se o host recusar um namespace sem privilégios,
-a validação fica bloqueada. Use um executor Linux compatível sem relaxar
-o isolamento.
+inalterada. Apenas no executor descartável, o job acrescenta `--sudo-net`
+após `--expect-commit SHA`. Essa opção exige a revisão completa e uma conta
+com UID e GID diferentes de zero. O executor usa `sudo -n` para criar o
+namespace com `/usr/bin/unshare`, que volta ao UID e GID da conta antes
+de executar `env` e o shell. A validação confere ambos os IDs e a troca
+de namespace antes de ler o commit. A recusa interrompe a execução.
+
+No clone local e na VPS, use os comandos sem essa opção. Não há tentativa
+automática de elevar privilégios. Se o kernel recusar o isolamento local,
+use um ambiente Linux compatível e mantenha a validação pendente.
 
 Use o SHA impresso ao registrar o resultado no PR. Se a revisão mudar,
 repita a validação. O isolamento é de rede. Os arquivos do usuário continuam

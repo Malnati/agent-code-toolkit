@@ -35,4 +35,4 @@ jobs:
           sh scripts/setup-python-security-tools.sh
 
       - name: Validate the checked-out revision with the local offline command
-        run: sh scripts/check-python-security.sh --offline-ci --expect-commit "$GITHUB_SHA"
+        run: sh scripts/check-python-security.sh --offline-ci --expect-commit "$GITHUB_SHA" --sudo-net

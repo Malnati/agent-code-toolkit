@@ -13,6 +13,11 @@ if [ "$#" = 0 ]; then
     export ALLOWED_WORKSPACE_DIR="$root"
     exec "$server" --check . --severity HIGH
 fi
+network=user
+if [ "$#" = 4 ] && [ "$4" = --sudo-net ]; then
+    network=runner
+    set -- "$1" "$2" "$3"
+fi
 expected=''
 if [ "$1" = --offline-ci ] && [ "$#" = 3 ] && [ "$2" = --expect-commit ]; then
     expected=$3
@@ -60,14 +65,27 @@ work=$(mktemp -d /tmp/toolkit-python.XXXXXXXX 2>/dev/null) || {
 trap 'rm -rf -- "${work:?}"' EXIT
 parent_net=$(readlink /proc/self/ns/net 2>/dev/null) || parent_net=''
 status=0
+uid=$(/usr/bin/id -u)
+gid=$(/usr/bin/id -g)
 # Keep the environment of the child independent of Git, Python and user
 # configuration. Only fixed stage markers and the commit ID travel back.
-progress=$(env -i PATH=/usr/bin:/bin HOME="$work" TMPDIR="$work" \
+set -- /usr/bin/env -i PATH=/usr/bin:/bin HOME="$work" TMPDIR="$work" \
     PYTHON_SECURITY_TOOL_DIR="$tools" OFFLINE_CACHE_DIR="$cache" \
     TOOLKIT_PARENT_NET="$parent_net" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 \
-    GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file \
-    "$isolate" --user --map-current-user --net /bin/sh -eu -c '
+    GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
+if [ "$network" = runner ]; then
+    # Disposable runner only. Drop privileges before starting env or the shell.
+    if [ "$uid" = 0 ] || [ "$gid" = 0 ]; then
+        printf '%s\n' '[ERRO] Conta privilegiada. Próximo passo: use um executor descartável com usuário e grupo comuns.' >&2
+        exit 2
+    fi
+    set -- /usr/bin/sudo -n /usr/bin/unshare --net --setgid "$gid" --setuid "$uid" "$@"
+else
+    set -- "$@" "$isolate" --user --map-current-user --net
+fi
+progress=$("$@" /bin/sh -eu -c '
         printf "net "
+        test "$(id -u)" = "$5" && test "$(id -g)" = "$6" || exit 2
         child_net=$(readlink /proc/self/ns/net)
         test -n "$TOOLKIT_PARENT_NET" && test -n "$child_net" &&
             test "$child_net" != "$TOOLKIT_PARENT_NET" || exit 2
@@ -101,7 +119,7 @@ progress=$(env -i PATH=/usr/bin:/bin HOME="$work" TMPDIR="$work" \
         final=$(git -C "$1" rev-parse --verify "HEAD^{commit}") || exit 2
         [ "$final" = "$commit" ] || exit 2
         printf "ok %s" "$commit"
-    ' sh "$root" "$lint" "$venv" "$expected" </dev/null 2>/dev/null) || status=$?
+    ' sh "$root" "$lint" "$venv" "$expected" "$uid" "$gid" </dev/null 2>/dev/null) || status=$?
 
 case "$progress" in
     "net head snapshot lint tests audit verify ok "*)
@@ -117,7 +135,12 @@ case "$progress" in
     "net head snapshot lint tests ") advice='execute os testes do MCP Python em ambiente isolado e corrija as falhas' ;;
     "net head snapshot lint ") advice='execute ShellCheck nos dois scripts de segurança Python' ;;
     "net head snapshot ") advice='confira HEAD, permissões, arquivos .env rastreados, links e submódulos' ;;
-    *) advice='confira se o Linux permite namespaces de usuário e rede para esta conta' ;;
+    "net ") advice='verifique a identidade do usuário e do grupo e o isolamento da rede' ;;
+    *) if [ "$network" = runner ]; then
+           advice='confira o provisionamento de rede do executor descartável'
+       else
+           advice='confira se o Linux permite namespaces de usuário e rede para esta conta'
+       fi ;;
 esac
 if [ "$status" = 0 ]; then status=1; fi
 printf '[ERRO] Segurança Python offline não aprovada (%s). Próximo passo: %s.\n' "$status" "$advice" >&2
