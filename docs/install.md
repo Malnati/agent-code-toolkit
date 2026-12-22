@@ -182,6 +182,54 @@ a conta alvo. Confira o diagnóstico e abra nova sessão para validar a
 política. O comando não autoriza edição fora do checkout nem libera novos
 comandos no shell do Codex.
 
+## Mensagem de commit no clone do toolkit
+
+O hook local `commit-msg` é opcional por clone e opera no Git do desenvolvedor.
+O arquivo `.pre-commit-config.yaml` registra a etapa no executor Python
+pre-commit. A verificação de segurança Python anterior mantém seu filtro de
+arquivos. Não há alteração automática dos sete clones Framey, da autenticação
+ou dos hooks do Codex.
+
+No Ubuntu com Git, Python 3.12, uv, coreutils e iconv, prepare a ferramenta
+e a venv do projeto em um clone confiável. Faça isso antes de ficar offline.
+
+```sh
+uv sync --locked --python 3.12 --project packages/mcp-python-security
+uv tool install pre-commit==4.5.1
+pre-commit validate-config
+git config --show-origin --get-all core.hooksPath
+git rev-parse --git-path hooks/commit-msg
+```
+
+A consulta de `core.hooksPath` retorna 1 sem saída quando não há configuração.
+Se houver configuração, hook anterior, link ou diretório compartilhado por
+worktrees, preserve o estado e revise a integração existente. Para um clone
+com diretório padrão livre, ative apenas a nova etapa com
+`pre-commit install --hook-type commit-msg`. Para desfazer a instalação própria
+inalterada, use `pre-commit uninstall --hook-type commit-msg`. Não sobrescreva
+hooks personalizados. A instalação desta etapa não ativa o pre-push.
+
+A validação exige o arquivo regular `COMMIT_EDITMSG` deste checkout e texto
+UTF-8 com conteúdo, sem bytes NUL. Aceita mensagens em várias linhas. Usa
+o detect-secrets 1.5.0 fixado no lock do MCP Python, com verificações de rede
+desativadas e sem exceção por comentário na mensagem. O scanner recebe uma
+cópia privada temporária e ambiente limpo. O hook omite a mensagem, diagnósticos
+brutos e valores detectados. Em caso de recusa, remova dados privados ou
+repare a venv e tente o commit novamente. O scanner é heurístico. Revise
+o texto antes da publicação.
+
+Para testar sem alterar os hooks do checkout, execute
+`sh tests/test-commit-msg.sh` com mocks ou use o ensaio abaixo, que instala e
+remove o hook em um repositório descartável com Git e scanner reais.
+
+```sh
+TOOLKIT_GIT_INTEGRATION=1 uv run --no-project --with pre-commit==4.5.1 \
+  --with detect-secrets==1.5.0 sh tests/test-commit-msg.sh
+```
+
+O hook local cobre commits feitos pelo Git nesse clone. Commits por API
+e merges externos ainda exigem verificação independente.
+
 ## Pre-push do projeto
 
 ### Instalação local isolada por clone

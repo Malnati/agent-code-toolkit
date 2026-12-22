@@ -7,3 +7,10 @@ repos:
         entry: sh scripts/check-python-security.sh
         pass_filenames: false
         files: '(^|/)(pyproject\.toml|uv\.lock|requirements\.txt)$|\.pyi?$|^packages/mcp-python-security/|^scripts/check-python-security\.sh$'
+      - id: toolkit-commit-msg
+        name: Mensagem de commit
+        language: system
+        entry: sh scripts/check-commit-msg.sh
+        stages: [commit-msg]
+        always_run: true
+        require_serial: true
