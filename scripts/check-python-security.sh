@@ -13,8 +13,18 @@ if [ "$#" = 0 ]; then
     export ALLOWED_WORKSPACE_DIR="$root"
     exec "$server" --check . --severity HIGH
 fi
-if [ "$#" != 1 ] || [ "$1" != --offline-ci ]; then
-    printf '%s\n' '[ERRO] Argumentos inválidos. Próximo passo: use --offline-ci para o HEAD ou nenhum argumento para o checkout.' >&2
+expected=''
+if [ "$1" = --offline-ci ] && [ "$#" = 3 ] && [ "$2" = --expect-commit ]; then
+    expected=$3
+    case "$expected" in
+        *[!0-9a-f]*) expected='' ;;
+    esac
+    if [ "${#expected}" != 40 ] && [ "${#expected}" != 64 ]; then
+        printf '%s\n' '[ERRO] SHA inválido. Próximo passo: forneça o SHA hexadecimal completo do candidato em minúsculas.' >&2
+        exit 2
+    fi
+elif [ "$#" != 1 ] || [ "$1" != --offline-ci ]; then
+    printf '%s\n' '[ERRO] Argumentos inválidos. Próximo passo: use --offline-ci [--expect-commit SHA] ou nenhum argumento para o checkout.' >&2
     exit 2
 fi
 
@@ -62,9 +72,11 @@ progress=$(env -i PATH=/usr/bin:/bin HOME="$work" TMPDIR="$work" \
         test -n "$TOOLKIT_PARENT_NET" && test -n "$child_net" &&
             test "$child_net" != "$TOOLKIT_PARENT_NET" || exit 2
         unset TOOLKIT_PARENT_NET
-        printf "snapshot "
+        printf "head "
         cd "$1"
         commit=$(git rev-parse --verify "HEAD^{commit}")
+        if [ -n "$4" ] && [ "$commit" != "$4" ]; then exit 2; fi
+        printf "snapshot "
         export GIT_INDEX_FILE="$HOME/index"
         git -c core.sparseCheckout=false read-tree "$commit" >/dev/null
         git ls-files --stage >"$HOME/entries"
@@ -85,21 +97,26 @@ progress=$(env -i PATH=/usr/bin:/bin HOME="$work" TMPDIR="$work" \
         "$3/python" -m pytest -q -p no:cacheprovider packages/mcp-python-security/tests >/dev/null
         printf "audit "
         "$3/mcp-python-security" --check . --severity HIGH >/dev/null
+        printf "verify "
+        final=$(git -C "$1" rev-parse --verify "HEAD^{commit}") || exit 2
+        [ "$final" = "$commit" ] || exit 2
         printf "ok %s" "$commit"
-    ' sh "$root" "$lint" "$venv" </dev/null 2>/dev/null) || status=$?
+    ' sh "$root" "$lint" "$venv" "$expected" </dev/null 2>/dev/null) || status=$?
 
 case "$progress" in
-    "net snapshot lint tests audit ok "*)
+    "net head snapshot lint tests audit verify ok "*)
         commit=${progress##* }
         if [ "$status" = 0 ] && printf '%s\n' "$commit" | grep -Eq '^([0-9a-f]{40}|[0-9a-f]{64})$'; then
             printf '[LOG] Segurança Python offline aprovada para %s. Próximo passo: registre o SHA e valide as demais etapas.\n' "$commit"
             exit 0
         fi
         advice='confira a revisão e o resultado do scanner' ;;
-    "net snapshot lint tests audit ") advice='revise os achados HIGH/CRITICAL e o banco local com o scanner Python' ;;
-    "net snapshot lint tests ") advice='execute os testes do MCP Python em ambiente isolado e corrija as falhas' ;;
-    "net snapshot lint ") advice='execute ShellCheck nos dois scripts de segurança Python' ;;
-    "net snapshot ") advice='confira HEAD, permissões, arquivos .env rastreados, links e submódulos' ;;
+    "net head snapshot lint tests audit verify ") advice='o HEAD mudou ou ficou indisponível. Confirme a revisão e repita a validação' ;;
+    "net head ") advice='compare o HEAD com o SHA esperado e execute no checkout correto' ;;
+    "net head snapshot lint tests audit ") advice='revise os achados HIGH/CRITICAL e o banco local com o scanner Python' ;;
+    "net head snapshot lint tests ") advice='execute os testes do MCP Python em ambiente isolado e corrija as falhas' ;;
+    "net head snapshot lint ") advice='execute ShellCheck nos dois scripts de segurança Python' ;;
+    "net head snapshot ") advice='confira HEAD, permissões, arquivos .env rastreados, links e submódulos' ;;
     *) advice='confira se o Linux permite namespaces de usuário e rede para esta conta' ;;
 esac
 if [ "$status" = 0 ]; then status=1; fi
