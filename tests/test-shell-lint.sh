@@ -8,7 +8,7 @@ mkdir "$work/path" "$work/repo"
 mock_path="$work/path"
 linter="$root/.github/scripts/lint-shell.sh"
 sh_bin=$(command -v sh)
-for utility in git head cp mktemp rm xargs sh; do
+for utility in git head mktemp rm xargs sh; do
     ln -s "$(command -v "$utility")" "$mock_path/$utility"
 done
 cd "$work/repo"
@@ -24,61 +24,46 @@ newline.sh'
 printf '#!/bin/sh\n' >"$newline_file"
 git add -- bin/wrapper bin/not-shell packages/example/run-isolated 'script with spaces.sh' "$newline_file"
 
-cat >"$mock_path/uname" <<'MOCK'
-#!/bin/sh
-printf '%s\n' "$MOCK_OS"
-MOCK
-cat >"$mock_path/brew" <<'MOCK'
-#!/bin/sh
-set -eu
-[ "$*" = 'install shellcheck' ]
-printf '%s\n' brew >>"$EVENTS"
-case "$MOCK_INSTALL" in
-    success) cp "$MOCK_CHECKER" "$MOCK_PATH/shellcheck" ;;
-    noop) ;;
-    fail) exit 23 ;;
-esac
-MOCK
 cat >"$work/checker" <<'MOCK'
 #!/bin/sh
 set -eu
 [ "$#" -eq 8 ] && [ "$1 $2 $3 $4 $5 $6 $7" = '-s sh -S warning -e SC1091 --' ] || exit 90
 printf '%s\n' "$8" >>"$EVENTS"
+printf 'PRIVATE_FIXTURE\n' >&2
 exit "$MOCK_LINT_STATUS"
 MOCK
-chmod +x "$mock_path/uname" "$mock_path/brew" "$work/checker"
+chmod +x "$work/checker"
 
 run_case() {
-    label=$1 os=$2 installed=$3 install_result=$4 lint_status=$5 expected=$6
-    shift 6
+    label=$1 installed=$2 lint_status=$3 expected=$4
+    shift 4
     rm -f "$mock_path/shellcheck"
     if [ "$installed" = yes ]; then
         cp "$work/checker" "$mock_path/shellcheck"
     fi
     : >"$work/events"
     status=0
-    PATH="$mock_path" MOCK_PATH="$mock_path" MOCK_CHECKER="$work/checker" \
-        EVENTS="$work/events" MOCK_OS="$os" MOCK_INSTALL="$install_result" \
+    PATH="$mock_path" EVENTS="$work/events" \
         MOCK_LINT_STATUS="$lint_status" "$sh_bin" "$linter" >"$work/output" 2>&1 || status=$?
-    if [ "$status" != "$expected" ] || [ "$(cat "$work/events")" != "$(printf '%s\n' "$@")" ]; then
-        printf '%s: esperado código %s; recebido %s\n' "$label" "$expected" "$status" >&2
-        cat "$work/output" "$work/events" >&2
+    if [ "$status" != "$expected" ] || [ "$(cat "$work/events")" != "$(printf '%s\n' "$@")" ] ||
+        [ "$(wc -l < "$work/output")" -ne 1 ] || grep -q 'PRIVATE_FIXTURE' "$work/output" ||
+        ! grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/output"; then
+        printf '[ERRO] Cenário %s falhou (esperado %s, recebido %s). Próximo passo: confira eventos e resumo de lint.\n' \
+            "$label" "$expected" "$status" >&2
         exit 1
     fi
 }
 
 set -- bin/wrapper packages/example/run-isolated "$newline_file" 'script with spaces.sh'
-run_case disponível Darwin yes fail 0 0 "$@"
-run_case instalação Darwin no success 0 0 brew "$@"
-run_case instalação-falhou Darwin no fail 0 23 brew
-run_case binário-ausente Darwin no noop 0 1 brew
-run_case ausente-no-linux Linux no fail 0 1
-run_case lint-falhou Linux yes fail 17 1 bin/wrapper
+run_case disponível yes 0 0 "$@"
+run_case ausente no 0 1
+run_case lint-falhou yes 17 1 bin/wrapper
+TMPDIR="$work/missing" run_case temporário-indisponível yes 0 1
 
 rm "$mock_path/git"
-printf '#!/bin/sh\nexit 29\n' >"$mock_path/git"
+printf '#!/bin/sh\nprintf "PRIVATE_FIXTURE\\n" >&2\nexit 29\n' >"$mock_path/git"
 chmod +x "$mock_path/git"
-run_case git-falhou Linux yes fail 0 29
+run_case git-falhou yes 0 29
 
 # The Python security entrypoint uses a separate, trusted clone. Exercise
 # its dispatcher with a file-only Git fixture and no real scanner or network.
