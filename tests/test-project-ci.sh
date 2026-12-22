@@ -199,13 +199,17 @@ case "${0##*/}" in
     stat) printf '1001\n' ;;
     dpkg-query)
         [ "$MISSING" != "$3" ] || exit 1
-        printf 'installed' ;;
+        case "$2" in
+            *Version*) printf '3.12.3' ;;
+            *) printf 'installed' ;;
+        esac ;;
+    dpkg) [ "$2" = 3.12.3 ] && [ "$3" = ge ] && [ "$4" = 3.12 ] ;;
     apt-get|runuser) touch "$FAKE_HOME/privileged"; exit 91 ;;
     *) exit 92 ;;
 esac
 STUB
     chmod +x "$fixture/bin/mock"
-    for tool in getent id stat dpkg-query apt-get runuser; do
+    for tool in getent id stat dpkg-query dpkg apt-get runuser; do
         ln -s mock "$fixture/bin/$tool"
     done
     cat > "$fixture/install.sh" <<'STUB'
