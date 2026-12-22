@@ -145,3 +145,131 @@ STUB
     if "$init" --local-pre-push invalid "$clone" > "$work/bad" 2>&1; then exit 1; fi
     if "$init" --local-pre-push install "$clone" --force > "$work/extra" 2>&1; then exit 1; fi
 )
+
+# T07: push distinct commits while HEAD, index and working tree disagree.
+# No GitHub, package installation, real credentials or network transport.
+(
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT
+    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
+    export HOME="$work/push-home"
+    fixture="$work/push with spaces"
+    dest="$work/push-target.git"
+    tools="$work/push-tools"
+    mkdir "$HOME" "$tools"
+    git init --template= -q -b main "$fixture"
+    git init --template= --bare -q "$dest"
+    cd "$fixture" || exit 1
+    git config user.name Fixture
+    git config user.email fixture@example.org
+    git remote add origin "$dest"
+    printf 'ls:\n  .txt: kebab-case\n' > .ls-lint.yml
+    printf 'base\n' > revision.txt
+    git add -- .ls-lint.yml revision.txt
+    git commit -qm base
+    base=$(git rev-parse HEAD)
+    zeros=$(printf '%s' "$base" | tr '[:xdigit:]' 0)
+    for name in alpha beta reject; do
+        printf '%s\n' "$name" > revision.txt
+        git add -- revision.txt
+        commit=$(git commit-tree "$(git write-tree)" -p "$base" -m "$name")
+        git update-ref "refs/heads/$name" "$commit"
+    done
+    alpha=$(git rev-parse refs/heads/alpha)
+    beta=$(git rev-parse refs/heads/beta)
+    git tag -a candidate -m candidate "$alpha"
+    "$root/bin/mantis-init" --local-pre-push install "$fixture" > "$work/setup"
+    printf 'staged\n' > revision.txt
+    git add -- revision.txt
+    before=$(git write-tree)
+    printf 'local\n' > revision.txt
+    printf 'private\n' > .env.local
+    printf 'untracked\n' > untracked.txt
+    cat > "$tools/code-check" <<'STUB'
+#!/bin/sh
+set -eu
+tools=$(dirname -- "$0")
+[ "$#" = 1 ] || exit 81
+cd "$1" || exit 82
+[ -f .ls-lint.yml ] && [ -f revision.txt ] || exit 83
+value=$(cat revision.txt)
+printf '%s\n' "$value" >> "$tools/events"
+[ ! -e .env.local ] && [ ! -e untracked.txt ] || exit 84
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${ANEETY_FRAMEY_PAT-}${AGENT_CODE_TOOLKIT_PAT-}" ] || exit 85
+if [ "$value" = reject ]; then
+    printf 'Traceback PRIVATE_FIXTURE\n' >&2
+    exit "$(cat "$tools/reject-code")"
+fi
+STUB
+    printf '1\n' > "$tools/reject-code"
+    chmod 0755 "$tools/code-check"
+    export PATH="$tools:$PATH"
+    : > "$tools/events"
+    # Both commits differ from the checked-out branch. Order is immaterial.
+    GH_TOKEN=synthetic GITHUB_TOKEN=synthetic ANEETY_FRAMEY_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
+        git push -q origin refs/heads/alpha:refs/heads/one refs/heads/beta:refs/heads/two \
+        > "$work/push" 2>&1 || {
+            # Distinguish the actual checkout regression from a setup failure.
+            if grep -Fxq local "$tools/events"; then exit 86; fi
+            exit 92
+        }
+    test "$(LC_ALL=C sort "$tools/events")" = "$(printf 'alpha\nbeta')"
+    test "$(git -C "$dest" rev-parse refs/heads/one)" = "$alpha"
+    test "$(git -C "$dest" rev-parse refs/heads/two)" = "$beta"
+
+    : > "$tools/events"
+    if git push -q origin refs/heads/alpha:refs/heads/accepted refs/heads/reject:refs/heads/rejected \
+        > "$work/refused" 2>&1; then exit 87; fi
+    grep -Fxq reject "$tools/events"
+    if grep -Eq 'PRIVATE_FIXTURE|Traceback|synthetic' "$work/refused"; then exit 88; fi
+    for branch in accepted rejected; do
+        if git -C "$dest" show-ref --verify --quiet "refs/heads/$branch"; then exit 89; fi
+    done
+
+    # Feed malformed input directly, since Git will not generate it.
+    for record in "refs/heads/alpha $alpha refs/heads/../bad $zeros" \
+        "refs/heads/alpha invalid refs/heads/one $zeros" "refs/heads/alpha $alpha" \
+        "(delete) $zeros refs/heads/../oops $beta" "(delete) $zeros refs/heads/two invalid"; do
+        : > "$tools/events"
+        if printf '%s\n' "$record" | .git/hooks/pre-push origin "$dest" > "$work/invalid" 2>&1; then exit 90; fi
+        test ! -s "$tools/events"
+        grep -Fq 'Próximo passo:' "$work/invalid"
+    done
+
+    for tag in annotated lightweight; do
+        if [ "$tag" = annotated ]; then
+            git tag -a "$tag" -m fixture refs/heads/reject
+        else
+            git tag "$tag" refs/heads/reject
+        fi
+        : > "$tools/events"
+        if git push -q origin "refs/tags/$tag:refs/tags/$tag" > "$work/denied-tag" 2>&1; then exit 93; fi
+        grep -Fxq reject "$tools/events"
+        if git -C "$dest" show-ref --verify --quiet "refs/tags/$tag"; then exit 94; fi
+    done
+    : > "$tools/events"
+    git push -q origin refs/tags/candidate:refs/tags/candidate
+    test "$(cat "$tools/events")" = alpha
+    test "$(git -C "$dest" rev-parse 'refs/tags/candidate^{commit}')" = "$alpha"
+    for failure in 1 2; do
+        printf '%s\n' "$failure" > "$tools/reject-code"
+        : > "$tools/events"
+        if git push -q --force-with-lease="refs/heads/one:$alpha" origin \
+            refs/heads/reject:refs/heads/one > "$work/denied-rewrite" 2>&1; then exit 95; fi
+        grep -Fxq reject "$tools/events"
+        test "$(git -C "$dest" rev-parse refs/heads/one)" = "$alpha"
+    done
+    : > "$tools/events"
+    git push -q --force-with-lease="refs/heads/one:$alpha" origin refs/heads/beta:refs/heads/one
+    test "$(cat "$tools/events")" = beta
+    test "$(git -C "$dest" rev-parse refs/heads/one)" = "$beta"
+    : > "$tools/events"
+    git push -q origin :refs/heads/two
+    test ! -s "$tools/events"
+    if git -C "$dest" show-ref --verify --quiet refs/heads/two; then exit 91; fi
+    test "$(git rev-parse HEAD)" = "$base"
+    test "$(git write-tree)" = "$before"
+    test "$(cat revision.txt)" = local
+    test "$(cat .env.local)" = private
+    test "$(cat untracked.txt)" = untracked
+)
