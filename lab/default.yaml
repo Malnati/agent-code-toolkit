@@ -1,0 +1,5 @@
+# Diagnostic control with Docker's built-in seccomp profile.
+services:
+  probe:
+    security_opt: !override
+      - no-new-privileges:true

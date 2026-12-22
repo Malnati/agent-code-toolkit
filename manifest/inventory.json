@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 158,
-  "total_bytes": 880927,
+  "total_bytes": 881086,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1782,8 +1782,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "987706f1bd3c39d76185b8296a8a87c771656b2a5984004faacc3e25aecbe64c",
-      "bytes": 4570,
+      "sha256": "3d90839664ed2bfe19b34ecd887fe946c870a054b7a2fc2948e06476626c5b52",
+      "bytes": 4729,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
