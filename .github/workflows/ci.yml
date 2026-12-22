@@ -113,7 +113,8 @@ jobs:
             echo '[ERRO] Pacote Codex indisponível. Próximo passo: confira a rede e o pin no manifesto.' >&2
             exit 1
           fi
-          sh scripts/check-native-policy.sh
+          TOOLKIT_EXPECT_COMMIT="$GITHUB_SHA" uv run --no-project --with pre-commit==4.5.1 \
+            pre-commit run toolkit-native-policy --hook-stage manual --all-files --verbose
 
       - name: Validate TypeScript gate and analyzer packages
         env:

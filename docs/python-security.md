@@ -144,6 +144,17 @@ esperado por uma leitura tardia da branch.
 sh scripts/check-python-security.sh --offline-ci --expect-commit "$SHA_CANDIDATO"
 ```
 
+Com o executor Python pre-commit 4.5.1 já instalado no clone confiável,
+a etapa manual abaixo exige o mesmo SHA. Ela usa o isolamento sem elevação
+e os diretórios de ferramentas e cache já provisionados. Não baixa ferramentas
+nem atualiza a base. Use o identificador explícito para separar a auditoria
+do commit da verificação `python-security` dos arquivos de trabalho.
+
+```sh
+export TOOLKIT_EXPECT_COMMIT="$SHA_CANDIDATO"
+pre-commit run toolkit-offline-security --hook-stage manual --all-files --verbose
+```
+
 A opção exige o hash completo em minúsculas (40 ou 64 dígitos hexadecimais).
 Abreviações, nomes de branches, expressões Git e argumentos extras são
 recusados. O modo sem `--expect-commit` seleciona o HEAD no início da análise.

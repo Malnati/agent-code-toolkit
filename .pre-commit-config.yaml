@@ -26,7 +26,15 @@ repos:
       - id: toolkit-native-policy
         name: Política restrita do Codex
         language: system
-        entry: sh scripts/check-native-policy.sh
+        entry: sh scripts/check-candidate.sh --native-policy
+        stages: [manual]
+        pass_filenames: false
+        always_run: true
+      - id: toolkit-offline-security
+        name: Segurança Python offline da revisão
+        language: system
+        entry: >-
+          sh -c 'exec sh scripts/check-python-security.sh --offline-ci --expect-commit "$TOOLKIT_EXPECT_COMMIT"'
         stages: [manual]
         pass_filenames: false
         always_run: true

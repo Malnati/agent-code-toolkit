@@ -24,6 +24,7 @@ run_stage() {
 validate() {
     [ "$#" = 1 ] || return 2
     case "$1" in
+        --native-policy) label=Política ;;
         --suite) label=Suíte ;;
         --packages) label=Pacotes ;;
         --installation) label=Instalação ;;
@@ -46,7 +47,11 @@ validate() {
         sh "$root/scripts/export-candidate.sh" "$candidate" "$work" || return 2
     cd "$work/source" || return 2
 
-    if [ "$1" = --suite ]; then
+    if [ "$1" = --native-policy ]; then
+        run_stage execpolicy env TOOLKIT_CODEX_ARCHIVE="${TOOLKIT_CODEX_ARCHIVE-}" \
+            sh scripts/check-native-policy.sh > "$work/result" || return "$?"
+        grep -Fq '[LOG] Quatro casos de execpolicy aprovados.' "$work/result" || return 2
+    elif [ "$1" = --suite ]; then
         # lint-shell uses git ls-files. Only this process gets the disposable index.
         stage=índice
         format=$(revision_git rev-parse --show-object-format) || return 2
@@ -104,6 +109,7 @@ rc=0
 validate "$@" </dev/null >/dev/null 2>&1 || rc=$?
 if [ "$rc" = 0 ]; then
     case "$label" in
+        Política) printf '[LOG] Quatro casos de execpolicy aprovados para %s. Próximo passo: registre a revisão e confira a instalação.\n' "$candidate" ;;
         Suíte) printf '[LOG] Lint de shell aprovado e %s grupos de teste concluídos para %s. Próximo passo: registre a revisão e confira os pacotes.\n' "$groups" "$candidate" ;;
         Pacotes) printf '[LOG] Pacotes aprovados para %s. Próximo passo: registre os testes e confira a instalação.\n' "$candidate" ;;
         Instalação) printf '[LOG] Instalação aprovada para %s. Próximo passo: registre a integridade e confira as demais etapas.\n' "$candidate" ;;
@@ -111,7 +117,8 @@ if [ "$rc" = 0 ]; then
     exit 0
 fi
 case "$stage" in
-    preparação|revisão) advice='confira TOOLKIT_EXPECT_COMMIT, HEAD, PATH e o modo --suite, --packages ou --installation' ;;
+    preparação|revisão) advice='confira TOOLKIT_EXPECT_COMMIT, HEAD, PATH e o modo --native-policy, --suite, --packages ou --installation' ;;
+    execpolicy) advice='confira TOOLKIT_CODEX_ARCHIVE, o digest e os quatro casos com o Codex fixado na revisão' ;;
     snapshot) advice='confira os objetos Git, links, submódulos, arquivos privados e espaço temporário' ;;
     índice) advice='confira a versão do Git e o formato de objetos do repositório' ;;
     ShellCheck) advice='execute sh .github/scripts/lint-shell.sh no clone descartável da revisão' ;;
