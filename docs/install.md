@@ -230,6 +230,40 @@ TOOLKIT_GIT_INTEGRATION=1 uv run --no-project --with pre-commit==4.5.1 \
 O hook local cobre commits feitos pelo Git nesse clone. Commits por API
 e merges externos ainda exigem verificação independente.
 
+## Índice antes do commit no toolkit
+
+A etapa `toolkit-index` usa o índice efetivo informado pelo Git, inclusive
+em commits parciais. O hook lê os objetos modificados e adicionados, obtém
+a configuração de nomes do índice e compara o estado antes e depois. As
+verificações não alteram a seleção do commit. Uma edição posterior no disco
+não corrige um segredo que já entrou no índice. Prepare a correção com
+`git add -- caminho` e confira com `git diff --cached --stat`.
+
+A etapa verifica todos os nomes do índice, inclusive os de arquivos já
+rastreados. Recusa arquivos privados `.env` e `.env.*` em qualquer diretório.
+A exceção de nome `.env.example` continua sujeita ao scanner. Para entradas novas ou
+modificadas, também recusa links simbólicos, submódulos e caminhos com
+caracteres de controle. Exclusões podem remover entradas indevidas.
+Se o índice contém `.ls-lint.yml`, o ls-lint valida os nomes alterados com
+essa configuração. O hook lê o conteúdo dos objetos com `git cat-file`,
+sem filtros do checkout. Só os blobs alterados seguem para o scanner em
+um ambiente temporário privado. A busca de segredos nos blobs é heurística. A auditoria
+de segurança Python continua separada.
+
+Prepare a venv e o pre-commit como descrito acima. Confira a configuração
+de hooks e o destino de `git rev-parse --git-path hooks/pre-commit`. Em um
+clone confiável com o destino padrão livre, ative com
+`pre-commit install --hook-type pre-commit`. Para remover apenas a instalação
+própria inalterada use `pre-commit uninstall --hook-type pre-commit`.
+Não substitua hooks existentes. Para ensaiar sem instalar no checkout,
+use `sh tests/test-index.sh` ou o comando de integração com ls-lint 2.3.2
+no PATH.
+
+```sh
+TOOLKIT_GIT_INTEGRATION=1 uv run --no-project --with pre-commit==4.5.1 \
+  --with detect-secrets==1.5.0 sh tests/test-index.sh
+```
+
 ## Pre-push do projeto
 
 ### Instalação local isolada por clone
