@@ -120,43 +120,8 @@ jobs:
           fi
           sh scripts/check-native-policy.sh
 
-      - name: Validate offline TypeScript gate
-        shell: bash
-        run: |
-          if npm ci --prefix packages/ts-deploy-sec-mcp --ignore-scripts --no-audit --no-fund >/dev/null 2>&1 &&
-             npm run typecheck --prefix packages/ts-deploy-sec-mcp >/dev/null 2>&1 &&
-             npm test --prefix packages/ts-deploy-sec-mcp >/dev/null 2>&1; then
-            echo '[LOG] Gate TypeScript validado. Próximo passo: confira o inventário.'
-          else
-            echo '[ERRO] Validação TypeScript falhou. Próximo passo: confira o lock, os tipos e os testes unitários do gate.' >&2
-            exit 1
-          fi
+      - name: Validate TypeScript gate and analyzer packages
+        run: TOOLKIT_EXPECT_COMMIT="$GITHUB_SHA" sh scripts/check-candidate.sh --packages
 
-      - name: Dry-run installer
-        run: |
-          sh install/install.sh check --profile minimal
-          sh install/install.sh install --profile minimal --dry-run --yes --prefix "$RUNNER_TEMP/prefix"
-
-      - name: Test analyzer packages
-        run: |
-          uv run --project packages/similarity-python python -m unittest discover -s packages/similarity-python/tests
-          npm ci --prefix packages/similarity-typescript --no-audit --no-fund
-          npm test --prefix packages/similarity-typescript
-          npm run typecheck --prefix packages/similarity-typescript
-
-      - name: Verify inventory
-        run: sh install/verify.sh --prefix "$RUNNER_TEMP/unused-prefix"
-
-      - name: Install into an isolated home
-        shell: bash
-        run: |
-          set -euo pipefail
-          test_home="$RUNNER_TEMP/toolkit-home"
-          test_prefix="$RUNNER_TEMP/toolkit-prefix"
-          mkdir -p "$test_home"
-          env -i HOME="$test_home" PATH="$PATH" TMPDIR="$RUNNER_TEMP" \
-            UV_CACHE_DIR="$RUNNER_TEMP/toolkit-uv-cache" \
-            sh install/install.sh install --profile full --agents codex \
-            --prefix "$test_prefix" --yes
-          env -i HOME="$test_home" PATH="$test_prefix/bin:$PATH" \
-            python3 install/verify.py --prefix "$test_prefix"
+      - name: Simulate, verify and install in an isolated home
+        run: TOOLKIT_EXPECT_COMMIT="$GITHUB_SHA" sh scripts/check-candidate.sh --installation
