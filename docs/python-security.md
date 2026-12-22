@@ -116,8 +116,11 @@ A chamada sem argumento continua examinando o checkout para o pre-commit.
 O modo local executa as verificações do job de segurança do Python sem
 instalar ferramentas, baixar uma base ou solicitar sudo. A preparação com
 `uv sync --locked` e os downloads verificados continuam em uma etapa separada.
-O comando exige a base e seus metadados. A presença dos arquivos por si só
-não comprova a atualidade da base.
+Além dos pré-requisitos anteriores, prepare jq 1.6 ou superior, GNU date e
+sha256sum no executor Ubuntu. Use um cache privado, de origem confiável,
+sem atualização concorrente, e confira o relógio do sistema. O controle
+usa os [metadados publicados pelo Trivy](https://github.com/aquasecurity/trivy-db/blob/main/pkg/metadata/metadata.go).
+Adotamos o instante de `NextUpdate` como limite exclusivo para aprovação.
 
 1. Abre um namespace de rede como o usuário atual, em ambiente limpo, e
    compara a identidade com a do namespace original. Uma recusa do kernel
@@ -128,12 +131,22 @@ não comprova a atualidade da base.
    índice Git separado. Não incorpora alterações locais ou arquivos
    não rastreados. Recusa links simbólicos, submódulos e arquivos .env
    rastreados. Não troca a branch nem altera o índice do desenvolvedor.
-3. Executa ShellCheck nos dois scripts de segurança, pytest no pacote do
+3. Antes de executar os verificadores, exige arquivos regulares, sem links,
+   e exatamente um documento JSON de versão 2. Interpreta `UpdatedAt` e
+   `NextUpdate` em UTC com sufixo Z, na resolução de segundos. Aceita
+   frações de até nove dígitos. Exige `UpdatedAt <= agora < NextUpdate`.
+   Data do download e horário do arquivo não renovam o prazo. Em caso de
+   recusa, confira o relógio e provisione a base em ambiente conectado.
+4. Executa ShellCheck nos dois scripts de segurança, pytest no pacote do
    MCP e o scanner Python com limiar HIGH. Para na primeira falha. Emite um
    resumo com SHA em caso de sucesso ou orientação para a etapa com falha.
    Códigos não zero impedem aprovação. O diretório temporário é removido
    ao sair normalmente ou por falha nas verificações.
-4. Confere o HEAD novamente após a auditoria. Se tiver mudado ou não puder
+5. Compara os dois arquivos com os hashes SHA-256 calculados antes dos
+   testes e revalida o prazo. A comparação identifica alterações persistentes
+   entre as leituras. Não autentica a origem nem detecta uma troca desfeita
+   entre elas.
+6. Confere o HEAD novamente após a auditoria. Se tiver mudado ou não puder
    ser consultado, recusa o resultado. Confirme a revisão e repita o comando.
    Essa conferência não bloqueia mudanças posteriores na branch.
 
