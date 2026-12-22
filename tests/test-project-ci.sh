@@ -137,8 +137,26 @@ for verb in install upgrade; do
     HOME="$tmp/home" sh "$root/install/install.sh" "$verb" --repo "$target/sub" --dry-run > "$tmp/portable" 2>&1
     grep -F 'single-spa' "$tmp/portable"
     if [ "$(uname -s)" = Linux ] && [ "$(id -u)" != 0 ]; then
-        sh "$root/install/install.sh" "$verb" --deployment codex-vps --target-user "$(id -un)" \
-            --repo "$target/sub" --dry-run > "$tmp/vps"
-        grep -F 'single-spa' "$tmp/vps"
+        for deployment in codex-vps codex-vps-development; do
+            sh "$root/install/install.sh" "$verb" --deployment "$deployment" --target-user "$(id -un)" \
+                --repo "$target/sub" --dry-run > "$tmp/vps"
+            grep -F 'single-spa' "$tmp/vps"
+        done
     fi
 done
+
+if [ "$(uname -s)" = Linux ] && [ "$(id -u)" != 0 ]; then
+    for invalid in codex-vps-dev codex-vps-development-extra; do
+        if sh "$root/install/install.sh" check --deployment "$invalid" --target-user "$(id -un)" \
+            --repo "$target" > "$tmp/bad" 2>&1; then exit 1; fi
+        grep -F 'Deployment desconhecido' "$tmp/bad"
+    done
+    for account in root nonexistent-toolkit-fixture; do
+        if sh "$root/install/install.sh" check --deployment codex-vps-development --target-user "$account" \
+            --repo "$target" > "$tmp/bad" 2>&1; then exit 1; fi
+        grep -E 'não root|Usuário inexistente' "$tmp/bad"
+    done
+    if sh "$root/install/install.sh" check --deployment codex-vps --deployment codex-vps-development \
+        --target-user "$(id -un)" > "$tmp/bad" 2>&1; then exit 1; fi
+    grep -F 'apenas um deployment' "$tmp/bad"
+fi

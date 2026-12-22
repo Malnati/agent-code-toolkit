@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 183,
-  "total_bytes": 993885,
+  "file_count": 184,
+  "total_bytes": 1000493,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1649,6 +1649,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/assets/codex/development.md",
+      "sha256": "018e558ff793280459f93cadb4770a9a531b33cdf04165c2b1f802a4d986efdd",
+      "bytes": 1956,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/assets/codex/development.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/assets/codex/mantis-restricted.rules",
       "sha256": "786a04e2adf7309d8f9ec05aac6ca50854d8355fe4bc26887c27bd61a43e96df",
       "bytes": 595,
@@ -1749,8 +1760,8 @@
     },
     {
       "path": "install/install.sh",
-      "sha256": "86d2d83fc8e006b979186586b4a4ff8ed2d2be5e67abe1387bffb3e77b96c35e",
-      "bytes": 11259,
+      "sha256": "7de84eacb006e91e2ee71982b2618b2797f7c2e9a86764dd313c73b9017817a2",
+      "bytes": 11296,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/install.sh",
@@ -1771,8 +1782,8 @@
     },
     {
       "path": "install/lib/codex-vps.sh",
-      "sha256": "5812742fdfaa067e88639b8450fc7286971ce0baec545d7485b5a446fe40b7d8",
-      "bytes": 13233,
+      "sha256": "bc68750b320511a7ecc53a96472ff2e4fba21279e765c50391360a9bf47032f7",
+      "bytes": 13713,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-vps.sh",
@@ -1848,8 +1859,8 @@
     },
     {
       "path": "install/render_config.py",
-      "sha256": "18c7cfa91d6910fecb02e86bb3f7ae897c055172650010d839fc3bc0d2aeac96",
-      "bytes": 24185,
+      "sha256": "a37c0c1a461eb36b1600505f6f3971d6b5cf81f6b3dfa3132795a062cd57fed8",
+      "bytes": 24918,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/render_config.py",
@@ -1892,8 +1903,8 @@
     },
     {
       "path": "docs/agents.md",
-      "sha256": "099db88944cf58d7bbbff1cad911344d66fd7d0c4abba0bbbdb4fdb6f234224b",
-      "bytes": 5753,
+      "sha256": "0699e57a8460ae86e79793929bcc40eae40d88eb1d07938df884602b9949bf5f",
+      "bytes": 6683,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/agents.md",
@@ -1925,8 +1936,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "c33a8747ae8ec432b912c45df7186f5de0b09fe454e4db43bb280e077aedf838",
-      "bytes": 17753,
+      "sha256": "0b7a9a7e91844bfa9ad8eb327cf3e9ad620ef430df0ecc00a8101ff554dc007f",
+      "bytes": 18413,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -2057,8 +2068,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "d119ad380b7c9a016ad761cbc34b915c5ea5b48f3e88e1cd10c30128e6dfa0df",
-      "bytes": 6823,
+      "sha256": "9c9461fbc78bb5149a0326cbe0630fb2ccce6c9fd3bb09d89dc254f6c0f247a1",
+      "bytes": 7070,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
@@ -2068,8 +2079,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "730b8b44d3f26d137ba6d053b845dd979dbb4a0d69ff5d9ca83a189055ec8e8e",
-      "bytes": 5482,
+      "sha256": "e44b467681bb10c3a078f02d5f91e0dd2906e59c55a79a277949af9ab8937175",
+      "bytes": 7047,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "AGENTS.md",

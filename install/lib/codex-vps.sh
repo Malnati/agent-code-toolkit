@@ -160,6 +160,7 @@ deployment_user() {
 codex_vps() {
     deployment_action=$1
     shift
+    deployment_profile=''
     deployment_name='' deployment_prefix='' deployment_repo='' deployment_template='' deployment_approval=''
     deployment_dry=0 deployment_yes=0 deployment_workspace_root=''
     while [ "$#" -gt 0 ]; do
@@ -169,7 +170,12 @@ codex_vps() {
         esac
         [ "$#" -ge 2 ] || die "Falta valor para $1"
         case "$1" in
-            --deployment) [ "$2" = codex-vps ] || die "Deployment desconhecido: $2" ;;
+            --deployment)
+                [ -z "$deployment_profile" ] || die "Informe apenas um deployment"
+                case "$2" in
+                    codex-vps | codex-vps-development) deployment_profile=$2 ;;
+                    *) die "Deployment desconhecido: $2" ;;
+                esac ;;
             --target-user) deployment_name=$2 ;;
             --prefix) deployment_prefix=$2 ;;
             --repo) deployment_repo=$2 ;;
@@ -184,18 +190,19 @@ codex_vps() {
         esac
         shift 2
     done
+    [ -n "$deployment_profile" ] || die "Informe --deployment"
     case "$deployment_action" in
         check) deployment_dry=1 ;;
         install | upgrade | doctor) ;;
-        *) die "codex-vps aceita check, install, upgrade e doctor" ;;
+        *) die "$deployment_profile aceita check, install, upgrade e doctor" ;;
     esac
     if [ -n "$deployment_workspace_root" ]; then
         case "$deployment_action:$deployment_repo" in
             install: | upgrade:) ;;
-            *) die "--workspace-root fora de install ou upgrade." "use o deployment codex-vps sem --repo" ;;
+            *) die "--workspace-root fora de install ou upgrade." "use o deployment $deployment_profile sem --repo" ;;
         esac
     fi
-    [ "$(detect_os)" = linux ] || die "codex-vps requer Ubuntu Linux"
+    [ "$(detect_os)" = linux ] || die "$deployment_profile requer Ubuntu Linux"
     [ -n "$deployment_name" ] || die "--target-user é obrigatório"
     account=$(getent passwd "$deployment_name") || die "Usuário inexistente: $deployment_name"
     IFS=: read -r deployment_user_name _ deployment_uid _ _ deployment_home _ <<EOF_ACCOUNT
@@ -239,6 +246,7 @@ EOF_ACCOUNT
     fi
 
     if [ -z "$deployment_repo" ] && [ "$deployment_action" != doctor ]; then
+        log "Deployment: $deployment_profile"
         log "Usuário: $deployment_user_name ($deployment_uid), HOME=$deployment_home"
         log "Prefixo e executáveis: $deployment_prefix/bin"
         log "Configuração: $deployment_home/.codex"
@@ -259,12 +267,13 @@ EOF_ACCOUNT
     if [ "$shift_to_user" = 1 ]; then
         exec /usr/sbin/runuser -u "$deployment_user_name" -- env -i \
             HOME="$deployment_home" USER="$deployment_user_name" LOGNAME="$deployment_user_name" \
+            CODEX_VPS_DEPLOYMENT="$deployment_profile" \
             PATH=/usr/local/bin:/usr/bin:/bin sh "$SCRIPT_DIR/install.sh" --codex-vps-user \
             "$deployment_action" "$deployment_prefix" "$deployment_dry" \
             "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
     fi
     HOME=$deployment_home
-    export HOME
+    export HOME CODEX_VPS_DEPLOYMENT="$deployment_profile"
     codex_vps_as_user "$deployment_action" "$deployment_prefix" "$deployment_dry" \
         "$deployment_approval" "$deployment_repo" "$deployment_template" "$deployment_workspace_root"
 }

@@ -2,17 +2,25 @@
 
 ## Codex em servidor Ubuntu (VPS)
 
-Em Ubuntu 24.04 ou posterior, use o deployment `codex-vps`. Escolha uma conta
+Em Ubuntu 24.04 ou posterior, escolha `codex-vps-development` para instalar a
+[política de desenvolvimento](agents.md#perfil-restrito-codex-na-vps) ou
+`codex-vps` para o perfil restrito básico. Ambos aceitam `check`, `install`,
+`upgrade` e `doctor`, com os mesmos controles de segurança. Escolha uma conta
 não root existente. O instalador consulta o cadastro do sistema para localizar
 seu diretório pessoal. O prefixo padrão é `~/.local/agent-code-toolkit` da
 conta-alvo. Use `--prefix` para atualizar um prefixo existente em outro
 subdiretório dessa conta.
 
 ```sh
-sh install/install.sh install --deployment codex-vps --target-user dev --dry-run
-sudo sh install/install.sh install --deployment codex-vps --target-user dev \
+sh install/install.sh install --deployment codex-vps-development --target-user dev --dry-run
+sudo sh install/install.sh install --deployment codex-vps-development --target-user dev \
   --yes --approve-deps SHA_DO_PLANO
 ```
+
+Para migrar uma VPS existente, substitua `install` por `upgrade` nos dois
+comandos. Confira o nome do deployment no plano e mantenha a mesma seleção
+na aplicação. O SHA aprova as dependências MCP. A opção `--repo` trata
+somente da adesão do checkout e não troca a política de usuário.
 
 O plano mostra destinos, versões e hashes. Gere-o como a conta-alvo ou como
 root, sem baixar artefatos. `install` e `upgrade` começam como root para
@@ -32,9 +40,9 @@ gerenciado guarda a raiz em `share/agent-code-toolkit/state/workspace-root`. Um
 upgrade sem a opção preserva a raiz configurada.
 
 Faça login no Codex diretamente na VPS como o usuário-alvo (`<prefixo>/bin/codex login`
-ou com `<prefixo>/bin` no `PATH` da sessão SSH). O Codex no macOS pode então
-acessar a VPS diretamente via SSH para atualizar o repositório a partir de
-`main` no GitHub, rodar o instalador e executar prompts no Codex remoto.
+ou com `<prefixo>/bin` no `PATH` da sessão). SSH é opcional para administração.
+O desenvolvimento pode ocorrer diretamente no Codex Web, nos checkouts
+autorizados ou pelo conector GitHub disponível na sessão.
 
 Como o usuário-alvo, confira o estado com um ambiente mínimo:
 
@@ -46,9 +54,9 @@ PATH="$HOME/.local/agent-code-toolkit/bin:$PATH" \
 Para aderir um checkout posteriormente, execute como o usuário-alvo:
 
 ```sh
-sh install/install.sh install --deployment codex-vps --target-user dev \
+sh install/install.sh install --deployment codex-vps-development --target-user dev \
   --repo /caminho/do/checkout --template python --dry-run
-sh install/install.sh install --deployment codex-vps --target-user dev \
+sh install/install.sh install --deployment codex-vps-development --target-user dev \
   --repo /caminho/do/checkout --template python --yes
 ```
 
@@ -98,8 +106,9 @@ A busca literal usa `grep -F -- padrão arquivo...` ou
 `rg --no-config -F -- padrão arquivo...`. Cada alvo precisa ser um arquivo
 regular, com extensão `.md`, `.rst`, `.adoc` ou `.log` tanto no caminho
 informado quanto no destino resolvido. Não combine a busca com outras chamadas,
-redirecionamentos ou recursão. Testes e alterações Git continuam no terminal
-administrativo via SSH.
+redirecionamentos ou recursão. Execute os testes disponíveis em um checkout
+autorizado e acompanhe as validações restantes na CI. Preserve os hooks e
+respeite as restrições do shell ao publicar.
 
 Um hook restrito existente no `$CODEX_HOME` (por padrão `~/.codex`) mantém o
 modo restrito em instalações e upgrades comuns. Os comandos existentes no mesmo
