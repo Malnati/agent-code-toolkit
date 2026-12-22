@@ -121,6 +121,39 @@ chave incompatível interrompem a instalação antes de escrever. Revise
 O `toolkit-doctor` verifica o registro, a resposta de cada MCP (`ast-grep` e
 `serena`), as políticas globais e a confiança dos hooks gerenciados no Codex.
 
+### Upgrade da conta sem APT
+
+Em Ubuntu já provisionado, o próprio usuário não root pode atualizar uma
+instalação existente com `--user-only`. Execute no checkout confiável da
+revisão aprovada. A opção pertence somente ao comando `upgrade` com
+`codex-vps-development`, sem `--repo`. Omita `--prefix` para o caminho padrão.
+Use os mesmos argumentos na simulação e na aplicação.
+
+```sh
+sh install/install.sh upgrade --deployment codex-vps-development \
+  --target-user "$(id -un)" --user-only --dry-run
+```
+
+Confira os destinos do plano e substitua `SHA_DO_PLANO` pelo valor aprovado.
+
+```sh
+sh install/install.sh upgrade --deployment codex-vps-development \
+  --target-user "$(id -un)" --user-only --yes --approve-deps SHA_DO_PLANO
+"$HOME/.local/agent-code-toolkit/bin/toolkit-doctor"
+```
+
+O instalador verifica a conta, o prefixo anterior, pacotes do Ubuntu,
+util-linux e a versão do Python antes de chamar a etapa de usuário em
+ambiente limpo. O plano identifica as dependências MCP. Essa modalidade pode
+baixar runtimes e dependências do usuário. Não chama APT nem runuser.
+Se faltar pacote do sistema, peça o provisionamento ao administrador e
+repita a simulação. Uma atualização concorrente falha sem aguardar.
+
+O upgrade mantém os hooks restritos. Execute em terminal autorizado como
+a conta alvo. Confira o diagnóstico e abra nova sessão para validar a
+política. O comando não autoriza edição fora do checkout nem libera novos
+comandos no shell do Codex.
+
 ## Pre-push do projeto
 
 ### Preparação pelo mantenedor

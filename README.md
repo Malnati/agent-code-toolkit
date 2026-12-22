@@ -16,6 +16,9 @@ Este repositório é a fonte dos componentes próprios, publicados sob
 [avisos de terceiros](THIRD_PARTY_NOTICES.md). A instalação e o inventário
 funcionam sem outros clones.
 
+Veja o [plano de migração para Git hooks e desenvolvimento na VPS](docs/plano-git-hooks-codex-vps-development.md)
+e o [upgrade de usuário sem APT](docs/install.md#upgrade-da-conta-sem-apt).
+
 ## Instalação rápida
 
 Pré-requisitos: Python 3.12+, Node.js 22.18+, npm, `curl`, `tar`, `unzip` e
