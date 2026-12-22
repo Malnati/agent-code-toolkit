@@ -15,15 +15,24 @@ fi
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 umask 077
 work=$(mktemp -d)
-trap 'rm -rf -- "${work:?}"' EXIT
+stage=10
+finish() {
+    status=$?
+    rm -rf -- "${work:?}"
+    if [ "$status" = 1 ]; then exit "$stage"; fi
+    exit "$status"
+}
+trap finish EXIT
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG_COUNT SKIP
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
 export HOME="$work" PRE_COMMIT_HOME="$work/cache"
 repo="$work/clone with spaces"
+stage=11
 git init -q --template= "$repo"
 cd "$repo"
 git config user.name Fixture
 git config user.email fixture@example.org
+stage=12
 cp "$root/.pre-commit-config.yaml" .
 git add -- .pre-commit-config.yaml
 mkdir -p scripts packages/mcp-python-security/.venv/bin
@@ -32,12 +41,16 @@ gate=scripts/check-commit-msg.sh
 if [ -f "$root/$gate" ]; then cp "$root/$gate" "$gate"; fi
 key=$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE KEY' '-----')
 if [ "${TOOLKIT_GIT_INTEGRATION:-0}" = 1 ]; then
-    ln -s "$(command -v detect-secrets-hook)" "$scanner"
+    stage=13
+    binary=$(command -v detect-secrets-hook) || exit 14
+    test -x "$binary" || exit 15
+    ln -s "$binary" "$scanner"
     pre-commit validate-config || exit 60
     pre-commit install --hook-type commit-msg || exit 61
     printf 'Corrige a validação local\n' > .git/COMMIT_EDITMSG
     sh "$gate" .git/COMMIT_EDITMSG || exit $((30 + $?))
     git commit -qm 'Corrige a validação local' -m 'Preserva acentuação e múltiplas linhas.' || exit 62
+    stage=16
     tip=$(git rev-parse HEAD)
     index=0
     for invalid in "$key" "$key # pragma: allowlist secret" '   '; do
@@ -47,13 +60,14 @@ if [ "${TOOLKIT_GIT_INTEGRATION:-0}" = 1 ]; then
         fi
         grep -q 'Próximo passo:' "$work/log" || exit $((75 + index))
         if grep -Fq -- "$key" "$work/log"; then exit 79; fi
-        [ "$(git rev-parse HEAD)" = "$tip" ]
+        [ "$(git rev-parse HEAD)" = "$tip" ] || exit 65
     done
     pre-commit uninstall --hook-type commit-msg || exit 63
     test ! -e .git/hooks/commit-msg || exit 64
-    rm "$scanner"
+    rm "$scanner" || exit 66
 fi
 
+stage=17
 cat > "$scanner" <<'STUB'
 #!/bin/sh
 set -eu
@@ -72,6 +86,7 @@ message=.git/COMMIT_EDITMSG
 index=80
 for scenario in valid multiline missing blank invalid-byte nul extra absent foreign link finding scanner-error scanner-missing; do
     index=$((index + 1))
+    stage=$((index + 20))
     rm -f "$message"
     printf 'PRIVATE_FIXTURE\n' > "$message"
     set -- "$message"
@@ -99,5 +114,5 @@ for scenario in valid multiline missing blank invalid-byte nul extra absent fore
     [ "$(wc -l < "$work/log")" -eq 1 ] || exit 95
     grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/log" || exit 96
     if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$work/log"; then exit 79; fi
-    if [ -f "$message" ]; then cmp -s "$work/original" "$message"; fi
+    if [ -f "$message" ]; then cmp -s "$work/original" "$message" || exit "$stage"; fi
 done
