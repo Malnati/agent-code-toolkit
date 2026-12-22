@@ -294,27 +294,37 @@ revisão candidata em checkout limpo e registre o resultado. O teste
 `sh tests/test-native-policy.sh` usa um pacote simulado e não certifica
 o binário real nem a configuração instalada no servidor.
 
-## Pacotes e instalação no commit selecionado
+## Suíte, pacotes e instalação no commit selecionado
 
 Use um clone confiável em Ubuntu com as ferramentas fixadas disponíveis em
 caminhos absolutos no PATH. Exporte o SHA completo do candidato escolhido
 durante a revisão. Para uma combinação de PR use o SHA da combinação.
-Os dois hooks manuais do executor Python pre-commit exigem que o HEAD seja
+Os três hooks manuais do executor Python pre-commit exigem que o HEAD seja
 essa revisão antes e depois de executar os testes.
 
 ```sh
 export TOOLKIT_EXPECT_COMMIT="$SHA_CANDIDATO"
-pre-commit run toolkit-packages --hook-stage manual --all-files
-pre-commit run toolkit-installation --hook-stage manual --all-files
+uv run --no-project --with mcp==1.26.0 --with pre-commit==4.5.1 \
+  --with detect-secrets==1.5.0 pre-commit run toolkit-suite --hook-stage manual --all-files --verbose
+pre-commit run toolkit-packages --hook-stage manual --all-files --verbose
+pre-commit run toolkit-installation --hook-stage manual --all-files --verbose
 ```
 
-Também é possível executar `sh scripts/check-candidate.sh --packages` e
-`sh scripts/check-candidate.sh --installation` com a mesma variável. Os
+No ambiente provisionado também é possível executar os modos `--suite`,
+`--packages` e `--installation` de
+`sh scripts/check-candidate.sh` com a mesma variável. Os
 comandos trabalham em cópias temporárias independentes, com HOME, caches e
 prefixos privados. Alterações preparadas, edições locais e arquivos não
 rastreados não entram no candidato. A rotina recusa links, submódulos e
 arquivos privados de ambiente rastreados. Não inclua credenciais no clone.
 
+- A suíte exige ShellCheck, Git, Ruff, ls-lint e ast-grep no PATH e as
+  dependências Python acima. Ela recria um índice descartável a partir dos
+  objetos do commit para o lint de shell e executa `sh tests/run.sh` com
+  similaridade e integração Git habilitadas. A saída inclui a contagem de
+  grupos e a revisão. Resumo ausente ou inválido reprova a etapa. A cópia
+  temporária isola arquivos, mas executa código com as permissões do usuário.
+  Confira o executor e a configuração em um clone confiável antes de rodar.
 - A etapa de pacotes executa npm ci com lock e sem scripts de instalação, typecheck e
   testes do gate TypeScript e do analisador TypeScript. O analisador Python
   usa uv com lock obrigatório e descoberta de testes unitários.

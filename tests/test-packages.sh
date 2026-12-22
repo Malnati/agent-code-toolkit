@@ -69,7 +69,42 @@ echo verify >> "$tools/events"
 if [ "$(cat "$tools/scenario")" = verify ]; then exit 67; fi
 STUB
     chmod 0755 "$work/bin/python3"
-    git add -- .pre-commit-config.yaml scripts packages install
+    mkdir -p .github/scripts tests
+    cat > .github/scripts/lint-shell.sh <<'STUB'
+#!/bin/sh
+set -eu
+tools=${PATH%%:*}
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ]
+[ ! -e .env ] && [ ! -e .git ] && [ ! -e packages/similarity-python/private.txt ] || exit 62
+for package in packages/*; do [ "$(cat "$package/source")" = committed ]; done
+case "$0" in
+    .github/scripts/lint-shell.sh)
+        git ls-files --error-unmatch tests/run.sh >/dev/null
+        stage=lint ;;
+    tests/run.sh)
+        [ -z "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}" ]
+        [ "$RUN_SIMILARITY" = 1 ] && [ "$TOOLKIT_GIT_INTEGRATION" = 1 ] || exit 63
+        stage=suite ;;
+    *) exit 64 ;;
+esac
+echo "$stage" >> "$tools/events"
+echo 'PRIVATE_FIXTURE'
+echo 'Traceback PRIVATE_FIXTURE' >&2
+scenario=$(cat "$tools/scenario")
+if [ "$stage" = "$scenario" ]; then
+    echo '[ERRO] Grupos de teste com falha: pacotes(73) PrivateToken(7). Próximo passo: confira as fixtures.' >&2
+    exit 67
+fi
+if [ "$stage" = suite ]; then
+    case "$scenario" in
+        empty) exit 0 ;;
+        malformed) echo '[LOG] 0 grupos de teste concluídos.' ;;
+        *) echo '[LOG] 20 grupos de teste concluídos. Próximo passo: confira o inventário.' ;;
+    esac
+fi
+STUB
+    cp .github/scripts/lint-shell.sh tests/run.sh
+    git add -- .pre-commit-config.yaml scripts packages install .github/scripts tests
     git commit -qm base
     commit=$(git rev-parse HEAD)
     cat > "$work/bin/npm" <<'STUB'
@@ -99,6 +134,7 @@ STUB
     export PATH="$work/bin:$PATH" TOOLKIT_EXPECT_COMMIT="$commit"
     printf 'success\n' > "$work/bin/scenario"
     if [ "${TOOLKIT_GIT_INTEGRATION:-0}" = 1 ]; then
+        pre-commit run toolkit-suite --hook-stage manual --all-files || exit 73
         pre-commit run toolkit-packages --hook-stage manual --all-files || exit 71
         pre-commit run toolkit-installation --hook-stage manual --all-files || exit 72
     fi
@@ -107,12 +143,14 @@ STUB
     printf 'local\n' > packages/similarity-typescript/source
     touch packages/similarity-python/private.txt .env
     before=$(git write-tree)
-    for mode in --packages --installation; do
+    for mode in --packages --installation --suite; do
+        extra=
         case "$mode" in
             --packages) sequence='gate-ci gate-types gate-test python ts-ci ts-test ts-types' ;;
+            --suite) sequence='lint suite'; extra='empty malformed' ;;
             --installation) sequence='check plan inventory install verify' ;;
         esac
-        for scenario in success $sequence different absent short; do
+        for scenario in success $sequence $extra different absent short; do
             printf '%s\n' "$scenario" > "$work/bin/scenario"
             : > "$work/bin/events"
             expected=$commit
@@ -129,13 +167,16 @@ STUB
             case "$scenario" in
                 success)
                     [ "$rc" = 0 ] && [ "$events" = "$sequence" ] || exit 81
+                    if [ "$mode" = --suite ]; then grep -Fq '20 grupos de teste concluídos' "$work/log"; fi
                     grep -q "$commit" "$work/log" ;;
+                empty|malformed) [ "$rc" = 2 ] && [ "$events" = "$sequence" ] || exit 84 ;;
                 different|absent|short) [ "$rc" = 2 ] && [ -z "$events" ] || exit 82 ;;
                 *) [ "$rc" = 67 ] && [ "$events" = "${sequence%%"$scenario"*}$scenario" ] || exit 83 ;;
             esac
+            if [ "$scenario" = suite ]; then grep -Fq 'pacotes(73)' "$work/log"; fi
             test "$(wc -l < "$work/log")" -eq 1
             grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/log"
-            if grep -Eq 'Traceback|PRIVATE_FIXTURE|synthetic' "$work/log"; then exit 85; fi
+            if grep -Eq 'Traceback|PRIVATE_FIXTURE|synthetic|PrivateToken' "$work/log"; then exit 85; fi
             test "$(git write-tree)" = "$before"
             test "$(cat packages/similarity-typescript/source)" = local
         done

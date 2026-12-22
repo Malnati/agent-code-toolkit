@@ -7,6 +7,7 @@ candidate=${TOOLKIT_EXPECT_COMMIT:-}
 stage=preparação
 label=Validação
 work=
+failed=
 
 revision_git() {
     env -i HOME="$work/home" PATH=/usr/bin:/bin GIT_CONFIG_NOSYSTEM=1 \
@@ -23,6 +24,7 @@ run_stage() {
 validate() {
     [ "$#" = 1 ] || return 2
     case "$1" in
+        --suite) label=Suíte ;;
         --packages) label=Pacotes ;;
         --installation) label=Instalação ;;
         *) return 2 ;;
@@ -65,7 +67,32 @@ validate() {
         ' snapshot "$root" "$work/source" < "$work/tree" || return 2
     cd "$work/source" || return 2
 
-    if [ "$1" = --packages ]; then
+    if [ "$1" = --suite ]; then
+        # lint-shell uses git ls-files. Only this process gets the disposable index.
+        stage=índice
+        format=$(revision_git rev-parse --show-object-format) || return 2
+        run_stage índice git init -q --bare --template= --object-format="$format" "$work/lint.git" || return "$?"
+        run_stage índice env GIT_DIR="$work/lint.git" GIT_WORK_TREE="$work/source" \
+            git update-index -z --index-info < "$work/tree" || return "$?"
+        run_stage ShellCheck env GIT_DIR="$work/lint.git" GIT_WORK_TREE="$work/source" \
+            sh .github/scripts/lint-shell.sh || return "$?"
+        run_stage testes env RUN_SIMILARITY=1 TOOLKIT_GIT_INTEGRATION=1 \
+            sh tests/run.sh > "$work/result" 2>&1 || {
+                code=$?
+                # Only expose recognized group names and numeric exit codes.
+                for item in $(grep -oE '[a-zA-Z0-9-]+\([0-9]{1,3}\)' "$work/result" | head -n 32); do
+                    name=${item%(*}
+                    case "$name" in
+                        sintaxe|similaridade-do-repositorio|ci-do-projeto|politica-nativa|scanner-opcional|pacotes|pre-commit|commit-msg|lint-shell|MANTIS|templates-consumidores|toolkit|instalador-MCP|hooks-MCP|codex-doctor|codex-deployment|workspace-Codex|perfil-restrito|migracao-Framey|gates-Python)
+                            failed="$failed $item" ;;
+                    esac
+                done
+                return "$code"
+            }
+        stage=relatório
+        groups=$(sed -n 's/^\[LOG\] \([1-9][0-9]*\) grupos de teste concluídos\..*/\1/p' "$work/result") || return 2
+        case "$groups" in ''|*[!0-9]*) return 2 ;; esac
+    elif [ "$1" = --packages ]; then
         gate=packages/ts-deploy-sec-mcp
         ts=packages/similarity-typescript
         py=packages/similarity-python
@@ -98,16 +125,20 @@ rc=0
 validate "$@" </dev/null >/dev/null 2>&1 || rc=$?
 if [ "$rc" = 0 ]; then
     case "$label" in
+        Suíte) printf '[LOG] Lint de shell aprovado e %s grupos de teste concluídos para %s. Próximo passo: registre a revisão e confira os pacotes.\n' "$groups" "$candidate" ;;
         Pacotes) printf '[LOG] Pacotes aprovados para %s. Próximo passo: registre os testes e confira a instalação.\n' "$candidate" ;;
         Instalação) printf '[LOG] Instalação aprovada para %s. Próximo passo: registre a integridade e confira as demais etapas.\n' "$candidate" ;;
     esac
     exit 0
 fi
 case "$stage" in
-    preparação|revisão) advice='confira TOOLKIT_EXPECT_COMMIT, HEAD, PATH e o modo --packages ou --installation' ;;
+    preparação|revisão) advice='confira TOOLKIT_EXPECT_COMMIT, HEAD, PATH e o modo --suite, --packages ou --installation' ;;
     snapshot) advice='confira os objetos Git, links, submódulos, arquivos privados e espaço temporário' ;;
+    índice) advice='confira a versão do Git e o formato de objetos do repositório' ;;
+    ShellCheck) advice='execute sh .github/scripts/lint-shell.sh no clone descartável da revisão' ;;
+    testes|relatório) advice='execute RUN_SIMILARITY=1 TOOLKIT_GIT_INTEGRATION=1 sh tests/run.sh na revisão isolada e confira os grupos' ;;
     inventário|integridade) advice='confira o inventário e os arquivos instalados em uma cópia descartável' ;;
     *) advice='confira as ferramentas, a rede e os locks da etapa e repita a validação do candidato' ;;
 esac
-printf '[ERRO] %s falhou em %s (%s). Próximo passo: %s.\n' "$label" "$stage" "$rc" "$advice" >&2
+printf '[ERRO] %s falhou em %s%s (%s). Próximo passo: %s.\n' "$label" "$stage" "$failed" "$rc" "$advice" >&2
 exit "$rc"
