@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 184,
-  "total_bytes": 1000493,
+  "file_count": 185,
+  "total_bytes": 1030766,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1782,8 +1782,8 @@
     },
     {
       "path": "install/lib/codex-vps.sh",
-      "sha256": "bc68750b320511a7ecc53a96472ff2e4fba21279e765c50391360a9bf47032f7",
-      "bytes": 13713,
+      "sha256": "2d10bd42ddf0230b2825dfd93226b5d2ae69ce1bf5a6399ca1561cc3af8d8ace",
+      "bytes": 17651,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-vps.sh",
@@ -1936,8 +1936,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "0b7a9a7e91844bfa9ad8eb327cf3e9ad620ef430df0ecc00a8101ff554dc007f",
-      "bytes": 18413,
+      "sha256": "c81f482d681539e7b41004aacdc0367f41b0b856e975ed97ed182f773652686c",
+      "bytes": 19908,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -1974,6 +1974,17 @@
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/pinning.md",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "docs/plano-git-hooks-codex-vps-development.md",
+      "sha256": "f8049f50d5722aa311c9153d961c4088f94b427c9c9c868a8e8ddc2be2025af2",
+      "bytes": 23986,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "docs/plano-git-hooks-codex-vps-development.md",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"
@@ -2068,8 +2079,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "9c9461fbc78bb5149a0326cbe0630fb2ccce6c9fd3bb09d89dc254f6c0f247a1",
-      "bytes": 7070,
+      "sha256": "5187092ca435f050158439319f39ebc40209288abde535c0b3f7e056226054f3",
+      "bytes": 7264,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",
@@ -2079,8 +2090,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "e44b467681bb10c3a078f02d5f91e0dd2906e59c55a79a277949af9ab8937175",
-      "bytes": 7047,
+      "sha256": "ded9e77bf49d60c8efee27ce947379740743e24fdf19807fb9c50672a24d901a",
+      "bytes": 7707,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "AGENTS.md",
