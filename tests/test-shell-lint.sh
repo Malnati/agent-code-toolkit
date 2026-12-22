@@ -80,7 +80,8 @@ if [ "$(uname -s)" = Linux ]; then
         gate="$clone/scripts/check-python-security.sh"
         mkdir -p "$helpers" "$venv" "$cache/db" "$clone/scripts" "$package/tests"
         # Replace only the absolute launcher in the private copy. Never run sudo in fixtures.
-        sed 's@/usr/bin/sudo@"$PYTHON_SECURITY_TOOL_DIR/mock-sudo"@g' \
+        sed -e 's@/usr/bin/sudo@"$PYTHON_SECURITY_TOOL_DIR/mock-sudo"@g' \
+            -e 's@/usr/bin/date@"$PYTHON_SECURITY_TOOL_DIR/mock-clock"@g' \
             "$root/scripts/check-python-security.sh" > "$gate"
         cat > "$helpers/mock-sudo" <<'STUB'
 #!/bin/sh
@@ -103,7 +104,17 @@ for arg do
 done
 exec "$@"
 STUB
-        chmod 755 "$helpers/mock-sudo"
+        cat > "$helpers/mock-clock" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$*" = '-u +%s' ] || exit 78
+case "$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")" in
+    clock-error) printf 'PRIVATE_FIXTURE\n' >&2; exit 79 ;;
+    expires) if [ -s "$PYTHON_SECURITY_TOOL_DIR/events" ]; then echo 1767247200; exit; fi ;;
+esac
+echo 1767225600
+STUB
+        chmod 755 "$helpers/mock-sudo" "$helpers/mock-clock"
         touch "$clone/scripts/setup-python-security-tools.sh" "$package/tests/example.txt"
         printf 'tracked\n' > "$clone/input.txt"
         git init -q --template= "$clone"
@@ -119,8 +130,8 @@ STUB
         other=$(git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org \
             commit-tree "$before" -p "$head" -m concurrent)
         printf '%s\n' "$other" > "$helpers/other"
-        printf 'fixture\n' > "$cache/db/trivy.db"
-        printf '{}\n' > "$cache/db/metadata.json"
+        metadata="$cache/db/metadata.json"
+        current='{"Version":2,"UpdatedAt":"2025-12-31T23:59:59.987654321Z","NextUpdate":"2026-01-01T06:00:00Z"}'
         cat > "$helpers/unshare" <<'STUB'
 #!/bin/sh
 set -eu
@@ -155,6 +166,12 @@ printf 'Traceback PRIVATE_FIXTURE\n' >&2
 printf 'PRIVATE_FIXTURE\n'
 scenario=$(cat "$PYTHON_SECURITY_TOOL_DIR/scenario")
 if [ "$scenario" = "$step" ]; then exit 73; fi
+if [ "$step" = audit ]; then
+    case "$scenario" in
+        replace-db) printf 'other\n' > "$OFFLINE_CACHE_DIR/db/trivy.db" ;;
+        replace-json) printf ' \n' >> "$OFFLINE_CACHE_DIR/db/metadata.json" ;;
+    esac
+fi
 if [ "$step" = audit ] && [ "$scenario" = moved ]; then
     git -C "$PYTHON_SECURITY_TOOL_DIR/../checkout" update-ref HEAD "$(cat "$PYTHON_SECURITY_TOOL_DIR/other")"
 fi
@@ -166,7 +183,10 @@ STUB
 
         runner_cases='runner runner-denied runner-same'
         if [ "$(id -u)" = 0 ] || [ "$(id -g)" = 0 ]; then runner_cases=runner-root; fi
-        for scenario in success pinned $runner_cases unpinned extra wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments symlink; do
+        for scenario in success pinned $runner_cases unpinned extra wrong shortened missing malformed moved lint tests audit denied unchanged noop database tool arguments \
+            expired future absent bad-date bad-json wrong-schema multiple clock-error expires replace-db replace-json symlink; do
+            printf '%s\n' "$current" > "$metadata"
+            printf 'fixture\n' > "$cache/db/trivy.db"
             printf '%s\n' "$scenario" > "$helpers/scenario"
             : > "$helpers/events"
             set -- --offline-ci
@@ -179,6 +199,13 @@ STUB
                 shortened) set -- --offline-ci --expect-commit "$(printf '%.10s' "$head")" ;;
                 missing) set -- --offline-ci --expect-commit ;;
                 malformed) set -- --offline-ci --expect-commit "HEAD^{commit}" ;;
+                expired) sed -i 's/06:00:00/00:00:00/' "$metadata" ;;
+                future) sed -i 's/2025-12-31T23:59:59/2026-01-01T00:01:00/' "$metadata" ;;
+                absent) printf '{}\n' > "$metadata" ;;
+                bad-date) sed -i 's/2025-12-31/2025-02-31/' "$metadata" ;;
+                bad-json) printf 'PRIVATE_FIXTURE\n' > "$metadata" ;;
+                wrong-schema) sed -i 's/"Version":2/"Version":1/' "$metadata" ;;
+                multiple) printf '%s\n' "$current" >> "$metadata" ;;
                 database) mv "$cache/db/trivy.db" "$cache/hidden" ;;
                 tool) chmod -x "$helpers/trivy" ;;
                 arguments) set -- --offline-ci unwanted ;;
@@ -200,6 +227,9 @@ STUB
             if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$fixture/output"; then exit 1; fi
             test "$(wc -l < "$fixture/output")" -eq 1
             case "$scenario" in
+                expired|future|absent|bad-date|bad-json|wrong-schema|multiple|clock-error|expires|replace-db|replace-json)
+                    test "$status" = 2
+                    grep -q 'Trivy' "$fixture/output" ;;
                 runner-denied) test "$status" = 74 ;;
                 runner-same|runner-root|unpinned|extra) test "$status" = 2 ;;
                 success|pinned|runner) test "$status" = 0; grep -q "$head" "$fixture/output" ;;
@@ -214,7 +244,7 @@ STUB
                 *) test "$status" != 0 ;;
             esac
             case "$scenario" in
-                success|pinned|runner|moved|audit) expected='lint tests audit' ;;
+                success|pinned|runner|moved|audit|expires|replace-db|replace-json) expected='lint tests audit' ;;
                 tests) expected='lint tests' ;;
                 lint) expected=lint ;;
                 *) expected='' ;;
