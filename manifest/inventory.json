@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 191,
-  "total_bytes": 1091329,
+  "file_count": 192,
+  "total_bytes": 1091986,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -2013,8 +2013,8 @@
     },
     {
       "path": "docs/python-security.md",
-      "sha256": "390b496e2273d3a3a1f499f41f4591573fece7db103d70dfa49df0200c1a2fe9",
-      "bytes": 11280,
+      "sha256": "d9908b8359de0a2fdb84a1e68eebd27e05ac3d878caf4c8e541eb23284b40588",
+      "bytes": 11394,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/python-security.md",
@@ -2057,8 +2057,8 @@
     },
     {
       "path": "scripts/check-candidate.sh",
-      "sha256": "02b736f05f10c382c87037a2515b2bc826ef1295e4dee71946252a56285b89c5",
-      "bytes": 7495,
+      "sha256": "193747adb3dc329ab094c95398046b9f2881bacba8f120192badc1c9365186f2",
+      "bytes": 6547,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/check-candidate.sh",
@@ -2101,11 +2101,22 @@
     },
     {
       "path": "scripts/check-python-security.sh",
-      "sha256": "72fbf215e3b61c42791686cbf494c4e08be363fdf219d7be7f81629ce1fc2b55",
-      "bytes": 8932,
+      "sha256": "9732dd1cb510c8eaeaf20dfbb40ab1675265fb3b17e5d748b6e66d3c4a162a83",
+      "bytes": 8514,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/check-python-security.sh",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
+      "path": "scripts/export-candidate.sh",
+      "sha256": "aa54e56a2ca820c51957536250559c335a802e1a4664f4e9b6fb7cd4674489b4",
+      "bytes": 1909,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "scripts/export-candidate.sh",
       "source_commit": "worktree",
       "license": "MIT",
       "secret_safety": "no-secrets"

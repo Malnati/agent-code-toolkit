@@ -79,6 +79,7 @@ if [ "$(uname -s)" = Linux ]; then
         cache="$fixture/cache"
         gate="$clone/scripts/check-python-security.sh"
         mkdir -p "$helpers" "$venv" "$cache/db" "$clone/scripts" "$package/tests"
+        cp "$root/scripts/export-candidate.sh" "$clone/scripts/"
         # Replace only the absolute launcher in the private copy. Never run sudo in fixtures.
         sed -e 's@/usr/bin/sudo@"$PYTHON_SECURITY_TOOL_DIR/mock-sudo"@g' \
             -e 's@/usr/bin/date@"$PYTHON_SECURITY_TOOL_DIR/mock-clock"@g' \
@@ -133,6 +134,8 @@ STUB
         other=$(git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org \
             commit-tree "$before" -p "$head" -m concurrent)
         printf '%s\n' "$other" > "$helpers/other"
+        git -C "$clone" replace "$(git -C "$clone" rev-parse "$head:input.txt")" \
+            "$(git -C "$clone" rev-parse "$other:input.txt")"
         metadata="$cache/db/metadata.json"
         current='{"Version":2,"UpdatedAt":"2025-12-31T23:59:59.987654321Z","NextUpdate":"2026-01-01T06:00:00Z"}'
         cat > "$helpers/unshare" <<'STUB'
