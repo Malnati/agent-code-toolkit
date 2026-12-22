@@ -4,9 +4,101 @@ set -eu
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 for candidate in "$SCRIPT_DIR/../lib/agent-code-toolkit" "$SCRIPT_DIR/../packages"; do
     if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
-        exec python3 -B "$candidate/mantis-guard/scripts/mantis_init_repo.py" "$@"
+        break
     fi
 done
+if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
+    # Reuse the packaged Python hook verbatim. This mode never calls the
+    # scaffold generator, writes tracked files or switches core.hooksPath.
+    if [ "${1-}" = --local-pre-push ]; then
+        case "${2-}:$#" in
+            plan:3|install:3|status:3|remove:3) ;;
+            *) printf '%s\n' '[ERRO] Operação inválida. Próximo passo: use mantis-init --local-pre-push plan|install|status|remove DIRETÓRIO.' >&2
+               exit 2 ;;
+        esac
+        if [ -z "$3" ] || [ -n "${GIT_DIR-}${GIT_COMMON_DIR-}${GIT_WORK_TREE-}" ]; then
+            printf '%s\n' '[ERRO] Alvo Git ambíguo. Próximo passo: informe um diretório e confira as variáveis de localização do Git.' >&2
+            exit 2
+        fi
+        action=$2
+        template="$candidate/mantis-guard/templates/common/.githooks/pre-push"
+        if [ ! -f "$template" ] || [ -L "$template" ]; then
+            printf '%s\n' '[ERRO] Modelo do pre-push ausente ou indireto. Próximo passo: confira a instalação do toolkit.' >&2
+            exit 1
+        fi
+
+        # A shared Git directory would extend this opt-in to other worktrees.
+        root=$(git -C "$3" rev-parse --show-toplevel 2>/dev/null) || root=''
+        if [ -z "$root" ] || [ ! -d "$root/.git" ] || [ -L "$root/.git" ]; then
+            printf '%s\n' '[ERRO] Checkout ausente, bare ou indireto. Próximo passo: selecione um clone Git independente.' >&2
+            exit 1
+        fi
+        git_dir=$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null) || git_dir=''
+        trees=$(git -C "$root" worktree list --porcelain 2>/dev/null) || trees=''
+        hooks="$root/.git/hooks"
+        effective=$(git -C "$root" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || effective=''
+        config_status=0
+        git -C "$root" config --get core.hooksPath >/dev/null 2>&1 || config_status=$?
+        if [ "$git_dir" != "$root/.git" ] || [ "$config_status" != 1 ] ||
+            [ "$effective" != "$hooks" ] || [ -L "$hooks" ] ||
+            { [ -e "$hooks" ] && [ ! -d "$hooks" ]; } ||
+            [ "$(printf '%s\n' "$trees" | grep -c '^worktree ')" != 1 ]; then
+            printf '%s\n' '[ERRO] Diretório de hooks compartilhado, personalizado ou inválido. Próximo passo: confira as worktrees e o core.hooksPath efetivo.' >&2
+            exit 1
+        fi
+
+        hook="$hooks/pre-push"
+        record="$hooks/.agent-code-toolkit-pre-push"
+        if [ -e "$hook" ] || [ -L "$hook" ] || [ -e "$record" ] || [ -L "$record" ]; then
+            # The second hard link identifies our installation even if an
+            # unrelated hook happens to have exactly the same contents.
+            if [ -L "$hook" ] || [ -L "$record" ] || [ ! -f "$hook" ] ||
+                [ ! -f "$record" ] || [ ! -x "$hook" ] ||
+                ! test "$hook" -ef "$record" || ! cmp -s "$template" "$hook"; then
+                printf '%s\n' '[ERRO] Pre-push local divergente ou sem registro. Próximo passo: preserve o hook e revise a integração manualmente.' >&2
+                exit 1
+            fi
+            if [ "$action" != remove ]; then
+                printf '%s\n' '[LOG] Pre-push local íntegro. Próximo passo: valide as dependências com code-check . antes do envio.'
+                exit 0
+            fi
+            if rm "$hook" "$record" 2>/dev/null; then
+                printf '%s\n' '[LOG] Pre-push local removido. Próximo passo: confira as verificações exigidas para o próximo envio.'
+                exit 0
+            fi
+            printf '%s\n' '[ERRO] Remoção incompleta. Próximo passo: confira as permissões e os dois arquivos em .git/hooks.' >&2
+            exit 1
+        fi
+
+        case "$action" in
+            plan) printf '%s\n' '[LOG] Plano sem escrita para .git/hooks/pre-push. Próximo passo: revise o modelo Python e use install no clone confiável.'
+                  exit 0 ;;
+            status) printf '%s\n' '[AVISO] Pre-push local ausente. Próximo passo: simule a instalação com plan.' >&2
+                    exit 1 ;;
+            remove) printf '%s\n' '[LOG] Pre-push já ausente. Próximo passo: nenhuma ação necessária.'
+                    exit 0 ;;
+        esac
+
+        # Publish only a complete executable, without overwriting an existing file.
+        if (
+            umask 077
+            mkdir -p "$hooks" || exit 1
+            stage=$(mktemp "$hooks/.pre-push.XXXXXXXX") || exit 1
+            trap 'rm -f "$stage"' EXIT
+            cat "$template" > "$stage" && chmod 700 "$stage" && ln "$stage" "$record" || exit 1
+            if ! ln "$record" "$hook"; then
+                rm -f "$record"
+                exit 1
+            fi
+        ) 2>/dev/null; then
+            printf '%s\n' '[LOG] Pre-push Python instalado neste clone. Próximo passo: confira status e execute code-check .'
+            exit 0
+        fi
+        printf '%s\n' '[ERRO] Falha ao instalar o pre-push. Próximo passo: confira conflitos, permissões e suporte a hard links em .git/hooks.' >&2
+        exit 1
+    fi
+    exec python3 -B "$candidate/mantis-guard/scripts/mantis_init_repo.py" "$@"
+fi
 echo "ERRO: pacote mantis-guard nao encontrado a partir de $SCRIPT_DIR." >&2
 echo "Proximo passo: reinstale o toolkit com install/install.sh install --profile minimal." >&2
 exit 1

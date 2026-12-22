@@ -2,8 +2,8 @@
   "schema_version": 1,
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
-  "file_count": 185,
-  "total_bytes": 1005562,
+  "file_count": 186,
+  "total_bytes": 1043627,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1606,8 +1606,8 @@
     },
     {
       "path": "bin/mantis-init",
-      "sha256": "1de6d5d1902c9011f09429da330661fccf7d6f658e2c8dcf460fc1c7ef31dd40",
-      "bytes": 581,
+      "sha256": "569d1fed9ad1418b6b5492e39b77e8d6981220da09c5688ef46c9e1337c268af",
+      "bytes": 5682,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "bin/mantis-init",
@@ -1793,8 +1793,8 @@
     },
     {
       "path": "install/lib/codex-vps.sh",
-      "sha256": "ab3a88b255ab76e6dd6b48bf8333524e2f8640dc2a0ce33ef647f2a34ed85faa",
-      "bytes": 13944,
+      "sha256": "7e025ac9b0b1fda3714ceb7ac82af7f2233e6ec9effe69b1f17b5f7e6b6a508d",
+      "bytes": 17882,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-vps.sh",
@@ -1947,8 +1947,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "98f7395ee9cc6986bc7307983728ae5c9203339884cd3e94f95b48750763092f",
-      "bytes": 19725,
+      "sha256": "ad13241bcd015e9ed2cf11fca01281cf5f015001246827425bb524b3dad020b0",
+      "bytes": 23558,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -2090,8 +2090,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "5187092ca435f050158439319f39ebc40209288abde535c0b3f7e056226054f3",
-      "bytes": 7264,
+      "sha256": "1661595311d8a9cfa206b108d124c5f20e684103431e78e3681c0e05e1b1b151",
+      "bytes": 7617,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "README.md",

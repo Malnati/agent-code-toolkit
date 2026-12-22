@@ -148,7 +148,86 @@ estiver incompleta, o diagnóstico retorna erro sem imprimir o conteúdo do
 arquivo. Confira o perfil escolhido e as instruções locais antes de simular o
 upgrade. O diagnóstico não reescreve a política.
 
+### Upgrade da conta sem APT
+
+Em Ubuntu já provisionado, o próprio usuário não root pode atualizar uma
+instalação existente com `--user-only`. Execute no checkout confiável da
+revisão aprovada. A opção pertence somente ao comando `upgrade` com
+`codex-vps-development`, sem `--repo`. Omita `--prefix` para o caminho padrão.
+Use os mesmos argumentos na simulação e na aplicação.
+
+```sh
+sh install/install.sh upgrade --deployment codex-vps-development \
+  --target-user "$(id -un)" --user-only --dry-run
+```
+
+Confira os destinos do plano e substitua `SHA_DO_PLANO` pelo valor aprovado.
+
+```sh
+sh install/install.sh upgrade --deployment codex-vps-development \
+  --target-user "$(id -un)" --user-only --yes --approve-deps SHA_DO_PLANO
+"$HOME/.local/agent-code-toolkit/bin/toolkit-doctor"
+```
+
+O instalador verifica a conta, o prefixo anterior, pacotes do Ubuntu,
+util-linux e a versão do Python antes de chamar a etapa de usuário em
+ambiente limpo. O plano identifica as dependências MCP. Essa modalidade pode
+baixar runtimes e dependências do usuário. Não chama APT nem runuser.
+Se faltar pacote do sistema, peça o provisionamento ao administrador e
+repita a simulação. Uma atualização concorrente falha sem aguardar.
+
+O upgrade mantém os hooks restritos. Execute em terminal autorizado como
+a conta alvo. Confira o diagnóstico e abra nova sessão para validar a
+política. O comando não autoriza edição fora do checkout nem libera novos
+comandos no shell do Codex.
+
 ## Pre-push do projeto
+
+### Instalação local isolada por clone
+
+Em um clone confiável com Git 2.31 ou superior, Python 3.12+ e o toolkit no
+PATH, use o modo local para instalar somente a cópia do pre-push Python
+distribuída pelo toolkit. Revise as regras do projeto e o executável
+`code-check` com suas dependências antes de ativar. A partir do checkout
+do toolkit, use `bin/mantis-init` em lugar de `mantis-init`.
+
+```sh
+mantis-init --local-pre-push plan /caminho/do/clone
+mantis-init --local-pre-push install /caminho/do/clone
+mantis-init --local-pre-push status /caminho/do/clone
+```
+
+O último argumento pode ser um subdiretório do clone. O plano não grava
+arquivos. A instalação é explícita em cada clone e pode ser repetida.
+O comando preserva a configuração Git e os arquivos versionados. Ele não
+executa a geração de templates, não cria workflows e não migra nem desativa
+os que já existirem. A adesão convencional por `--repo` continua separada.
+
+O destino é `.git/hooks/pre-push`. Um segundo link físico para o mesmo
+arquivo em `.git/hooks/.agent-code-toolkit-pre-push` identifica a instalação.
+O status exige que ambos sejam arquivos regulares, executáveis, com a mesma
+identidade e conteúdo igual ao modelo distribuído. O modo local recusa
+hooks sem registro, links simbólicos, diretório Git indireto, repositório
+bare, worktrees compartilhadas, variáveis que redirecionam o repositório
+e qualquer configuração de `core.hooksPath`. Preserve configurações e hooks
+personalizados. Nesses casos, revise manualmente a integração.
+
+Para desfazer uma instalação íntegra, execute
+
+```sh
+mantis-init --local-pre-push remove /caminho/do/clone
+```
+
+A remoção pode ser repetida. Remova a cópia com a versão que a instalou
+antes de substituir o modelo por outra versão. Se o conteúdo divergir,
+preserve ambos os arquivos e investigue a alteração antes de prosseguir.
+
+O hook chama `code-check .` no diretório de trabalho e propaga a falha ao
+Git. Regras ausentes podem deixar etapas sem cobertura. Confirme a política
+do projeto e execute `code-check .` na raiz antes do primeiro push. O hook
+não certifica o SHA enviado, não se aplica a alterações pela API e não
+substitui as validações integrais de merge. Use um ambiente sem segredos
+para os hooks e limite credenciais ao helper de autenticação.
 
 ### Preparação pelo mantenedor
 

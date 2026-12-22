@@ -74,6 +74,11 @@ code-check .
 
 ## Clonar um projeto com pre-push
 
+Para um clone confiável independente, `mantis-init --local-pre-push plan .`
+simula a instalação do pre-push Python sem gerar workflows nem alterar
+o Git global. Veja [instalação, diagnóstico e remoção por clone](docs/install.md#instalação-local-isolada-por-clone).
+O modo local mantém os workflows existentes e valida a árvore de trabalho.
+
 O `mantis-init` cria `.githooks/pre-push` nos templates `python` e `typescript`.
 Depois que o projeto versionar o executável, use o comando abaixo **somente
 para repositórios confiáveis**. Ele ativa todos os hooks de `.githooks`
