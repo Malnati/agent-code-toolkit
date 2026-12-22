@@ -7,7 +7,7 @@ if [ "$#" = 0 ]; then
     case "$rc" in
         0) printf '%s\n' '[LOG] commit-msg validado. Próximo passo: confira a instalação no clone autorizado.' ;;
         71) printf '%s\n' '[ERRO] Git aceitou mensagem proibida. Próximo passo: confira a etapa commit-msg e o scanner offline.' >&2 ;;
-        *) printf '%s\n' '[ERRO] Falha no teste commit-msg. Próximo passo: confira as dependências, a proteção da mensagem e o retorno do hook.' >&2 ;;
+        *) printf '[ERRO] Falha no teste commit-msg (%s). Próximo passo: confira a etapa correspondente em tests/test-commit-msg.sh.\n' "$rc" >&2 ;;
     esac
     exit "$rc"
 fi
@@ -33,20 +33,24 @@ if [ -f "$root/$gate" ]; then cp "$root/$gate" "$gate"; fi
 key=$(printf '%s%s%s' '-----BEGIN ' 'PRIVATE KEY' '-----')
 if [ "${TOOLKIT_GIT_INTEGRATION:-0}" = 1 ]; then
     ln -s "$(command -v detect-secrets-hook)" "$scanner"
-    pre-commit validate-config
-    pre-commit install --hook-type commit-msg
-    git commit -qm 'Corrige a validação local' -m 'Preserva acentuação e múltiplas linhas.'
+    pre-commit validate-config || exit 60
+    pre-commit install --hook-type commit-msg || exit 61
+    printf 'Corrige a validação local\n' > .git/COMMIT_EDITMSG
+    sh "$gate" .git/COMMIT_EDITMSG || exit $((30 + $?))
+    git commit -qm 'Corrige a validação local' -m 'Preserva acentuação e múltiplas linhas.' || exit 62
     tip=$(git rev-parse HEAD)
+    index=0
     for invalid in "$key" "$key # pragma: allowlist secret" '   '; do
+        index=$((index + 1))
         if git commit --allow-empty --allow-empty-message -qm "$invalid" >"$work/log" 2>&1; then
-            exit 71
+            exit $((70 + index))
         fi
-        grep -q 'Próximo passo:' "$work/log"
-        if grep -Fq -- "$key" "$work/log"; then exit 72; fi
+        grep -q 'Próximo passo:' "$work/log" || exit $((75 + index))
+        if grep -Fq -- "$key" "$work/log"; then exit 79; fi
         [ "$(git rev-parse HEAD)" = "$tip" ]
     done
-    pre-commit uninstall --hook-type commit-msg
-    test ! -e .git/hooks/commit-msg
+    pre-commit uninstall --hook-type commit-msg || exit 63
+    test ! -e .git/hooks/commit-msg || exit 64
     rm "$scanner"
 fi
 
@@ -65,7 +69,9 @@ if grep -q 'finding' "$4"; then exit 1; fi
 STUB
 chmod 755 "$scanner"
 message=.git/COMMIT_EDITMSG
+index=80
 for scenario in valid multiline missing blank invalid-byte nul extra absent foreign link finding scanner-error scanner-missing; do
+    index=$((index + 1))
     rm -f "$message"
     printf 'PRIVATE_FIXTURE\n' > "$message"
     set -- "$message"
@@ -89,9 +95,9 @@ for scenario in valid multiline missing blank invalid-byte nul extra absent fore
     rc=0
     GH_TOKEN=synthetic GITHUB_TOKEN=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic ANEETY_FRAMEY_PAT=synthetic \
         PYTHONPATH=synthetic sh "$gate" "$@" > "$work/log" 2>&1 || rc=$?
-    [ "$rc" = "$expected" ]
-    [ "$(wc -l < "$work/log")" -eq 1 ]
-    grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/log"
-    if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$work/log"; then exit 72; fi
+    [ "$rc" = "$expected" ] || exit "$index"
+    [ "$(wc -l < "$work/log")" -eq 1 ] || exit 95
+    grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/log" || exit 96
+    if grep -Eq 'PRIVATE_FIXTURE|synthetic|Traceback' "$work/log"; then exit 79; fi
     if [ -f "$message" ]; then cmp -s "$work/original" "$message"; fi
 done

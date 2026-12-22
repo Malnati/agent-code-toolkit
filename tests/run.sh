@@ -27,7 +27,7 @@ report_step() {
     if "$@" >/dev/null 2>&1; then
         passed=$((passed + 1))
     else
-        failed="$failed $name"
+        failed="$failed $name($?)"
     fi
 }
 
