@@ -30,6 +30,13 @@ repos:
         stages: [manual]
         pass_filenames: false
         always_run: true
+      - id: toolkit-suite
+        name: ShellCheck e suíte da revisão
+        language: system
+        entry: sh scripts/check-candidate.sh --suite
+        stages: [manual]
+        pass_filenames: false
+        always_run: true
       - id: toolkit-packages
         name: Pacotes da revisão
         language: system

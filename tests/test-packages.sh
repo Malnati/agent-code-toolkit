@@ -91,7 +91,10 @@ echo "$stage" >> "$tools/events"
 echo 'PRIVATE_FIXTURE'
 echo 'Traceback PRIVATE_FIXTURE' >&2
 scenario=$(cat "$tools/scenario")
-if [ "$stage" = "$scenario" ]; then exit 67; fi
+if [ "$stage" = "$scenario" ]; then
+    echo '[ERRO] Grupos de teste com falha: pacotes(73) PrivateToken(7). Próximo passo: confira as fixtures.' >&2
+    exit 67
+fi
 if [ "$stage" = suite ]; then
     case "$scenario" in
         empty) exit 0 ;;
@@ -170,9 +173,10 @@ STUB
                 different|absent|short) [ "$rc" = 2 ] && [ -z "$events" ] || exit 82 ;;
                 *) [ "$rc" = 67 ] && [ "$events" = "${sequence%%"$scenario"*}$scenario" ] || exit 83 ;;
             esac
+            if [ "$scenario" = suite ]; then grep -Fq 'pacotes(73)' "$work/log"; fi
             test "$(wc -l < "$work/log")" -eq 1
             grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$work/log"
-            if grep -Eq 'Traceback|PRIVATE_FIXTURE|synthetic' "$work/log"; then exit 85; fi
+            if grep -Eq 'Traceback|PRIVATE_FIXTURE|synthetic|PrivateToken' "$work/log"; then exit 85; fi
             test "$(git write-tree)" = "$before"
             test "$(cat packages/similarity-typescript/source)" = local
         done

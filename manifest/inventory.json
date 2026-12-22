@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 191,
-  "total_bytes": 1088075,
+  "total_bytes": 1091329,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1947,8 +1947,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "52d9a240b60ab8e696728aa725d59615bf81dbfc8f03568a5c13b62231b93024",
-      "bytes": 31387,
+      "sha256": "a67823e150b19fdae9d78aa5086d84f7abf56a574fab79be3e51977387195a98",
+      "bytes": 32142,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",
@@ -2057,8 +2057,8 @@
     },
     {
       "path": "scripts/check-candidate.sh",
-      "sha256": "fcc8eeb92d44d6155dad115db1c2b47932bc5228161d548990194b972eef197c",
-      "bytes": 5226,
+      "sha256": "02b736f05f10c382c87037a2515b2bc826ef1295e4dee71946252a56285b89c5",
+      "bytes": 7495,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "scripts/check-candidate.sh",
@@ -2167,8 +2167,8 @@
     },
     {
       "path": ".pre-commit-config.yaml",
-      "sha256": "1687f592e1a7a63de5dc958cea21aeab2ab9924fc3e1fa21cdabd315ff3795bc",
-      "bytes": 1519,
+      "sha256": "e02366d0485c23ac65df17c9cdce0122703081bf5373158089c87e3904d6adb1",
+      "bytes": 1749,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": ".pre-commit-config.yaml",
