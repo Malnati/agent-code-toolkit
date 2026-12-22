@@ -148,7 +148,7 @@ STUB
         for name in shellcheck ast-grep trivy; do cp "$helpers/step" "$helpers/$name"; done
         for name in python mcp-python-security; do cp "$helpers/step" "$venv/$name"; done
 
-        for scenario in success lint tests audit denied unchanged noop database tool arguments; do
+        for scenario in success lint tests audit denied unchanged noop database tool arguments symlink; do
             printf '%s\n' "$scenario" > "$helpers/scenario"
             : > "$helpers/events"
             set -- --offline-ci
@@ -156,6 +156,11 @@ STUB
                 database) mv "$cache/db/trivy.db" "$cache/hidden" ;;
                 tool) chmod -x "$helpers/trivy" ;;
                 arguments) set -- --offline-ci unwanted ;;
+                symlink)
+                    ln -s input.txt "$clone/indirect"
+                    git -C "$clone" add -- indirect
+                    git -C "$clone" -c user.name=Fixture -c user.email=fixture@example.org commit -qm link --only -- indirect
+                    before=$(git -C "$clone" write-tree) ;;
             esac
             status=0
             PATH="$helpers:$PATH" GH_TOKEN=synthetic GITHUB_TOKEN=synthetic PYTHONSTARTUP=synthetic \
@@ -183,6 +188,20 @@ STUB
             test "$(paste -sd ' ' "$helpers/events")" = "$expected"
             test "$(git -C "$clone" write-tree)" = "$before"
             test "$(cat "$clone/input.txt")" = local
+        done
+
+        # No-argument pre-commit callers keep the scanner's JSON and exit status.
+        cat > "$venv/mcp-python-security" <<'STUB'
+#!/bin/sh
+[ "$ALLOWED_WORKSPACE_DIR" = "$EXPECTED" ] && [ "$*" = '--check . --severity HIGH' ] || exit 89
+printf '{"result":%s}\n' "$CODE"
+exit "$CODE"
+STUB
+        for code in 0 1 2; do
+            status=0
+            CODE="$code" EXPECTED="$(CDPATH='' cd "$clone" && pwd -P)" sh "$gate" > "$fixture/output" || status=$?
+            test "$status" = "$code"
+            test "$(cat "$fixture/output")" = "{\"result\":$code}"
         done
     )
 fi
