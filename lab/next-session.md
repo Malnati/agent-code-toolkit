@@ -13,14 +13,10 @@ publicada no GitHub.
 Repositório:
 https://github.com/Malnati/agent-code-toolkit
 
-Branch de desenvolvimento:
-feat/cloud-compose-lab
-
-Último commit conhecido:
-b680ff5aef70df3c94d6b0e2fb40a6d17c70fc49
-
-Não faça merge na main. Continue o desenvolvimento nessa branch,
-preservando as alterações existentes.
+A implementação inicial foi publicada na PR #39, na branch
+`feat/cloud-compose-lab`. O commit original `b680ff5` é uma referência
+histórica. Após squash merge, use a versão integrada na main como base.
+Não faça merge na main nesta nova sessão sem solicitação explícita.
 
 ## 2. Validação inicial do ambiente Cloud
 
@@ -116,16 +112,10 @@ Localize o checkout do agent-code-toolkit.
 
 Inspecione o estado Git antes de realizar checkout.
 
-Recupere a branch remota:
-
-feat/cloud-compose-lab
-
-Confirme que o commit abaixo está presente em seu histórico:
-
-b680ff5aef70df3c94d6b0e2fb40a6d17c70fc49
-
-Utilize a versão mais recente disponível nessa branch, preservando
-eventuais alterações posteriores.
+Consulte a PR #39. Se já estiver integrada, atualize as referências do
+origin e crie uma branch de desenvolvimento a partir da main remota atual.
+Se ainda estiver aberta, continue na branch feat/cloud-compose-lab.
+Preserve alterações locais e confira a presença dos arquivos do laboratório.
 
 Não faça reset destrutivo, force push, merge ou rebase automático.
 
@@ -584,9 +574,9 @@ Não enfraqueça controles de segurança para obter resultados positivos.
 
 ## 11. Controle de versão
 
-Trabalhe exclusivamente na branch:
-
-feat/cloud-compose-lab
+Para qualquer alteração versionável, faça commit seletivo, push e abra
+uma PR para main ou atualize a PR existente da branch, sem solicitar
+aprovação prévia. Registre as verificações conforme o AGENTS.md.
 
 Não realize:
 
@@ -601,16 +591,14 @@ Não realize:
 Ao final, apresente as alterações realizadas, os testes executados,
 os resultados e os impedimentos remanescentes.
 
-Aguarde minha autorização antes de realizar novos commits ou pushes.
-
 ## 12. Ordem de execução
 
 Comece pelas seguintes atividades:
 
 1. Validar a disponibilidade e o funcionamento do REPO_ACT_PAT.
 2. Conferir a configuração publicada do ambiente Cloud.
-3. Recuperar a branch feat/cloud-compose-lab.
-4. Confirmar a presença do commit b680ff5.
+3. Consultar a PR #39 e preparar a branch conforme a seção 3.
+4. Confirmar a presença da implementação do laboratório.
 5. Inspecionar a implementação existente.
 6. Reproduzir os testes da sessão anterior.
 7. Investigar a autenticação suportada do Codex.
