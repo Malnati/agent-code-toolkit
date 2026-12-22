@@ -51,9 +51,12 @@ config="$prefix/share/agent-code-toolkit/state/workspace-root"
 [ -f "$fresh_home/.codex/config.toml" ]
 
 rules="$fresh_home/.codex/AGENTS.md"
+profile="$prefix/share/agent-code-toolkit/state/codex-deployment"
+[ "$(cat "$profile")" = codex-vps ]
 if grep -F 'Draft Pull Request' "$rules"; then exit 1; fi
 deployment=codex-vps-development
 apply "$work/current" upgrade "$fresh"
+[ "$(cat "$profile")" = "$deployment" ]
 grep -F 'Draft Pull Request' "$rules"
 grep -F 'Codex Web' "$rules"
 [ "$(cat "$config")" = "$workspaces" ]
@@ -90,6 +93,7 @@ as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/doctor"
 grep -F 'Hooks restritos PreToolUse, PostToolUse e Stop ativos.' "$work/doctor"
 grep -F 'MCP ast-grep pronto.' "$work/doctor"
 grep -F 'MCP serena pronto.' "$work/doctor"
+grep -F 'Política verificada para codex-vps-development.' "$work/doctor"
 
 hook() {
     jq -nc --arg cwd "$fresh_home" --arg cmd "$1" \
@@ -117,3 +121,12 @@ as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$de
     --target-user "$fresh" --repo "$checkout" --yes
 cmp "$work/current/install/ci/workflows/agent-code-toolkit-v0.1.1.yml" "$installed_workflow"
 grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-custom.yml"
+[ "$(cat "$profile")" = "$deployment" ]
+
+# Exercise the installed diagnostic with a damaged policy on this disposable VM.
+as_user "$fresh" sed -i 's/Codex Web/PRIVATE_FIXTURE/' "$rules"
+status=0
+as_user "$fresh" env PATH="$prefix/bin:/usr/bin:/bin" "$doctor" >"$work/drift" 2>&1 || status=$?
+[ "$status" = 1 ]
+grep -F 'Política de deployment inválida' "$work/drift"
+if grep -q 'PRIVATE_FIXTURE' "$work/drift"; then exit 1; fi

@@ -121,38 +121,32 @@ chave incompatível interrompem a instalação antes de escrever. Revise
 O `toolkit-doctor` verifica o registro, a resposta de cada MCP (`ast-grep` e
 `serena`), as políticas globais e a confiança dos hooks gerenciados no Codex.
 
-### Upgrade da conta sem APT
+### Confirmar o deployment instalado
 
-Em Ubuntu já provisionado, o próprio usuário não root pode atualizar uma
-instalação existente com `--user-only`. Execute no checkout confiável da
-revisão aprovada. A opção pertence somente ao comando `upgrade` com
-`codex-vps-development`, sem `--repo`. Omita `--prefix` para o caminho padrão.
-Use os mesmos argumentos na simulação e na aplicação.
+Ao concluir `install` ou `upgrade` da VPS, o instalador confere a política
+ativa e grava o nome do deployment em
+`<prefixo>/share/agent-code-toolkit/state/codex-deployment`. Simulações e
+operações com `--repo` preservam esse registro.
+
+Execute `<prefixo>/bin/toolkit-doctor` sem argumentos. Para o perfil de
+desenvolvimento, procure a mensagem `Política verificada para codex-vps-development.`
+e confira o resultado final dos hooks e dos MCPs. O diagnóstico compara a
+seção de desenvolvimento em `AGENTS.md` com o texto distribuído. Em instalações
+antigas sem registro, identifica o perfil pelo bloco gerenciado. Instruções
+pessoais fora desse bloco não selecionam o deployment.
+
+Para exigir um perfil específico, inclusive ao verificar uma instalação antiga,
+execute como a conta-alvo com o prefixo da instalação.
 
 ```sh
-sh install/install.sh upgrade --deployment codex-vps-development \
-  --target-user "$(id -un)" --user-only --dry-run
+sh install/install.sh doctor --deployment codex-vps-development \
+  --target-user "$(id -un)" --prefix "$HOME/.local/agent-code-toolkit"
 ```
 
-Confira os destinos do plano e substitua `SHA_DO_PLANO` pelo valor aprovado.
-
-```sh
-sh install/install.sh upgrade --deployment codex-vps-development \
-  --target-user "$(id -un)" --user-only --yes --approve-deps SHA_DO_PLANO
-"$HOME/.local/agent-code-toolkit/bin/toolkit-doctor"
-```
-
-O instalador verifica a conta, o prefixo anterior, pacotes do Ubuntu,
-util-linux e a versão do Python antes de chamar a etapa de usuário em
-ambiente limpo. O plano identifica as dependências MCP. Essa modalidade pode
-baixar runtimes e dependências do usuário. Não chama APT nem runuser.
-Se faltar pacote do sistema, peça o provisionamento ao administrador e
-repita a simulação. Uma atualização concorrente falha sem aguardar.
-
-O upgrade mantém os hooks restritos. Execute em terminal autorizado como
-a conta alvo. Confira o diagnóstico e abra nova sessão para validar a
-política. O comando não autoriza edição fora do checkout nem libera novos
-comandos no shell do Codex.
+Se o registro for inválido, o perfil divergir ou a política de desenvolvimento
+estiver incompleta, o diagnóstico retorna erro sem imprimir o conteúdo do
+arquivo. Confira o perfil escolhido e as instruções locais antes de simular o
+upgrade. O diagnóstico não reescreve a política.
 
 ## Pre-push do projeto
 

@@ -3,7 +3,7 @@
   "toolkit_version": "0.1.0",
   "generated_by": "scripts/build-inventory.py",
   "file_count": 185,
-  "total_bytes": 1030766,
+  "total_bytes": 1005562,
   "sources": [
     {
       "alias": "agent-code-toolkit",
@@ -1617,8 +1617,8 @@
     },
     {
       "path": "bin/toolkit-doctor",
-      "sha256": "31551c26621d6ba61ae0863a34afae7758d9b629e2ac96290cdf07cbde324937",
-      "bytes": 606,
+      "sha256": "aa9198cfbcb9bafd4ef66afaff364fbffb1580ce97c32ca9f6c520a89034f092",
+      "bytes": 718,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "bin/toolkit-doctor",
@@ -1759,6 +1759,17 @@
       "secret_safety": "no-secrets"
     },
     {
+      "path": "install/codex_deployment.py",
+      "sha256": "170b7329d95dd79b95433df8b9c9b2eff9e51ccb689828466ed5cb4699ee34f8",
+      "bytes": 3414,
+      "mode": "source",
+      "source": "agent-code-toolkit",
+      "source_path": "install/codex_deployment.py",
+      "source_commit": "worktree",
+      "license": "MIT",
+      "secret_safety": "no-secrets"
+    },
+    {
       "path": "install/install.sh",
       "sha256": "7de84eacb006e91e2ee71982b2618b2797f7c2e9a86764dd313c73b9017817a2",
       "bytes": 11296,
@@ -1782,8 +1793,8 @@
     },
     {
       "path": "install/lib/codex-vps.sh",
-      "sha256": "2d10bd42ddf0230b2825dfd93226b5d2ae69ce1bf5a6399ca1561cc3af8d8ace",
-      "bytes": 17651,
+      "sha256": "ab3a88b255ab76e6dd6b48bf8333524e2f8640dc2a0ce33ef647f2a34ed85faa",
+      "bytes": 13944,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "install/lib/codex-vps.sh",
@@ -1936,8 +1947,8 @@
     },
     {
       "path": "docs/install.md",
-      "sha256": "c81f482d681539e7b41004aacdc0367f41b0b856e975ed97ed182f773652686c",
-      "bytes": 19908,
+      "sha256": "98f7395ee9cc6986bc7307983728ae5c9203339884cd3e94f95b48750763092f",
+      "bytes": 19725,
       "mode": "source",
       "source": "agent-code-toolkit",
       "source_path": "docs/install.md",

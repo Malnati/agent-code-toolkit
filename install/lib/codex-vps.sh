@@ -91,6 +91,7 @@ deployment_doctor() {
         fi
     done
     python3 -B "$SCRIPT_DIR/verify.py" --prefix "$deployment_prefix" || result=1
+    /usr/bin/python3 -IB "$SCRIPT_DIR/codex_deployment.py" "$deployment_prefix" check "$CODEX_VPS_DEPLOYMENT" || result=1
     log "== Registro dos MCPs ast-grep e Serena =="
     deployment_mcp doctor --require-ready || result=1
     log "== Hooks, políticas e prontidão dos MCPs Codex =="
@@ -155,6 +156,7 @@ deployment_user() {
         (set -C; cat "$SCRIPT_DIR/assets/codex/.codex.ls-lint.yml" > "$codex_dir/.ls-lint.yml")
     fi
     deployment_workspace save
+    /usr/bin/python3 -IB "$SCRIPT_DIR/codex_deployment.py" "$deployment_prefix" save "$CODEX_VPS_DEPLOYMENT"
 }
 
 codex_vps() {
