@@ -52,8 +52,14 @@ for binary in "$server" "$venv/python" "$tools/ast-grep" "$tools/trivy"; do
         exit 2
     fi
 done
-if [ ! -s "$cache/db/trivy.db" ] || [ ! -s "$cache/db/metadata.json" ]; then
-    printf '%s\n' '[ERRO] Base local do Trivy incompleta. Próximo passo: provisione a base antes da validação offline.' >&2
+for file in "$cache/db/trivy.db" "$cache/db/metadata.json"; do
+    if [ ! -f "$file" ] || [ -L "$file" ] || [ ! -s "$file" ]; then
+        printf '%s\n' '[ERRO] Base local do Trivy incompleta. Próximo passo: provisione arquivos regulares antes da validação offline.' >&2
+        exit 2
+    fi
+done
+if [ ! -x /usr/bin/jq ]; then
+    printf '%s\n' '[ERRO] jq indisponível. Próximo passo: prepare jq no executor Ubuntu para conferir a validade da base Trivy.' >&2
     exit 2
 fi
 
@@ -83,6 +89,18 @@ if [ "$network" = runner ]; then
 else
     set -- "$@" "$isolate" --user --map-current-user --net
 fi
+# Accept the UTC format emitted by the database builder. Round-trip dates
+# because jq may normalize an impossible calendar day instead of rejecting it.
+dates='
+    if length != 1 or .[0].Version != 2 then error("schema") else .[0] end
+    | [.UpdatedAt, .NextUpdate]
+    | map(
+        select(type == "string")
+        | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z\\z"))
+        | sub("[.][0-9]+Z$"; "Z")
+        | . as $utc | fromdateiso8601 | select(todateiso8601 == $utc)
+    )
+    | select(length == 2) | @tsv'
 progress=$("$@" /bin/sh -eu -c '
         printf "net "
         test "$(id -u)" = "$5" && test "$(id -g)" = "$6" || exit 2
@@ -109,31 +127,46 @@ progress=$("$@" /bin/sh -eu -c '
         cd "$HOME/source"
         export ALLOWED_WORKSPACE_DIR="$PWD"
         export PYTHONPATH="$PWD/packages/mcp-python-security/src"
+        printf "database "
+        db=$OFFLINE_CACHE_DIR/db
+        metadata=$db/metadata.json
+        sha256sum -- "$db/trivy.db" "$metadata" > "$HOME/digests" || exit 2
+        /usr/bin/jq -ser "$7" "$metadata" > "$HOME/window" || exit 2
+        read -r updated expires < "$HOME/window" || exit 2
+        now=$(/usr/bin/date -u +%s) || exit 2
+        [ "$updated" -le "$now" ] && [ "$now" -lt "$expires" ] || exit 2
         printf "lint "
         "$2" -s sh -S warning scripts/setup-python-security-tools.sh scripts/check-python-security.sh >/dev/null
         printf "tests "
         "$3/python" -m pytest -q -p no:cacheprovider packages/mcp-python-security/tests >/dev/null
         printf "audit "
         "$3/mcp-python-security" --check . --severity HIGH >/dev/null
+        printf "recheck "
+        [ ! -L "$db/trivy.db" ] && [ ! -L "$metadata" ] || exit 2
+        sha256sum --check --status "$HOME/digests" || exit 2
+        end=$(/usr/bin/date -u +%s) || exit 2
+        [ "$now" -le "$end" ] && [ "$end" -lt "$expires" ] || exit 2
         printf "verify "
         final=$(git -C "$1" rev-parse --verify "HEAD^{commit}") || exit 2
         [ "$final" = "$commit" ] || exit 2
         printf "ok %s" "$commit"
-    ' sh "$root" "$lint" "$venv" "$expected" "$uid" "$gid" </dev/null 2>/dev/null) || status=$?
+    ' sh "$root" "$lint" "$venv" "$expected" "$uid" "$gid" "$dates" </dev/null 2>/dev/null) || status=$?
 
 case "$progress" in
-    "net head snapshot lint tests audit verify ok "*)
+    "net head snapshot database lint tests audit recheck verify ok "*)
         commit=${progress##* }
         if [ "$status" = 0 ] && printf '%s\n' "$commit" | grep -Eq '^([0-9a-f]{40}|[0-9a-f]{64})$'; then
             printf '[LOG] Segurança Python offline aprovada para %s. Próximo passo: registre o SHA e valide as demais etapas.\n' "$commit"
             exit 0
         fi
         advice='confira a revisão e o resultado do scanner' ;;
-    "net head snapshot lint tests audit verify ") advice='o HEAD mudou ou ficou indisponível. Confirme a revisão e repita a validação' ;;
+    "net head snapshot database lint tests audit recheck verify ") advice='o HEAD mudou ou ficou indisponível. Confirme a revisão e repita a validação' ;;
     "net head ") advice='compare o HEAD com o SHA esperado e execute no checkout correto' ;;
-    "net head snapshot lint tests audit ") advice='revise os achados HIGH/CRITICAL e o banco local com o scanner Python' ;;
-    "net head snapshot lint tests ") advice='execute os testes do MCP Python em ambiente isolado e corrija as falhas' ;;
-    "net head snapshot lint ") advice='execute ShellCheck nos dois scripts de segurança Python' ;;
+    "net head snapshot database lint tests audit recheck ") advice='a base Trivy mudou ou venceu. Confira o relógio e provisione uma base atual em cache exclusivo' ;;
+    "net head snapshot database lint tests audit ") advice='revise os achados HIGH/CRITICAL e o banco local com o scanner Python' ;;
+    "net head snapshot database lint tests ") advice='execute os testes do MCP Python em ambiente isolado e corrija as falhas' ;;
+    "net head snapshot database lint ") advice='execute ShellCheck nos dois scripts de segurança Python' ;;
+    "net head snapshot database ") advice='confira o relógio, os metadados e o prazo da base Trivy. Atualize a base em ambiente conectado' ;;
     "net head snapshot ") advice='confira HEAD, permissões, arquivos .env rastreados, links e submódulos' ;;
     "net ") advice='verifique a identidade do usuário e do grupo e o isolamento da rede' ;;
     *) if [ "$network" = runner ]; then

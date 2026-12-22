@@ -34,6 +34,10 @@ report_step() {
 passed=0
 failed=
 report_step sintaxe syntax_check
+if [ "${RUN_SIMILARITY:-0}" = 1 ]; then
+    report_step similaridade-do-repositorio python3 -B "$REPO_ROOT/bin/analyze-similarity" \
+        --target "$REPO_ROOT" --output-dir "$REPO_ROOT/.report/similarity"
+fi
 report_step ci-do-projeto sh "$SCRIPT_DIR/test-project-ci.sh"
 report_step lint-shell sh "$SCRIPT_DIR/test-shell-lint.sh"
 report_step MANTIS python3 -B "$REPO_ROOT/packages/mantis-guard/hook/mantis_repo_guard.py" --self-test
