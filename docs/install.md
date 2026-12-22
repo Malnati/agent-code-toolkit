@@ -294,6 +294,40 @@ revisão candidata em checkout limpo e registre o resultado. O teste
 `sh tests/test-native-policy.sh` usa um pacote simulado e não certifica
 o binário real nem a configuração instalada no servidor.
 
+## Pacotes e instalação no commit selecionado
+
+Use um clone confiável em Ubuntu com as ferramentas fixadas disponíveis em
+caminhos absolutos no PATH. Exporte o SHA completo do candidato escolhido
+durante a revisão. Para uma combinação de PR use o SHA da combinação.
+Os dois hooks manuais do executor Python pre-commit exigem que o HEAD seja
+essa revisão antes e depois de executar os testes.
+
+```sh
+export TOOLKIT_EXPECT_COMMIT="$SHA_CANDIDATO"
+pre-commit run toolkit-packages --hook-stage manual --all-files
+pre-commit run toolkit-installation --hook-stage manual --all-files
+```
+
+Também é possível executar `sh scripts/check-candidate.sh --packages` e
+`sh scripts/check-candidate.sh --installation` com a mesma variável. Os
+comandos trabalham em cópias temporárias independentes, com HOME, caches e
+prefixos privados. Alterações preparadas, edições locais e arquivos não
+rastreados não entram no candidato. A rotina recusa links, submódulos e
+arquivos privados de ambiente rastreados. Não inclua credenciais no clone.
+
+- A etapa de pacotes executa npm ci com lock e sem scripts de instalação, typecheck e
+  testes do gate TypeScript e do analisador TypeScript. O analisador Python
+  usa uv com lock obrigatório e descoberta de testes unitários.
+- A etapa de instalação verifica pré-requisitos, simula o perfil minimal, confere o
+  inventário e faz uma instalação full para Codex em HOME temporário. Em
+  seguida confere o prefixo instalado. Não muda a instalação operacional.
+
+As etapas podem precisar de rede para obter dependências. Falha de download,
+timeout ou ferramenta ausente impede a aprovação. O isolamento temporário
+protege os arquivos locais contra efeitos normais da instalação. Para código
+de terceiros, use uma máquina descartável sem credenciais. A auditoria Python
+em namespace sem rede e o ensaio de deployment da VPS continuam separados.
+
 ## Pre-push do projeto
 
 ### Instalação local isolada por clone

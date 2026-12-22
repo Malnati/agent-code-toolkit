@@ -30,3 +30,17 @@ repos:
         stages: [manual]
         pass_filenames: false
         always_run: true
+      - id: toolkit-packages
+        name: Pacotes da revisão
+        language: system
+        entry: sh scripts/check-candidate.sh --packages
+        stages: [manual]
+        pass_filenames: false
+        always_run: true
+      - id: toolkit-installation
+        name: Instalação da revisão
+        language: system
+        entry: sh scripts/check-candidate.sh --installation
+        stages: [manual]
+        pass_filenames: false
+        always_run: true
