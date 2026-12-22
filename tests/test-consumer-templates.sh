@@ -46,6 +46,8 @@ test ! -e "$work/unknown/AGENTS.md"
     unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
     export HOME="$work/home"
+    GIT_CEILING_DIRECTORIES=$(CDPATH='' cd "$work" && pwd -P)
+    export GIT_CEILING_DIRECTORIES
     mkdir -p "$HOME" "$work/mock"
     clone="$work/clone with spaces"
     remote="$work/destination.git"
@@ -137,7 +139,9 @@ STUB
     if "$init" --local-pre-push install "$clone" > "$work/link" 2>&1; then exit 1; fi
     test ! -e "$work/external/pre-push"
     if "$init" --local-pre-push install "$remote" > "$work/bare" 2>&1; then exit 1; fi
-    if "$init" --local-pre-push install "$work" > "$work/outside" 2>&1; then exit 1; fi
+    if "$init" --local-pre-push install "$work/absent" > "$work/outside" 2>&1; then exit 1; fi
+    if "$init" --local-pre-push install '' > "$work/empty" 2>&1; then exit 1; fi
+    if GIT_DIR="$remote" "$init" --local-pre-push install "$clone" > "$work/git-dir" 2>&1; then exit 1; fi
     if "$init" --local-pre-push invalid "$clone" > "$work/bad" 2>&1; then exit 1; fi
     if "$init" --local-pre-push install "$clone" --force > "$work/extra" 2>&1; then exit 1; fi
 )
