@@ -1,6 +1,15 @@
 repos:
   - repo: local
     hooks:
+      - id: toolkit-index
+        name: Índice preparado
+        language: system
+        entry: sh scripts/check-index.sh
+        stages: [pre-commit]
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        fail_fast: true
       - id: python-security
         name: Offline Python security
         language: system
