@@ -42,6 +42,7 @@ report_step toolkit python3 -B "$SCRIPT_DIR/run_tests.py"
 report_step instalador-MCP python3 -B -m unittest discover -s "$SCRIPT_DIR" -p 'test_mcp_install.py'
 report_step hooks-MCP python3 -B "$SCRIPT_DIR/test_mcp_hook.py"
 report_step codex-doctor python3 -B "$SCRIPT_DIR/test_codex_doctor.py"
+report_step codex-deployment env PYTHONPATH="$REPO_ROOT" python3 -B "$SCRIPT_DIR/test_codex_deployment.py"
 report_step workspace-Codex python3 -B "$SCRIPT_DIR/test_workspace.py"
 report_step perfil-restrito python3 -B "$SCRIPT_DIR/test_mantis_validation.py"
 report_step migracao-Framey python3 -B "$SCRIPT_DIR/test_framey_migration.py"

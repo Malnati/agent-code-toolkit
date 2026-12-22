@@ -121,6 +121,33 @@ chave incompatível interrompem a instalação antes de escrever. Revise
 O `toolkit-doctor` verifica o registro, a resposta de cada MCP (`ast-grep` e
 `serena`), as políticas globais e a confiança dos hooks gerenciados no Codex.
 
+### Confirmar o deployment instalado
+
+Ao concluir `install` ou `upgrade` da VPS, o instalador confere a política
+ativa e grava o nome do deployment em
+`<prefixo>/share/agent-code-toolkit/state/codex-deployment`. Simulações e
+operações com `--repo` preservam esse registro.
+
+Execute `<prefixo>/bin/toolkit-doctor` sem argumentos. Para o perfil de
+desenvolvimento, procure a mensagem `Política verificada para codex-vps-development.`
+e confira o resultado final dos hooks e dos MCPs. O diagnóstico compara a
+seção de desenvolvimento em `AGENTS.md` com o texto distribuído. Em instalações
+antigas sem registro, identifica o perfil pelo bloco gerenciado. Instruções
+pessoais fora desse bloco não selecionam o deployment.
+
+Para exigir um perfil específico, inclusive ao verificar uma instalação antiga,
+execute como a conta-alvo com o prefixo da instalação.
+
+```sh
+sh install/install.sh doctor --deployment codex-vps-development \
+  --target-user "$(id -un)" --prefix "$HOME/.local/agent-code-toolkit"
+```
+
+Se o registro for inválido, o perfil divergir ou a política de desenvolvimento
+estiver incompleta, o diagnóstico retorna erro sem imprimir o conteúdo do
+arquivo. Confira o perfil escolhido e as instruções locais antes de simular o
+upgrade. O diagnóstico não reescreve a política.
+
 ## Pre-push do projeto
 
 ### Preparação pelo mantenedor
