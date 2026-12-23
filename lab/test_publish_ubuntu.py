@@ -113,19 +113,21 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(len(self.rules), 1)
 
     def test_credential_boundary(self):
-        changes = {"GITHUB_PAT": "fixture", "GH_TOKEN": "other", "MAKEFLAGS": "unsafe", "GITHUB_TOKEN": "other"}
+        changes = {"AGENT_CODE_TOOLKIT_PAT": "fixture", "ANEETY_FRAMEY_PAT": "framey",
+                   "GITHUB_PAT": "legacy", "GH_TOKEN": "other", "MAKEFLAGS": "unsafe", "GITHUB_TOKEN": "other"}
         with patch.dict(os.environ, changes), patch.object(subprocess, "run") as command:
-            command.return_value.stdout = json.dumps({"login": "Malnati"})
+            command.return_value.stdout = json.dumps({"login": "Malnati"}) + "\n200\n"
             command.return_value.returncode = 0
             p.api("user")
-            self.assertEqual(command.call_args.kwargs["env"]["GH_TOKEN"], "fixture")
+            self.assertEqual(command.call_args.kwargs["input"], "Authorization: Bearer fixture\n")
+            self.assertFalse(changes.keys() & command.call_args.kwargs["env"].keys())
             self.assertNotIn("fixture", str(command.call_args.args))
             command.reset_mock()
             p.validate(HEAD)
             self.assertTrue(command.call_count)
             for call in command.call_args_list:
                 env = call.kwargs["env"]
-                self.assertFalse({"GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN", "MAKEFLAGS"} & env.keys())
+                self.assertFalse(changes.keys() & env.keys())
                 self.assertEqual(env["TOOLKIT_EXPECT_COMMIT"], HEAD)
 
     def test_unexpected_endpoint_or_write(self):
@@ -148,3 +150,73 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.execute(self.fail)
         self.assertIsNone(self.status)
+
+    def test_no_fallback_to_framey_or_generic_credentials(self):
+        for key in ("ANEETY_FRAMEY_PAT", "GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN"):
+            with patch.dict(os.environ, {key: "wrong"}, clear=True), patch.object(subprocess, "run") as command:
+                with self.assertRaises(ValueError):
+                    p.api("user")
+                command.assert_not_called()
+
+    def test_container_uses_stdin_only(self):
+        image = "sha256:" + "a" * 64
+        secrets = {"AGENT_CODE_TOOLKIT_PAT": "fixture", "ANEETY_FRAMEY_PAT": "framey"}
+        with patch.dict(os.environ, secrets, clear=True), patch.object(subprocess, "run") as command:
+            command.return_value.returncode = 0
+            command.return_value.stdout = '{"login":"Malnati"}\n200\n'
+            self.assertEqual(p.api("user", image=image)["login"], "Malnati")
+            args = command.call_args.args[0]
+            self.assertIn(image, args)
+            self.assertIn("--read-only", args)
+            self.assertIn("--pull=never", args)
+            self.assertNotIn("--volume", args)
+            self.assertNotIn("--mount", args)
+            self.assertNotIn("fixture", str(args))
+            self.assertNotIn("framey", str(command.call_args))
+            self.assertEqual(command.call_args.kwargs["input"], "Authorization: Bearer fixture\n")
+            self.assertFalse(secrets.keys() & command.call_args.kwargs["env"].keys())
+
+    def test_connector_does_not_count_as_pat(self):
+        with patch.dict(os.environ, {"AGENT_CODE_TOOLKIT_PAT": "fixture"}), patch.object(subprocess, "run") as cmd:
+            cmd.return_value.returncode = 0
+            cmd.return_value.stdout = '{"login":"Malnati"}\n200\nredirected-app'
+            with self.assertRaisesRegex(PermissionError, "OAuth"):
+                p.api("user")
+
+    def test_network_probe_never_uses_tokens(self):
+        with patch.dict(os.environ, {"AGENT_CODE_TOOLKIT_PAT": "fixture"}), patch.object(subprocess, "run") as cmd:
+            cmd.return_value.returncode = 0
+            cmd.return_value.stdout = '{}\n401\n'
+            self.assertTrue(p.probe(None))
+            self.assertNotIn("fixture", str(cmd.call_args))
+            cmd.return_value.stdout = '{}\n200\napp'
+            self.assertFalse(p.probe(None))
+            cmd.return_value.stdout = '{}\n200\n'
+            self.assertFalse(p.probe(None))
+
+    def test_no_unsafe_image_or_malformed_header(self):
+        with patch.dict(os.environ, {"AGENT_CODE_TOOLKIT_PAT": "fixture"}), patch.object(subprocess, "run") as cmd:
+            with self.assertRaises(ValueError):
+                p.api("user", image="untrusted:latest")
+            os.environ["AGENT_CODE_TOOLKIT_PAT"] = "bad\nX-Injection: value"
+            with self.assertRaises(ValueError):
+                p.api("user")
+            cmd.assert_not_called()
+
+    def test_probe_stops_before_credentials_or_build(self):
+        args = ["publish_ubuntu.py", "--pr", "50", "--base", BASE, "--head", HEAD,
+                "--login", "Malnati", "--publish", "--require-status"]
+        with (patch("sys.argv", args), patch.object(p, "probe", return_value=False),
+              patch.object(p, "api") as api, patch.object(p, "validate") as build,
+              patch.dict(os.environ, {"AGENT_CODE_TOOLKIT_PAT": "fixture"})):
+            self.assertEqual(p.main(), 1)
+            api.assert_not_called()
+            build.assert_not_called()
+
+    def test_status_and_ruleset_access_denied(self):
+        with patch.dict(os.environ, {"AGENT_CODE_TOOLKIT_PAT": "fixture"}), patch.object(subprocess, "run") as cmd:
+            cmd.return_value.stdout = '{}\n403\n'
+            for path, permission in (("statuses/" + HEAD, "statuses=write"), ("rulesets", "administration=write")):
+                with self.assertRaisesRegex(PermissionError, permission):
+                    p.api(path, {"context": p.CONTEXT})
+                self.assertIn("https://api.github.com/repos/" + p.REPO + "/" + path, cmd.call_args.args[0])

@@ -194,19 +194,53 @@ checkout com Python isolado. Não use o publicador com código de origem
 desconhecida, no hook do desenvolvedor ou em uma máquina compartilhada.
 
 O executor exige o checkout limpo na raiz, origin HTTPS de
-`Malnati/agent-code-toolkit`, Git e gh em `/usr/bin`, o laboratório
-preparado como acima e `GITHUB_PAT` no ambiente do processo. Restrinja o
-PAT ao repositório com leitura de conteúdo e pull requests e escrita em
-**Commit statuses**. Para criar a regra dedicada, também é necessária
-escrita em **Administration**. Confira a identidade e as permissões
-efetivas quando um proxy gerenciado autenticar a conexão.
+`Malnati/agent-code-toolkit`, Git em `/usr/bin` e o laboratório preparado.
+O único PAT lido é `AGENT_CODE_TOOLKIT_PAT`. Restrinja-o a este repositório
+com leitura de conteúdo e pull requests e escrita em **Commit statuses**.
+Para criar a regra dedicada, também é necessária escrita em **Administration**.
+O publicador ignora `ANEETY_FRAMEY_PAT`, reservado ao Framey, e credenciais genéricas.
+Nunca passe os tokens ao Compose, ao serviço de desenvolvimento ou aos testes.
+
+### Diagnóstico da rede e acesso pelo container
+
+Use uma imagem local revisada do laboratório que tenha curl 7.84 ou superior
+em `/usr/bin/curl` e a CA da rede atual. Verifique a origem e o ID da imagem
+antes de usar credenciais. A opção `--api-image` inicia um container
+descartável por operação, sem montar checkout ou socket, com sistema de
+arquivos somente para leitura. A autenticação segue pela entrada padrão
+do curl. Nenhum PAT vai para o ambiente ou a linha de comando do container.
+O host coordena Git e Docker. Sem essa opção o cliente usa `/usr/bin/curl`
+do host. Os dois caminhos preservam o proxy configurado.
+
+Com `PUBLICADOR` apontando para a cópia revisada, confira a rede sem segredo.
+
+```sh
+IMAGEM=$(docker image inspect agent-code-toolkit-lab:installed --format '{{.Id}}')
+python3 -I "$PUBLICADOR" --api-image "$IMAGEM" --probe
+```
+
+A consulta anônima a `https://api.github.com/user` deve retornar HTTP 401
+sem identificação de aplicativo. O publicador interrompe a execução antes
+de enviar o PAT se houver autenticação automática. Também recusa respostas
+autenticadas que indiquem um cliente OAuth. Um 401 na sondagem não comprova
+permissões do PAT. Confira o plano e o resultado da publicação separadamente.
+
+No Codex Cloud, confirme se a variável está pronta **na máquina desta sessão**.
+Salvar uma nova versão do ambiente pode deixar sessões existentes na versão
+anterior. Se a sondagem indicar HTTP 200 com aplicativo, confira com o
+administrador se a rede gerenciada oferece uma rota HTTPS que preserve a
+autenticação do cliente para a API do GitHub. Permitir o domínio por si só
+não garante essa propriedade. Na falta dessa opção, use o mesmo procedimento
+em um executor autorizado com a rede apropriada.
+
+### Conferir e publicar a revisão
 
 Defina `PUBLICADOR` com o caminho absoluto revisado, `PR` com o número,
 `BASE` e `HEAD_PR` com os SHAs completos conferidos e `EMISSOR` com o
 login GitHub autorizado. Confira o plano sem gravações.
 
 ```sh
-python3 -I "$PUBLICADOR" --pr "$PR" --base "$BASE" --head "$HEAD_PR" --login "$EMISSOR"
+python3 -I "$PUBLICADOR" --api-image "$IMAGEM" --pr "$PR" --base "$BASE" --head "$HEAD_PR" --login "$EMISSOR"
 ```
 
 Acrescente `--publish` para executar `lab-revision` e `lab-vps` sem as
