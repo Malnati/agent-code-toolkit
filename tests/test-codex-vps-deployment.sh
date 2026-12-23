@@ -116,13 +116,11 @@ done
 # Install CI in the selected checkout with the same unprivileged path used for upgrades.
 as_user "$fresh" sh "$work/current/install/install.sh" install --deployment codex-vps \
     --target-user "$fresh" --repo "$checkout" --yes
-installed_workflow="$checkout/.github/workflows/agent-code-toolkit-v0.1.1.yml"
-test -f "$installed_workflow"
-as_user "$fresh" sh -c 'printf "# site edit\n" >> "$1"' sh "$installed_workflow"
+test ! -e "$checkout/.github/workflows"
+test -f "$checkout/.agent-code-toolkit/profiles.json"
 as_user "$fresh" sh "$work/current/install/install.sh" upgrade --deployment "$deployment" \
     --target-user "$fresh" --repo "$checkout" --yes
-cmp "$work/current/install/ci/workflows/agent-code-toolkit-v0.1.1.yml" "$installed_workflow"
-grep -F '# site edit' "$checkout/.github/workflows/agent-code-toolkit-v0.1.1-custom.yml"
+test ! -e "$checkout/.github/workflows"
 [ "$(cat "$profile")" = "$deployment" ]
 
 # Opt-in only. Verify a real Codex registry, isolated Python environment and doctor.

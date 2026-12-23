@@ -28,7 +28,6 @@ SCAN_ROOTS = (
     "README.md",
     "AGENTS.md",
     ".pre-commit-config.yaml",
-    ".github/workflows/python-security.yml",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "manifest/sources.lock",

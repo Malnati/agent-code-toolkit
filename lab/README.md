@@ -9,7 +9,7 @@ trocar de branch. Não execute comandos destrutivos para limpar o laboratório.
 ## Preparação
 
 Na raiz de `agent-code-toolkit`, use Linux com Docker rootless e BuildKit,
-Compose v2.24.4 ou superior, GNU Make, dpkg, jq, curl, Python 3, Git, tar e
+Compose v2.24.4 ou superior, GNU Make, dpkg, jq, curl, Python 3, Node.js 22.18+, Git, tar e
 sha256sum. O Cloud deve colocar como irmãos do toolkit os diretórios
 `framey`, `framey-agents`, `framey-backend`, `framey-devops`, `framey-qa`,
 `framey-sspa` e `framey-website`. Não se cria um diretório ausente.
@@ -74,6 +74,60 @@ O inventário dessa cópia é regenerado. Essa variante difere do instalador
 de produção. Os arquivos do checkout permanecem intactos. Não publique a
 imagem do laboratório.
 
+## Controle externo pelo Codex Cloud
+
+Com a imagem instalada em execução, a sessão Cloud interpreta o prompt e
+envia um plano JSON pela entrada padrão. O executor usa o usuário `dev`,
+os hooks registrados em `/home/dev/.codex` e os MCPs locais por stdio.
+Não requer login no Codex interno. Não envie segredos no plano.
+
+```sh
+make lab-up LAB_IMAGE=installed
+make lab-exec < lab/diagnostic.json
+make lab-validate
+```
+
+Por exemplo, para localizar retornos e listar símbolos em um arquivo:
+
+```sh
+make lab-exec <<'JSON'
+{
+  "repo": "agent-code-toolkit",
+  "steps": [
+    {"op": "find", "file": "tests/fixtures/similarity/orders.py", "pattern": "return $EXPR"},
+    {"op": "symbols", "file": "tests/fixtures/similarity/orders.py"}
+  ]
+}
+JSON
+```
+
+Selecione um dos oito checkouts pelo nome e inclua de 1 a 12 operações.
+O executor começa com `toolkit-doctor`. A operação `head` consulta a revisão Git.
+`find` usa `ast-grep.find_code` e devolve até 20 linhas de início, contando
+a partir de 1. `symbols` usa o LSP do Serena para listar símbolos ou consultar
+um identificador pelo campo opcional `name`. O executor aceita arquivos Python
+de até 1 MiB e recusa links simbólicos. Cada análise usa uma cópia isolada
+chamada `sample.py`. Isso evita gravar configurações no checkout e limita o
+contexto ao arquivo. Não há execução de shell, REPL ou patches arbitrários
+fornecidos no plano.
+
+Cada operação de shell ou chamada MCP `tools/call` passa por `PreToolUse` e,
+se iniciada, por `PostToolUse`. O turno termina com `Stop`, inclusive nas
+falhas. A inicialização do transporte e a descoberta de ferramentas são
+internas. Confira os eventos JSON em stderr e o resultado final em stdout.
+Falhas, respostas inválidas e recusas interrompem a execução com código
+diferente de zero. O `Stop` pode apontar alterações preexistentes no checkout.
+
+`lab-validate` verifica a ordem dos eventos e as respostas de buscas positivas
+e negativas no [plano de diagnóstico](diagnostic.json). Em um Git descartável,
+exige a recusa de uma chamada direta ao ast-grep, a detecção de `BadName.md`
+e o bloqueio do encerramento até a correção para `bad-name.md`. As três
+recusas esperadas têm `fixture: true`. O teste só passa se a correção for aceita.
+
+O executor chama os hooks do MANTIS por conta própria. Ele não intercepta
+outros comandos Docker, não implementa o sandbox do Codex e não atesta o
+despacho nativo de eventos pelo CLI interno. Use código de confiança.
+
 ## Prompts e configuração
 
 Para conferir uma sessão ChatGPT já ativa no container, execute
@@ -107,3 +161,99 @@ syscalls e mantém as verificações de permissão do kernel. Use somente
 código confiável. O bubblewrap reutiliza /proc do container. Montar uma
 nova instância de procfs falhou neste ambiente. A prova avalia escrita
 no filesystem. Não certifica isolamento de processos ou de rede.
+
+## Revisão Ubuntu e instalação descartável
+
+Em um checkout revisado, com Docker rootless e a imagem instalada do
+laboratório, prepare [as ferramentas de segurança e o banco offline](../docs/python-security.md).
+Defina `PYTHON_SECURITY_TOOL_DIR` e `OFFLINE_CACHE_DIR` com caminhos absolutos.
+Use uma revisão confiável sem credenciais no ambiente.
+
+```sh
+export TOOLKIT_EXPECT_COMMIT="$(git rev-parse HEAD)"
+make lab-revision
+make lab-vps
+```
+
+O primeiro comando de validação envia os objetos Git da revisão ao container,
+confere a segurança Python sem rede e executa política, suíte, pacotes,
+instalação e testes do controle externo. O segundo usa um arquivo tar do
+commit para ensaiar o deployment em Ubuntu descartável. No Codex Cloud,
+o ensaio VPS adapta os ambientes limpos na cópia temporária para usar
+o proxy de saída e regenera o inventário dessa cópia. Confira a revisão
+do PR e a base antes de registrar os resultados. Os comandos não publicam
+status nem alteram a VPS real.
+
+## Publicar toolkit/ubuntu
+
+Use o publicador em um **executor confiável e exclusivo**, separado dos
+containers que testam a revisão. Antes de fornecer credenciais, revise a
+revisão e os comandos que rodam no host, incluindo o Makefile, o laboratório
+e os Dockerfiles. Rode uma cópia revisada de `publish_ubuntu.py` fora do
+checkout com Python isolado. Não use o publicador com código de origem
+desconhecida, no hook do desenvolvedor ou em uma máquina compartilhada.
+
+O executor exige o checkout limpo na raiz, origin HTTPS de
+`Malnati/agent-code-toolkit`, Git em `/usr/bin` e o laboratório preparado.
+O único PAT lido é `AGENT_CODE_TOOLKIT_PAT`. Restrinja-o a este repositório
+com leitura de conteúdo e pull requests e escrita em **Commit statuses**.
+Para criar a regra dedicada, também é necessária escrita em **Administration**.
+O publicador ignora `ANEETY_FRAMEY_PAT`, reservado ao Framey, e credenciais genéricas.
+Nunca passe os tokens ao Compose, ao serviço de desenvolvimento ou aos testes.
+
+### Diagnóstico da rede e acesso pelo container
+
+Use uma imagem local revisada do laboratório que tenha curl 7.84 ou superior
+em `/usr/bin/curl` e a CA da rede atual. Verifique a origem e o ID da imagem
+antes de usar credenciais. A opção `--api-image` inicia um container
+descartável por operação, sem montar checkout ou socket, com sistema de
+arquivos somente para leitura. A autenticação segue pela entrada padrão
+do curl. Nenhum PAT vai para o ambiente ou a linha de comando do container.
+O host coordena Git e Docker. Sem essa opção o cliente usa `/usr/bin/curl`
+do host. Os dois caminhos preservam o proxy configurado.
+
+Com `PUBLICADOR` apontando para a cópia revisada, confira a rede sem segredo.
+
+```sh
+IMAGEM=$(docker image inspect agent-code-toolkit-lab:installed --format '{{.Id}}')
+python3 -I "$PUBLICADOR" --api-image "$IMAGEM" --probe
+```
+
+A consulta anônima a `https://api.github.com/user` deve retornar HTTP 401
+sem identificação de aplicativo. O publicador interrompe a execução antes
+de enviar o PAT se houver autenticação automática. Também recusa respostas
+autenticadas que indiquem um cliente OAuth. Um 401 na sondagem não comprova
+permissões do PAT. Confira o plano e o resultado da publicação separadamente.
+
+No Codex Cloud, confirme se a variável está pronta **na máquina desta sessão**.
+Salvar uma nova versão do ambiente pode deixar sessões existentes na versão
+anterior. Se a sondagem indicar HTTP 200 com aplicativo, confira com o
+administrador se a rede gerenciada oferece uma rota HTTPS que preserve a
+autenticação do cliente para a API do GitHub. Permitir o domínio por si só
+não garante essa propriedade. Na falta dessa opção, use o mesmo procedimento
+em um executor autorizado com a rede apropriada.
+
+### Conferir e publicar a revisão
+
+Defina `PUBLICADOR` com o caminho absoluto revisado, `PR` com o número,
+`BASE` e `HEAD_PR` com os SHAs completos conferidos e `EMISSOR` com o
+login GitHub autorizado. Confira o plano sem gravações.
+
+```sh
+python3 -I "$PUBLICADOR" --api-image "$IMAGEM" --pr "$PR" --base "$BASE" --head "$HEAD_PR" --login "$EMISSOR"
+```
+
+Acrescente `--publish` para executar `lab-revision` e `lab-vps` sem as
+variáveis de autenticação e publicar o sucesso no SHA testado. O processo
+confere a identidade, a regra de PR, os pais e a árvore do merge simulado.
+Exige que a árvore coincida com a validada. Atualize a branch e valide
+novamente se a base avançar. O publicador rejeita mudanças de revisão e
+não aceita relatórios gravados como prova de aprovação.
+
+Na adoção inicial, use `--publish --require-status` para criar a regra
+adicional `toolkit-ubuntu-main` apenas após confirmar o status publicado
+na API. Ela exige a branch atualizada e o contexto em `main`. As demais
+regras são mantidas. A regra por contexto não restringe a escrita a um
+login individual. Limite quem pode publicar status no repositório.
+Se houver recusa, confira a permissão indicada e mantenha o PR em rascunho.
+Confira novamente os checks antes do merge. O publicador não faz merge.

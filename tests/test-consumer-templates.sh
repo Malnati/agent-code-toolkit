@@ -66,11 +66,13 @@ test ! -e "$work/unknown/AGENTS.md"
     cat > "$work/mock/code-check" <<'STUB'
 #!/bin/sh
 [ "$#" = 1 ] && [ "$1" = . ] || exit 78
-printf '%s\n' invoked >> "$CHECK_LOG"
-exit "$CHECK_RESULT"
+tools=${0%/*}
+printf '%s\n' invoked >> "$tools/checks"
+exit "$(cat "$tools/result")"
 STUB
     chmod 755 "$work/mock/code-check"
-    export PATH="$work/mock:$PATH" CHECK_LOG="$work/checks" CHECK_RESULT=0
+    export PATH="$work/mock:$PATH"
+    echo 0 > "$work/mock/result"
 
     "$init" --local-pre-push plan "$clone/sub" > "$work/plan"
     grep -q 'Próximo passo:' "$work/plan"
@@ -91,10 +93,11 @@ STUB
     git -C "$clone" push -q "$remote" HEAD:refs/heads/main
     test "$(git -C "$remote" rev-parse refs/heads/main)" = "$(git -C "$clone" rev-parse HEAD)"
     for failure in 1 2; do
-        if CHECK_RESULT="$failure" git -C "$clone" push -q "$remote" HEAD:refs/heads/rejected > "$work/rejected" 2>&1; then exit 1; fi
+        echo "$failure" > "$work/mock/result"
+        if git -C "$clone" push -q "$remote" HEAD:refs/heads/rejected > "$work/rejected" 2>&1; then exit 1; fi
         if git -C "$remote" show-ref --verify --quiet refs/heads/rejected; then exit 1; fi
     done
-    test "$(grep -c '^invoked$' "$CHECK_LOG")" = 3
+    test "$(grep -c '^invoked$' "$work/mock/checks")" = 3
 
     printf '# operator edit\n' >> "$installed"
     for action in plan status install remove; do
@@ -108,7 +111,45 @@ STUB
     test ! -e "$installed"
     cmp "$clone/.git/config" "$work/before"
 
-    # Existing hooks, including identical unmanaged copies, are never adopted.
+    # Preserve the previous executable, including its mode, arguments and stdin.
+    cat > "$installed" <<'PREVIOUS'
+#!/bin/sh
+set -eu
+printf 'previous %s %s\n' "$1" "$2" >> "$CHECK_LOG"
+test -z "${GITHUB_PAT-}" || exit 94
+cat > "$CAPTURE"
+exit "$PRIOR_STATUS"
+PREVIOUS
+    chmod 751 "$installed"
+    cp -p "$installed" "$work/original"
+    export CHECK_LOG="$work/mock/checks" CAPTURE="$work/stdin" PRIOR_STATUS=0
+    echo 0 > "$work/mock/result"
+    "$init" --local-pre-push plan "$clone"
+    cmp "$work/original" "$installed"
+    for action in install install status; do "$init" --local-pre-push "$action" "$clone"; done
+    : > "$CHECK_LOG"
+    git -C "$clone" push -q "$remote" HEAD:refs/heads/chained
+    test "$(cat "$CHECK_LOG")" = "$(printf 'invoked\nprevious %s %s' "$remote" "$remote")"
+    grep -F "refs/heads/chained" "$CAPTURE"
+    : > "$CHECK_LOG"
+    echo 2 > "$work/mock/result"
+    if git -C "$clone" push -q "$remote" HEAD:refs/heads/deny; then exit 99; fi
+    test "$(cat "$CHECK_LOG")" = invoked
+    echo 0 > "$work/mock/result"
+    original_ref=$(cat "$CAPTURE")
+    if PRIOR_STATUS=32 git -C "$clone" push -q "$remote" HEAD:refs/heads/declined; then exit 99; fi
+    if git -C "$remote" show-ref --verify --quiet refs/heads/declined; then exit 99; fi
+    printf '%s\n%s\n' "$original_ref" "$original_ref" > "$work/records"
+    rc=0
+    (cd "$clone" && GITHUB_PAT=fixture PRIOR_STATUS=32 "$installed" origin "$remote" < "$work/records") || rc=$?
+    test "$rc" = 32
+    cmp "$work/records" "$CAPTURE"
+    "$init" --local-pre-push remove "$clone"
+    cmp "$work/original" "$installed"
+    test "$(stat -c %a "$installed")" = 751
+    rm "$installed"
+
+    # Ambiguous, non-executable and indirect paths are never adopted.
     for kind in identical custom symlink; do
         case "$kind" in
             identical) cp "$template" "$installed" ;;
@@ -195,7 +236,7 @@ cd "$1" || exit 82
 value=$(cat revision.txt)
 printf '%s\n' "$value" >> "$tools/events"
 [ ! -e .env.local ] && [ ! -e untracked.txt ] || exit 84
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${ANEETY_FRAMEY_PAT-}${AGENT_CODE_TOOLKIT_PAT-}" ] || exit 85
+[ -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${ANEETY_FRAMEY_PAT-}${AGENT_CODE_TOOLKIT_PAT-}" ] || exit 85
 if [ "$value" = reject ]; then
     printf 'Traceback PRIVATE_FIXTURE\n' >&2
     exit "$(cat "$tools/reject-code")"
@@ -206,7 +247,7 @@ STUB
     export PATH="$tools:$PATH"
     : > "$tools/events"
     # Both commits differ from the checked-out branch. Order is immaterial.
-    GH_TOKEN=synthetic GITHUB_TOKEN=synthetic ANEETY_FRAMEY_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
+    GITHUB_PAT=synthetic GH_TOKEN=synthetic GITHUB_TOKEN=synthetic ANEETY_FRAMEY_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
         git push -q origin refs/heads/alpha:refs/heads/one refs/heads/beta:refs/heads/two \
         > "$work/push" 2>&1 || {
             # Distinguish the actual checkout regression from a setup failure.
@@ -216,6 +257,17 @@ STUB
     test "$(LC_ALL=C sort "$tools/events")" = "$(printf 'alpha\nbeta')"
     test "$(git -C "$dest" rev-parse refs/heads/one)" = "$alpha"
     test "$(git -C "$dest" rev-parse refs/heads/two)" = "$beta"
+    # Two different names for the same commit must run the validator only once.
+    : > "$tools/events"
+    printf '%s\n' "refs/heads/alpha $alpha refs/heads/a $zeros" "refs/heads/alpha $alpha refs/heads/b $zeros" |
+        .git/hooks/pre-push origin "$dest"
+    test "$(cat "$tools/events")" = alpha
+    mkdir -p manifest
+    printf '{"generated_by":"scripts/build-inventory.py","file_count":1,"files":[]}' > manifest/inventory.json
+    git add manifest/inventory.json
+    broken=$(git commit-tree "$(git write-tree)" -p "$base" -m broken)
+    git restore --staged manifest/inventory.json
+    if printf '%s\n' "HEAD $broken refs/heads/broken $zeros" | .git/hooks/pre-push origin "$dest" > "$work/invalid" 2>&1; then exit 98; fi
 
     : > "$tools/events"
     if git push -q origin refs/heads/alpha:refs/heads/accepted refs/heads/reject:refs/heads/rejected \
@@ -235,6 +287,15 @@ STUB
         test ! -s "$tools/events"
         grep -Fq 'Próximo passo:' "$work/invalid"
     done
+
+    # Parse the whole batch before invoking the checker. A tag may point at a blob.
+    blob=$(git rev-parse "$alpha:revision.txt")
+    : > "$tools/events"
+    if printf '%s\n' "refs/heads/alpha $alpha refs/heads/ok $zeros" "bad line" |
+        .git/hooks/pre-push origin "$dest" > "$work/batch" 2>&1; then exit 96; fi
+    if printf '%s\n' "refs/tags/file $blob refs/tags/file $zeros" |
+        .git/hooks/pre-push origin "$dest" > "$work/blob" 2>&1; then exit 97; fi
+    test ! -s "$tools/events"
 
     for tag in annotated lightweight; do
         if [ "$tag" = annotated ]; then

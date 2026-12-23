@@ -39,11 +39,15 @@ grep -F 'single-spa' "$tmp/plan"
 grep -F 'django' "$tmp/plan"
 test ! -e "$target/.agent-code-toolkit"
 test ! -e "$target/.github"
+test ! -e "$target/.git/hooks/pre-push"
 init
+"$root/bin/mantis-init" --local-pre-push status "$target"
 wf="$target/.github/workflows"
-name=agent-code-toolkit-v0.1.1
-official="$root/install/ci/workflows/$name.yml"
-cmp "$wf/$name.yml" "$official"
+test ! -e "$wf"
+test ! -d "$root/.github/workflows"
+test ! -d "$root/.github/actions/mantis"
+test ! -d "$root/install/ci/workflows"
+test ! -d "$root/packages/mantis-guard/templates/common/.github/workflows"
 python3 -B "$root/tests/check_ci_components.py" "$target/.agent-code-toolkit/run-checks.py"
 profiles="$target/.agent-code-toolkit/profiles.json"
 test "$(grep -c '"django"' "$profiles")" -eq 2
@@ -51,24 +55,20 @@ grep -F '"django-check"' "$profiles"
 grep -F 'django-check: forneça' "$profiles"
 grep -F '"mcp-python-security"' "$profiles"
 grep -F '"single-spa"' "$profiles"
-grep -F 'push:' "$official"
-grep -F 'pull_request:' "$official"
-git -C "$target" add -f .agent-code-toolkit .github
+git -C "$target" add -f .agent-code-toolkit
 init
-git -C "$target" diff --exit-code -- .github .agent-code-toolkit
-printf 'user edit\r\n' > "$wf/$name.yml"
-printf 'existing custom' > "$wf/$name-custom.yml"
+git -C "$target" diff --exit-code -- .agent-code-toolkit
+test ! -e "$wf"
+mkdir -p "$wf"
+printf 'third party' > "$wf/vendor.yml"
 init
-cmp "$official" "$wf/$name.yml"
-printf 'user edit\r\n' | cmp - "$wf/$name-custom-2.yml"
-printf 'existing custom' | cmp - "$wf/$name-custom.yml"
-printf 'legacy' > "$wf/agent-code-toolkit.yml"
-init
-printf 'legacy' | cmp - "$wf/agent-code-toolkit-custom.yml"
-touch "$wf/agent-code-toolkit-v20.0.0.yml"
-printf 'keep newer installation' > "$wf/$name.yml"
-init
-printf 'keep newer installation' | cmp - "$wf/$name.yml"
+printf 'third party' | cmp - "$wf/vendor.yml"
+for name in agent-code-toolkit.yml agent-code-toolkit-v0.1.1.yml agent-code-toolkit-v99.0.0.yaml mantis-custom.yml; do
+    printf 'site' > "$wf/$name"
+    if init --force; then exit 1; fi
+    printf 'site' | cmp - "$wf/$name"
+    rm "$wf/$name"
+done
 other="$tmp/other"
 git init -q "$other"
 git -C "$other" remote add origin https://gitlab.com/example/other.git
@@ -90,38 +90,35 @@ mkdir -p "$prefix/bin" "$share/install" "$lib"
 cp "$root/bin/code-check" "$root/bin/mantis-init" "$prefix/bin"
 cp -R "$root/packages/mantis-guard" "$root/packages/agent-rules" "$lib"
 cp -R "$root/install/ci" "$root/install/lib" "$root/install/codex-workspace.py" "$root/install/pins.sh" "$share/install"
-catalog="$share/install/ci/workflows"
 web="$tmp/versioned"
 git init -q "$web"
 git -C "$web" remote add origin https://github.com/example/versioned.git
 touch "$web/main.ts"
 installed_init() { "$prefix/bin/mantis-init" "$web" --template auto --profile adapt-existing "$@"; }
-printf '# release 1.9\n' > "$catalog/agent-code-toolkit-v1.9.0.yml"
+installed_init --dry-run
+test ! -e "$web/.agent-code-toolkit"
 installed_init
 dir="$web/.github/workflows"
-test -f "$dir/agent-code-toolkit-v1.9.0.yml"
-printf '# release 1.10\n' > "$catalog/agent-code-toolkit-v1.10.0.yml"
+test ! -e "$dir"
+mkdir -p "$dir"
+printf 'historical' > "$dir/agent-code-toolkit-v0.1.0.yaml"
+digest=$(sha256sum < "$dir/agent-code-toolkit-v0.1.0.yaml" | cut -d ' ' -f1)
+printf '{"agent-code-toolkit-v0.1.0":"%s"}\n' "$digest" > "$share/install/ci/retired.json"
 installed_init --dry-run
-test -f "$dir/agent-code-toolkit-v1.9.0.yml"
+test -f "$dir/agent-code-toolkit-v0.1.0.yaml"
+test ! -e "$web/.git/toolkit-retired"
 installed_init
-cmp "$catalog/agent-code-toolkit-v1.10.0.yml" "$dir/agent-code-toolkit-v1.10.0.yml"
-test ! -e "$dir/agent-code-toolkit-v1.9.0.yml"
-test ! -e "$dir/agent-code-toolkit-v1.9.0-custom.yml"
-printf 'older custom' > "$dir/agent-code-toolkit-v1.9.0.yml"
-installed_init
-printf 'older custom' | cmp - "$dir/agent-code-toolkit-v1.9.0-custom.yml"
-printf 'unknown old' > "$dir/agent-code-toolkit-v0.0.1.yml"
-installed_init
-printf 'unknown old' | cmp - "$dir/agent-code-toolkit-v0.0.1-custom.yml"
-
-# The YAML is independent of the component plan. Add a single-spa workspace in place.
+test ! -e "$dir/agent-code-toolkit-v0.1.0.yaml"
+printf 'historical' | cmp - "$web/.git/toolkit-retired/agent-code-toolkit-v0.1.0.yaml.$digest"
+rmdir "$dir"
+# Add a single-spa workspace in place.
 mkdir "$web/frontend"
 printf '{"dependencies":{"single-spa":"6.0.0"},"scripts":{"typecheck":"tsc"}}\n' > "$web/frontend/package.json"
 touch "$web/frontend/module.ts"
 installed_init > "$tmp/refreshed"
 grep -F 'single-spa' "$web/.agent-code-toolkit/profiles.json"
 grep -F 'lockfile npm' "$tmp/refreshed"
-cmp "$catalog/agent-code-toolkit-v1.10.0.yml" "$dir/agent-code-toolkit-v1.10.0.yml"
+test ! -e "$dir"
 
 # The generated entry point uses local pinned analyzers when testing the runner offline.
 if command -v ast-grep >/dev/null && command -v ls-lint >/dev/null; then
@@ -135,12 +132,11 @@ if command -v ast-grep >/dev/null && command -v ls-lint >/dev/null; then
     grep -F 'ast-typescript' "$tmp/failed"
 fi
 
-# An unmanaged collision must be reported before rotating the workflow.
+# An unmanaged collision fails before modifying other files.
 printf 'local helper' > "$web/.agent-code-toolkit/check.sh"
-printf 'new edit' > "$dir/agent-code-toolkit-v1.10.0.yml"
 if installed_init; then exit 1; fi
-printf 'new edit' | cmp - "$dir/agent-code-toolkit-v1.10.0.yml"
-test ! -e "$dir/agent-code-toolkit-v1.10.0-custom.yml"
+printf 'local helper' | cmp - "$web/.agent-code-toolkit/check.sh"
+test ! -e "$dir"
 unsafe="$tmp/unsafe"
 git init -q "$unsafe"
 git -C "$unsafe" remote add origin https://github.com/example/unsafe.git

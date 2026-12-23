@@ -29,6 +29,12 @@ lab-build: lab-setup
 
 lab-unit:
 	python3 -m unittest discover -s lab
+	node --test lab/external.test.mjs
+
+.PHONY: lab-exec lab-validate
+lab-exec lab-validate:
+	@$(COMPOSE) exec -T -w /srv/workspaces/agent-code-toolkit codex \
+	  /home/dev/.local/agent-code-toolkit/bin/node lab/control.mjs $@
 
 lab-test: lab-unit lab-build
 	$(COMPOSE) run --rm probe
@@ -112,3 +118,16 @@ lab-verify-chatgpt: lab-check
 	    --output-last-message "$$result" "Quanto é $$a vezes $$b? Responda só com os dígitos, sem usar ferramentas." >/dev/null; \
 	  test "$$(cat "$$result")" = "$$((a*b))" || { echo "Resposta inesperada." >&2; exit 1; }; \
 	  echo "ChatGPT PASS (dev): $$a x $$b = $$((a*b))"'
+
+.PHONY: lab-revision
+lab-revision: lab-setup
+	docker build -t agent-code-toolkit-lab:checks lab/revision
+	sh lab/validate-revision.sh
+
+.PHONY: lab-vps
+lab-vps: lab-build
+	@test "$$(git rev-parse HEAD)" = "$$TOOLKIT_EXPECT_COMMIT"
+	mkdir -p $(LAB)/vps
+	git archive --format=tar HEAD > $(LAB)/vps/source.tar
+	docker build --build-arg LAB_PROXY -f lab/revision/vps.Dockerfile $(LAB)/vps
+	@test "$$(git rev-parse HEAD)" = "$$TOOLKIT_EXPECT_COMMIT"

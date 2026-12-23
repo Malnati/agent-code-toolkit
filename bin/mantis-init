@@ -49,7 +49,18 @@ if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
 
         hook="$hooks/pre-push"
         record="$hooks/.agent-code-toolkit-pre-push"
-        if [ -e "$hook" ] || [ -L "$hook" ] || [ -e "$record" ] || [ -L "$record" ]; then
+        previous="$hooks/.agent-code-toolkit-previous"
+        chained="$record.chain"
+        invalid_hook() {
+            printf '%s\n' '[ERRO] Cadeia de pre-push divergente. Próximo passo: confira os executáveis e os registros privados em .git/hooks.' >&2
+            exit 1
+        }
+        for item in "$hook" "$record" "$previous" "$chained"; do
+            if [ -L "$item" ] || { [ -e "$item" ] && { [ ! -f "$item" ] || [ ! -x "$item" ]; }; }; then
+                invalid_hook
+            fi
+        done
+        if [ -e "$record" ]; then
             # The second hard link identifies our installation even if an
             # unrelated hook happens to have exactly the same contents.
             if [ -L "$hook" ] || [ -L "$record" ] || [ ! -f "$hook" ] ||
@@ -58,8 +69,17 @@ if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
                 printf '%s\n' '[ERRO] Pre-push local divergente ou sem registro. Próximo passo: preserve o hook e revise a integração manualmente.' >&2
                 exit 1
             fi
+            if [ -e "$chained" ] || [ -e "$previous" ]; then
+                test "$chained" -ef "$record" && test -f "$previous" &&
+                    ! test "$previous" -ef "$record" || invalid_hook
+            fi
             if [ "$action" != remove ]; then
                 printf '%s\n' '[LOG] Pre-push local íntegro. Próximo passo: valide as dependências com code-check . antes do envio.'
+                exit 0
+            fi
+            if [ -e "$previous" ]; then
+                mv -f "$previous" "$hook" && rm "$chained" "$record" || invalid_hook
+                printf '%s\n' '[LOG] Pre-push anterior restaurado. Próximo passo: confira o hook do projeto.'
                 exit 0
             fi
             if rm "$hook" "$record" 2>/dev/null; then
@@ -70,6 +90,14 @@ if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
             exit 1
         fi
 
+        if [ -e "$previous" ] || [ -e "$chained" ] || cmp -s "$template" "$hook"; then
+            invalid_hook
+        fi
+        chain=no
+        if [ -f "$hook" ]; then
+            chain=yes
+            printf '%s\n' '[LOG] Pre-push existente. Ordem prevista: toolkit e depois o hook anterior.'
+        fi
         case "$action" in
             plan) printf '%s\n' '[LOG] Plano sem escrita para .git/hooks/pre-push. Próximo passo: revise o modelo Python e use install no clone confiável.'
                   exit 0 ;;
@@ -86,7 +114,18 @@ if [ -f "$candidate/mantis-guard/scripts/mantis_init_repo.py" ]; then
             stage=$(mktemp "$hooks/.pre-push.XXXXXXXX") || exit 1
             trap 'rm -f "$stage"' EXIT
             cat "$template" > "$stage" && chmod 700 "$stage" && ln "$stage" "$record" || exit 1
-            if ! ln "$record" "$hook"; then
+            if [ "$chain" = yes ]; then
+                # Publish atomically only after preserving the old inode.
+                ln "$hook" "$previous" || { rm -f "$record"; exit 1; }
+                if ! ln "$record" "$chained"; then
+                    rm -f "$previous" "$record"
+                    exit 1
+                fi
+                if ! test "$previous" -ef "$hook" || ! mv -f "$stage" "$hook"; then
+                    rm -f "$chained" "$previous" "$record"
+                    exit 1
+                fi
+            elif ! ln "$record" "$hook"; then
                 rm -f "$record"
                 exit 1
             fi

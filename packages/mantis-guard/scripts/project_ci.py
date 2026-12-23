@@ -1,11 +1,11 @@
-"""Install the reproducible CI bundle and rotate official workflow releases."""
+"""Install local checks and retire only byte-identical toolkit workflows."""
 
 import fcntl
 import hashlib
 import json
 import os
-import re
 import runpy
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -17,8 +17,7 @@ PACKAGES = PACKAGE.parent
 SOURCE = PACKAGES.parent
 SHARE = SOURCE if (SOURCE / "install/ci").is_dir() else PACKAGES.parents[1] / "share/agent-code-toolkit"
 BINS = SOURCE / "bin" if SHARE == SOURCE else PACKAGES.parents[1] / "bin"
-RELEASE = re.compile(r"agent-code-toolkit-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.yml")
-LEGACY = "agent-code-toolkit.yml"
+RETIRED = json.loads((SHARE / "install/ci/retired.json").read_bytes())
 MANAGED = ".agent-code-toolkit"
 IGNORED = {MANAGED, "node_modules", ".venv", "venv", "vendor", "dist", "build", "__pycache__", "coverage"}
 
@@ -54,11 +53,6 @@ def sources(root):
     return result
 
 
-def versions(directory):
-    return {tuple(map(int, m.groups())): p for p in directory.glob("agent-code-toolkit-v*.yml")
-            if (m := RELEASE.fullmatch(p.name))}
-
-
 def checked(path):
     if path.resolve() != path or (path.exists() and not path.is_file()):
         raise ValueError(f"destino inválido {path.name}")
@@ -77,16 +71,53 @@ def atomic(path, data):
         staged.replace(path)
 
 
-def backup_name(path, content):
-    suffix = "-custom"
-    index = 1
-    while True:
-        dest = path.with_stem(path.stem + suffix)
-        existing = checked(dest)
-        if existing is None or existing == content:
-            return dest
-        index += 1
-        suffix = f"-custom-{index}"
+def retirement(root):
+    directory = root / ".github/workflows"
+    if directory.resolve() != directory or (directory.exists() and not directory.is_dir()):
+        raise ValueError("diretório de workflows inválido")
+    plan = {}
+    if not directory.exists():
+        return plan
+    for path in sorted(directory.iterdir()):
+        name = path.stem.lower()
+        if path.suffix.lower() not in {".yml", ".yaml"}:
+            continue
+        if name not in {"agent-code-toolkit", "mantis"} and not name.startswith(("agent-code-toolkit-", "mantis-")):
+            continue
+        data = checked(path)
+        if data is None or digest(data) != RETIRED.get(name):
+            raise ValueError(f"workflow desconhecido ou editado: {path.name!r}")
+        backup = root / ".git/toolkit-retired" / (path.name + "." + digest(data))
+        if not (root / ".git").is_dir() or checked(backup) not in (None, data):
+            raise ValueError("backup de workflow indisponível")
+        plan[path] = (backup, data)
+    return plan
+
+
+def retire(plan, dry):
+    for path, (backup, data) in plan.items():
+        print(f"Arquivar {path.name!r} em .git/toolkit-retired")
+        if not dry:
+            backup.parent.mkdir(mode=0o700, exist_ok=True)
+            if checked(backup) is None:
+                atomic(backup, data)
+                backup.chmod(0o600)
+            if checked(backup) != data or checked(path) != data:
+                raise ValueError("workflow ou backup divergente")
+    if dry:
+        return
+    removed = {}
+    try:
+        for path, (_, data) in plan.items():
+            if checked(path) != data:
+                raise ValueError("workflow alterado durante a migração")
+            path.unlink()
+            removed[path] = data
+    except (ValueError, OSError):
+        for path, data in removed.items():
+            with path.open("xb") as stream:
+                stream.write(data)
+        raise
 
 
 def bundle(profiles):
@@ -112,32 +143,12 @@ def bundle(profiles):
     return content
 
 
-def deploy(root, profiles, dry, catalog=None):
-    templates = versions(catalog or SHARE / "install/ci/workflows")
-    latest = max(templates)
-    workflows = root / ".github/workflows"
+def deploy(root, profiles, dry):
+    plan = retirement(root)
     directory = root / MANAGED
-    for folder in (directory, workflows):
-        if folder.resolve() != folder or (folder.exists() and not folder.is_dir()):
-            raise ValueError(f"destino inválido {folder.relative_to(root)}")
-    installed = versions(workflows)
-    if installed and max(installed) > latest:
-        print("[AVISO] Workflow instalado é mais recente. Próximo passo: atualize o toolkit.")
-        return
-    official = templates[latest]
-    destination = workflows / official.name
-    canonical = official.read_bytes()
-    writes, obsolete, backups = {}, [], {}
-    candidates = [*installed.items(), (None, workflows / LEGACY)]
-    for version, path in candidates:
-        data = checked(path)
-        if data is None:
-            continue
-        if version not in templates or templates[version].read_bytes() != data:
-            backups[backup_name(path, data)] = (path, data)
-        if path != destination:
-            obsolete.append(path)
-
+    if directory.resolve() != directory or (directory.exists() and not directory.is_dir()):
+        raise ValueError("diretório de verificações inválido")
+    writes, obsolete = {}, []
     ledger = directory / "managed.json"
     recorded = json.loads(checked(ledger) or b"{}")
     if not isinstance(recorded, dict):
@@ -158,13 +169,6 @@ def deploy(root, profiles, dry, catalog=None):
         elif current is not None:
             obsolete.append(path)
     state = (json.dumps({k: digest(v) for k, v in content.items()}, sort_keys=True, indent=2) + "\n").encode()
-    if checked(destination) != canonical:
-        writes[destination] = canonical
-
-    for path, (original, data) in backups.items():
-        print(f"Preservar {original.name!r} como {path.name!r}")
-        if not dry and not path.exists():
-            os.link(original, path)
     for path, data in writes.items():
         print(f"Gravar {str(path.relative_to(root))!r}")
         if not dry:
@@ -177,13 +181,22 @@ def deploy(root, profiles, dry, catalog=None):
         print(f"Gravar {MANAGED}/managed.json")
         if not dry:
             atomic(ledger, state)
+    if not dry:
+        local_hook(root, "install")
+    retire(plan, dry)
+
+
+def local_hook(root, action):
+    subprocess.run([str(BINS / "mantis-init"), "--local-pre-push", action, str(root)],
+                   stdin=subprocess.DEVNULL, check=True, timeout=20)
 
 
 def configure(root, files, template, selected, scaffold, dry):
     # Serialize competing installers without adding a lockfile to the checkout.
     fd = os.open(root, os.O_RDONLY)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        local_hook(root, "plan")
         for path in scaffold:
             rel = path.relative_to(template)
             if not (root / rel).exists():
@@ -193,9 +206,13 @@ def configure(root, files, template, selected, scaffold, dry):
             rows.append({"path": ".", "profiles": [selected], "evidence": [".ls-lint.yml"],
                          "checks": [], "omitted": []})
         if not rows:
+            plan = retirement(root)
+            if not dry:
+                local_hook(root, "install")
+            retire(plan, dry)
             print("[INFORMAÇÃO] Nenhuma verificação de CI aplicável.")
             return
-        print(f"[INFORMAÇÃO] CI GitHub em {str(root)!r}. Verificador global: ls-lint.")
+        print(f"[INFORMAÇÃO] Verificações locais em {str(root)!r}. Verificador global: ls-lint.")
         for row in rows:
             print(json.dumps(row, ensure_ascii=True))
         deploy(root, rows, dry)

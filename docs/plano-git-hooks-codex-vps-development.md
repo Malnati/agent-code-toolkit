@@ -87,6 +87,15 @@ consumidor, inventário, documentação e referências nas rotinas de release.
    execução e testes de consumidor. Reverter a configuração pelos backups
    se necessário. A reativação de automação externa exige decisão explícita.
 
+### Verificação da retirada no toolkit
+
+Use o [laboratório Ubuntu](../lab/README.md#revisão-ubuntu-e-instalação-descartável)
+e [teste o pre-push por clone](install.md#pre-push-do-projeto). O pre-push
+local verifica os commits enviados e encadeia o executável anterior.
+A validação integral e o registro do status no GitHub são etapas separadas.
+O aceite de P0.4 ainda depende da proteção obrigatória e da conferência de
+execuções na revisão integrada.
+
 ## Contrato proposto para toolkit-hooks
 
 Os comandos desta seção são metas de implementação. Usar Python do projeto,
