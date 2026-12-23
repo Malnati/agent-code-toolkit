@@ -113,7 +113,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(len(self.rules), 1)
 
     def test_credential_boundary(self):
-        changes = {"AGENT_CODE_TOOLKIT_PAT": "fixture", "ANEETY_FRAMEY_PAT": "framey",
+        changes = {"AGENT_CODE_TOOLKIT_PAT": "fixture", "EXAMPLE_TEAM_PAT": "consumer",
                    "GITHUB_PAT": "legacy", "GH_TOKEN": "other", "MAKEFLAGS": "unsafe", "GITHUB_TOKEN": "other"}
         with patch.dict(os.environ, changes), patch.object(subprocess, "run") as command:
             command.return_value.stdout = json.dumps({"login": "Malnati"}) + "\n200\n"
@@ -151,8 +151,8 @@ class PublicationTests(unittest.TestCase):
             self.execute(self.fail)
         self.assertIsNone(self.status)
 
-    def test_no_fallback_to_framey_or_generic_credentials(self):
-        for key in ("ANEETY_FRAMEY_PAT", "GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN"):
+    def test_no_fallback_to_consumer_or_generic_credentials(self):
+        for key in ("EXAMPLE_TEAM_PAT", "GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN"):
             with patch.dict(os.environ, {key: "wrong"}, clear=True), patch.object(subprocess, "run") as command:
                 with self.assertRaises(ValueError):
                     p.api("user")
@@ -160,7 +160,7 @@ class PublicationTests(unittest.TestCase):
 
     def test_container_uses_stdin_only(self):
         image = "sha256:" + "a" * 64
-        secrets = {"AGENT_CODE_TOOLKIT_PAT": "fixture", "ANEETY_FRAMEY_PAT": "framey"}
+        secrets = {"AGENT_CODE_TOOLKIT_PAT": "fixture", "EXAMPLE_TEAM_PAT": "consumer"}
         with patch.dict(os.environ, secrets, clear=True), patch.object(subprocess, "run") as command:
             command.return_value.returncode = 0
             command.return_value.stdout = '{"login":"Malnati"}\n200\n'
@@ -172,7 +172,7 @@ class PublicationTests(unittest.TestCase):
             self.assertNotIn("--volume", args)
             self.assertNotIn("--mount", args)
             self.assertNotIn("fixture", str(args))
-            self.assertNotIn("framey", str(command.call_args))
+            self.assertNotIn("consumer", str(command.call_args))
             self.assertEqual(command.call_args.kwargs["input"], "Authorization: Bearer fixture\n")
             self.assertFalse(secrets.keys() & command.call_args.kwargs["env"].keys())
 

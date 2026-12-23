@@ -2,7 +2,7 @@
 # Use Git's own index, including the temporary one prepared for partial commits.
 set -eu
 index_cases() (
-    unset GH_TOKEN GITHUB_TOKEN ANEETY_FRAMEY_PAT AGENT_CODE_TOOLKIT_PAT
+    unset GH_TOKEN GITHUB_TOKEN EXAMPLE_TEAM_PAT AGENT_CODE_TOOLKIT_PAT
     unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG_COUNT SKIP
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
     export HOME="$work" PRE_COMMIT_HOME="$work/cache"
@@ -69,7 +69,7 @@ index_cases() (
 #!/bin/sh
 set -eu
 [ "$1 $2 $3" = '--no-verify --disable-filter detect_secrets.filters.allowlist.is_line_allowlisted' ]
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}${PYTHONPATH-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}${PYTHONPATH-}" ]
 shift 3
 [ "$#" -gt 0 ]
 printf 'Traceback PRIVATE_FIXTURE\n' >&2
@@ -80,7 +80,7 @@ STUB
     cat > "$work/ls-lint" <<'STUB'
 #!/bin/sh
 set -eu
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${ANEETY_FRAMEY_PAT-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${EXAMPLE_TEAM_PAT-}" ]
 grep -q 'kebab-case' .ls-lint.yml
 printf 'PRIVATE_FIXTURE\n' >&2
 [ ! -f WrongCase.md ]
@@ -113,7 +113,7 @@ STUB
         cp 'note with spaces.txt' "$work/original"
         rc=0
         PATH="$work:$PATH" GH_TOKEN=synthetic GITHUB_TOKEN=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
-            ANEETY_FRAMEY_PAT=synthetic PYTHONPATH=synthetic sh "$gate" > "$work/output" 2>&1 || rc=$?
+            EXAMPLE_TEAM_PAT=synthetic PYTHONPATH=synthetic sh "$gate" > "$work/output" 2>&1 || rc=$?
         case "$scenario" in
             clean|partially-staged|deletion) [ "$rc" = 0 ] || exit "$step" ;;
             *) [ "$rc" != 0 ] || exit "$step" ;;

@@ -16,7 +16,7 @@ finish() {
 }
 trap finish EXIT
 cases() (
-    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT EXAMPLE_TEAM_PAT
     unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG_COUNT SKIP
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
     export HOME="$work" PRE_COMMIT_HOME="$work/cache"
@@ -43,7 +43,7 @@ cases() (
     cat > install/install.sh <<'STUB'
 #!/bin/sh
 set -eu
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}" ]
 [ -d "$HOME" ] && [ -d "$TMPDIR" ] || exit 64
 case "$*" in
     "check --profile minimal") stage=check ;;
@@ -75,7 +75,7 @@ STUB
 #!/bin/sh
 set -eu
 tools=${PATH%%:*}
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}" ]
 [ ! -e .env ] && [ ! -e .git ] && [ ! -e packages/similarity-python/private.txt ] || exit 62
 for package in packages/*; do [ "$(cat "$package/source")" = committed ]; done
 case "$0" in
@@ -112,7 +112,7 @@ STUB
 #!/bin/sh
 set -eu
 tools=$(dirname -- "$0")
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}${NODE_OPTIONS-}${NPM_TOKEN-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}${NODE_OPTIONS-}${NPM_TOKEN-}" ]
 [ ! -e .env ] && [ ! -e .git ] && [ ! -e packages/similarity-python/private.txt ] || exit 62
 for package in packages/*; do [ "$(cat "$package/source")" = committed ]; done
 case "$*" in
@@ -161,7 +161,7 @@ STUB
                 short) expected=$(printf '%.10s' "$commit") ;;
             esac
             rc=0
-            GH_TOKEN=synthetic GITHUB_TOKEN=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic ANEETY_FRAMEY_PAT=synthetic \
+            GH_TOKEN=synthetic GITHUB_TOKEN=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic EXAMPLE_TEAM_PAT=synthetic \
                 NODE_OPTIONS=synthetic NPM_TOKEN=synthetic TOOLKIT_EXPECT_COMMIT="$expected" \
                 sh "$gate" "$mode" > "$work/log" 2>&1 || rc=$?
             events=$(paste -sd ' ' "$work/bin/events")

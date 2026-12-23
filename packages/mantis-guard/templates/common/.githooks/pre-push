@@ -145,8 +145,8 @@ if __name__ == "__main__":
                 raise ValueError
             # Git streams the same ref list to both hooks, including delete-only pushes.
             private = {"GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN", "AGENT_CODE_TOOLKIT_PAT",
-                       "ANEETY_FRAMEY_PAT", "OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
-            env = {k: v for k, v in os.environ.items() if k not in private}
+                       "OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
+            env = {k: v for k, v in os.environ.items() if k not in private and not k.endswith("_PAT")}
             result = subprocess.run([str(prior), *sys.argv[1:]], input=raw, env=env, check=False)
             sys.exit(result.returncode if result.returncode >= 0 else 128 - result.returncode)
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):

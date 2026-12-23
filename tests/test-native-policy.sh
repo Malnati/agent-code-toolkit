@@ -16,7 +16,7 @@ finish() {
 }
 trap finish EXIT
 cases() (
-    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT EXAMPLE_TEAM_PAT
     export HOME="$work" PRE_COMMIT_HOME="$work/cache"
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
     unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR GIT_CONFIG_COUNT SKIP
@@ -34,7 +34,7 @@ cases() (
 set -eu
 [ "$1 $2 $3" = 'execpolicy check --rules' ] && [ "$5" = -- ] || exit 34
 [ -d "$CODEX_HOME" ] && [ "$HOME" = "$CODEX_HOME" ] || exit 35
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ] || exit 36
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}" ] || exit 36
 scenario=$(cat "$4")
 shift 5
 echo 'Traceback PRIVATE_FIXTURE' >&2
@@ -107,7 +107,7 @@ STUB
             missing-policy) rm "$rules" ;;
         esac
         rc=0
-        GH_TOKEN=synthetic GITHUB_TOKEN=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic ANEETY_FRAMEY_PAT=synthetic \
+        GH_TOKEN=synthetic GITHUB_TOKEN=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic EXAMPLE_TEAM_PAT=synthetic \
             sh "$gate" > "$work/log" 2>&1 || rc=$?
         case "$scenario" in
             success) [ "$rc" = 0 ] || exit 81 ;;

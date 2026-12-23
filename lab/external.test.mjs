@@ -19,7 +19,7 @@ test('somente operações estruturadas sobre checkouts e arquivos locais', () =>
     [{ op: 'find', file }], [{ op: 'symbols', file, code: 'print(1)' }]]) {
     assert.throws(() => plan(bad));
   }
-  assert.throws(() => parsePlan({ repo: '../framey', steps }));
+  assert.throws(() => parsePlan({ repo: '../outside', steps }));
 });
 
 test('MCP interrompe em caso de timeout, id incorreto, erro JSON-RPC ou EOF', async () => {
@@ -99,5 +99,21 @@ test('MCP rejeita lançador divergente, servidor inativo, erro e conteúdo vazio
   assert.throws(() => textResult({ content: [] }, 'find_code'));
   for (const failed of [{ isError: true, content }, { content: [] }, {}, { content: [{}] }]) {
     assert.throws(() => textResult(failed));
+  }
+});
+
+test('additional checkouts require an explicit safe name', async () => {
+  const previous = process.env.TOOLKIT_READONLY_REPOS;
+  try {
+    process.env.TOOLKIT_READONLY_REPOS = 'sample-api ../outside .git /root';
+    const extra = await import('./external.mjs?mounts');
+    const steps = [{ op: 'head' }];
+    assert.equal(extra.parsePlan({ repo: 'sample-api', steps }).repo, 'sample-api');
+    for (const repo of ['unlisted', '../outside', '.git', '/root']) {
+      assert.throws(() => extra.parsePlan({ repo, steps }));
+    }
+  } finally {
+    if (previous === undefined) delete process.env.TOOLKIT_READONLY_REPOS;
+    else process.env.TOOLKIT_READONLY_REPOS = previous;
   }
 });

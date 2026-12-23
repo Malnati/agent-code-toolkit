@@ -9,24 +9,21 @@ trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 export PATH="$work/bin:$PATH" EVENTS="$work/events"
 mkdir bin
-for name in agent-code-toolkit framey framey-agents framey-backend framey-devops framey-qa framey-sspa framey-website; do
-    owner=Aneety
-    if [ "$name" = agent-code-toolkit ]; then owner=Malnati; fi
-    git init -q --template= "$name"
-    git -C "$name" remote add origin "https://github.com/$owner/$name.git"
-    git -C "$name" -c user.email=a@example.org -c user.name=A commit -qm init --allow-empty
-done
+name=agent-code-toolkit
+owner=Malnati
+git init -q --template= "$name"
+git -C "$name" remote add origin "https://github.com/$owner/$name.git"
+git -C "$name" -c user.email=a@example.org -c user.name=A commit -qm init --allow-empty
 mkdir agent-code-toolkit/lab
 cp "$root/lab/setup-codex-cloud.sh" agent-code-toolkit/lab/
 cat > bin/curl <<'MOCK'
 #!/bin/sh
 set -eu
-test -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}"
+test -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}"
 case "$*" in *fixture*) exit 10 ;; esac
 for url do :; done
 case "$url" in
     https://api.github.com/repos/Malnati/agent-code-toolkit/git/ref/heads/main) expected=fixtureToolkit ;;
-    https://api.github.com/repos/Aneety/framey*/git/ref/heads/main) expected=fixtureFramey ;;
     *) exit 11 ;;
 esac
 test "$(cat)" = "Authorization: Bearer $expected"
@@ -39,7 +36,7 @@ cp "$root/lab/maintain-codex-cloud.sh" agent-code-toolkit/lab/
 cat > bin/docker <<'MOCK'
 #!/bin/sh
 set -eu
-test -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}"
+test -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}"
 case "$*" in
     *fixture*) exit 10 ;;
     *" build "*) step=build ;;
@@ -54,7 +51,7 @@ if [ "${FAIL-}" = "$step" ]; then exit 12; fi
 MOCK
 chmod +x bin/docker
 unset CODEX_PROXY_CERT
-export AGENT_CODE_TOOLKIT_PAT=fixtureToolkit ANEETY_FRAMEY_PAT=fixtureFramey
+export AGENT_CODE_TOOLKIT_PAT=fixtureToolkit EXAMPLE_TEAM_PAT=fixtureOtherTeam
 export GITHUB_PAT=fixtureLegacy GH_TOKEN=fixtureOther GITHUB_TOKEN=fixtureOther
 unset RESPONSE
 check() {
@@ -68,34 +65,30 @@ check() {
         exit 1
     }
 }
-check 0 8
+check 0 1
 test ! -s "$EVENTS.steps"
-check 0 8 ''
+check 0 1 ''
 test "$(paste -sd, "$EVENTS.steps")" = info,build,start,doctor
-FAIL=build check 12 8 ''
+FAIL=build check 12 1 ''
 test "$(paste -sd, "$EVENTS.steps")" = info,build
-FAIL=start check 12 8 ''
+FAIL=start check 12 1 ''
 test "$(paste -sd, "$EVENTS.steps")" = info,build,start
-FAIL=doctor check 12 8 ''
-AGENT_CODE_TOOLKIT_PAT='' ANEETY_FRAMEY_PAT='' check 0 0 ''
+FAIL=doctor check 12 1 ''
+AGENT_CODE_TOOLKIT_PAT='' check 0 0 ''
 test "$(paste -sd, "$EVENTS.steps")" = info,build,start,doctor
-AGENT_CODE_TOOLKIT_PAT='' ANEETY_FRAMEY_PAT='' check 2 0
-ANEETY_FRAMEY_PAT='' check 2 0 ''
+AGENT_CODE_TOOLKIT_PAT='' check 2 0
 sh agent-code-toolkit/lab/maintain-codex-cloud.sh >result 2>&1
 test "$(paste -sd, "$EVENTS.steps")" = info,build,start,doctor
-RESPONSE='200 app' check 0 8
+RESPONSE='200 app' check 0 1
 grep -q OAuth result
 AGENT_CODE_TOOLKIT_PAT='' check 2 0
-ANEETY_FRAMEY_PAT='' check 2 0
-ANEETY_FRAMEY_PAT='bad
+AGENT_CODE_TOOLKIT_PAT='bad
 header' check 2 0
 RESPONSE='401 ' check 1 1
 RESPONSE='302 ' check 1 1
-git -C framey remote set-url --push origin https://github.com/Aneety/other.git
+git -C agent-code-toolkit remote set-url --push origin https://github.com/Example/other.git
 check 2 0
-git -C framey config --unset remote.origin.pushurl
-git -C framey remote set-url origin https://github.com/Malnati/framey.git
+git -C agent-code-toolkit config --unset remote.origin.pushurl
+git -C agent-code-toolkit remote set-url origin https://github.com/Example/agent-code-toolkit.git
 check 2 0
-mv framey missing
-AGENT_CODE_TOOLKIT_PAT='' ANEETY_FRAMEY_PAT='' check 2 0 ''
-check 2 0
+AGENT_CODE_TOOLKIT_PAT='' check 2 0 ''

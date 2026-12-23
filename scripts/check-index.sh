@@ -2,7 +2,11 @@
 # Verify the effective Git index, including Git's temporary index for --only.
 set -eu
 umask 077
-unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT
+# Strip any project-specific PAT before invoking tools.
+for pat_name in $(/usr/bin/awk 'BEGIN {for (k in ENVIRON) if (k ~ /^[a-zA-Z_][a-zA-Z0-9_]*_PAT$/) print k}'); do
+    unset "$pat_name"
+done
 export LC_ALL=C GIT_NO_REPLACE_OBJECTS=1
 
 check_index() (
@@ -47,7 +51,9 @@ check_index() (
         ids=${meta% *}
         blob=${ids##* }
         case "$blob" in ""|*[!0-9a-f]*) exit 1 ;; esac
-        git cat-file blob "$blob" > "$work/blobs/$blob.txt"
+        target="$work/blobs/$blob.txt"
+        if [ "$path" = manifest/inventory.json ]; then target="$work/blobs/inventory.txt"; fi
+        git cat-file blob "$blob" > "$target"
         name="$work/names/$path"
         mkdir -p -- "${name%/*}"
         : > "$name"
@@ -64,6 +70,9 @@ check_index() (
     fi
 
     if [ -s "$work/changes" ]; then
+        if [ -f "$work/blobs/inventory.txt" ]; then
+            python3 -I "$root/scripts/inventory-scan.py" "$work/blobs/inventory.txt" || exit 6
+        fi
         scanner="$root/packages/mcp-python-security/.venv/bin/detect-secrets-hook"
         [ -f "$scanner" ] && [ -x "$scanner" ] || exit 6
         (cd "$work/blobs" &&

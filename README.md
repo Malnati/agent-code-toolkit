@@ -16,8 +16,7 @@ Este repositório é a fonte dos componentes próprios, publicados sob
 [avisos de terceiros](THIRD_PARTY_NOTICES.md). A instalação e o inventário
 funcionam sem outros clones.
 
-Para testar o Codex em Ubuntu 24.04 com Docker rootless e os checkouts do
-Framey montados no Cloud, consulte o [laboratório de integração](lab/README.md).
+Para testar o Codex em Ubuntu 24.04 com Docker rootless no Cloud, consulte o [laboratório de integração](lab/README.md).
 Com a imagem completa em execução, `make lab-validate` testa o
 [controle externo pelo Codex Cloud](lab/README.md#controle-externo-pelo-codex-cloud)
 com hooks MANTIS e consultas reais aos MCPs ast-grep e Serena.
