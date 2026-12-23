@@ -18,6 +18,9 @@ funcionam sem outros clones.
 
 Para testar o Codex em Ubuntu 24.04 com Docker rootless e os checkouts do
 Framey montados no Cloud, consulte o [laboratório de integração](lab/README.md).
+Com a imagem completa em execução, `make lab-validate` testa o
+[controle externo pelo Codex Cloud](lab/README.md#controle-externo-pelo-codex-cloud)
+com hooks MANTIS e consultas reais aos MCPs ast-grep e Serena.
 
 Veja o [plano de migração para Git hooks e desenvolvimento na VPS](docs/plano-git-hooks-codex-vps-development.md)
 e o [upgrade de usuário sem APT](docs/install.md#upgrade-da-conta-sem-apt).

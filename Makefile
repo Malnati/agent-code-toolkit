@@ -29,6 +29,12 @@ lab-build: lab-setup
 
 lab-unit:
 	python3 -m unittest discover -s lab
+	node --test lab/external.test.mjs
+
+.PHONY: lab-exec lab-validate
+lab-exec lab-validate:
+	@$(COMPOSE) exec -T -w /srv/workspaces/agent-code-toolkit codex \
+	  /home/dev/.local/agent-code-toolkit/bin/node lab/control.mjs $@
 
 lab-test: lab-unit lab-build
 	$(COMPOSE) run --rm probe

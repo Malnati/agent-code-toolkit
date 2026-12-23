@@ -1,0 +1,27 @@
+{
+  "repo": "agent-code-toolkit",
+  "steps": [
+    {
+      "op": "head"
+    },
+    {
+      "op": "find",
+      "file": "tests/fixtures/similarity/orders.py",
+      "pattern": "return $EXPR"
+    },
+    {
+      "op": "find",
+      "file": "tests/fixtures/similarity/orders.py",
+      "pattern": "return no_such_method_4389()"
+    },
+    {
+      "op": "symbols",
+      "file": "tests/fixtures/similarity/orders.py"
+    },
+    {
+      "op": "symbols",
+      "name": "nonexistent_control_4389",
+      "file": "tests/fixtures/similarity/orders.py"
+    }
+  ]
+}

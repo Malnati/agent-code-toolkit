@@ -9,7 +9,7 @@ trocar de branch. Não execute comandos destrutivos para limpar o laboratório.
 ## Preparação
 
 Na raiz de `agent-code-toolkit`, use Linux com Docker rootless e BuildKit,
-Compose v2.24.4 ou superior, GNU Make, dpkg, jq, curl, Python 3, Git, tar e
+Compose v2.24.4 ou superior, GNU Make, dpkg, jq, curl, Python 3, Node.js 22.18+, Git, tar e
 sha256sum. O Cloud deve colocar como irmãos do toolkit os diretórios
 `framey`, `framey-agents`, `framey-backend`, `framey-devops`, `framey-qa`,
 `framey-sspa` e `framey-website`. Não se cria um diretório ausente.
@@ -73,6 +73,60 @@ do laboratório adapta apenas a cópia de build de `codex-vps.sh` e
 O inventário dessa cópia é regenerado. Essa variante difere do instalador
 de produção. Os arquivos do checkout permanecem intactos. Não publique a
 imagem do laboratório.
+
+## Controle externo pelo Codex Cloud
+
+Com a imagem instalada em execução, a sessão Cloud interpreta o prompt e
+envia um plano JSON pela entrada padrão. O executor usa o usuário `dev`,
+os hooks registrados em `/home/dev/.codex` e os MCPs locais por stdio.
+Não requer login no Codex interno. Não envie segredos no plano.
+
+```sh
+make lab-up LAB_IMAGE=installed
+make lab-exec < lab/diagnostic.json
+make lab-validate
+```
+
+Por exemplo, para localizar retornos e listar símbolos em um arquivo:
+
+```sh
+make lab-exec <<'JSON'
+{
+  "repo": "agent-code-toolkit",
+  "steps": [
+    {"op": "find", "file": "tests/fixtures/similarity/orders.py", "pattern": "return $EXPR"},
+    {"op": "symbols", "file": "tests/fixtures/similarity/orders.py"}
+  ]
+}
+JSON
+```
+
+Selecione um dos oito checkouts pelo nome e inclua de 1 a 12 operações.
+O executor começa com `toolkit-doctor`. A operação `head` consulta a revisão Git.
+`find` usa `ast-grep.find_code` e devolve até 20 linhas de início, contando
+a partir de 1. `symbols` usa o LSP do Serena para listar símbolos ou consultar
+um identificador pelo campo opcional `name`. O executor aceita arquivos Python
+de até 1 MiB e recusa links simbólicos. Cada análise usa uma cópia isolada
+chamada `sample.py`. Isso evita gravar configurações no checkout e limita o
+contexto ao arquivo. Não há execução de shell, REPL ou patches arbitrários
+fornecidos no plano.
+
+Cada operação de shell ou chamada MCP `tools/call` passa por `PreToolUse` e,
+se iniciada, por `PostToolUse`. O turno termina com `Stop`, inclusive nas
+falhas. A inicialização do transporte e a descoberta de ferramentas são
+internas. Confira os eventos JSON em stderr e o resultado final em stdout.
+Falhas, respostas inválidas e recusas interrompem a execução com código
+diferente de zero. O `Stop` pode apontar alterações preexistentes no checkout.
+
+`lab-validate` verifica a ordem dos eventos e as respostas de buscas positivas
+e negativas no [plano de diagnóstico](diagnostic.json). Em um Git descartável,
+exige a recusa de uma chamada direta ao ast-grep, a detecção de `BadName.md`
+e o bloqueio do encerramento até a correção para `bad-name.md`. As três
+recusas esperadas têm `fixture: true`. O teste só passa se a correção for aceita.
+
+O executor chama os hooks do MANTIS por conta própria. Ele não intercepta
+outros comandos Docker, não implementa o sandbox do Codex e não atesta o
+despacho nativo de eventos pelo CLI interno. Use código de confiança.
 
 ## Prompts e configuração
 
