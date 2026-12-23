@@ -34,18 +34,26 @@ printf '%s\n' "$url" >> "$EVENTS"
 printf '%s' "${RESPONSE-200 }"
 MOCK
 chmod +x bin/curl
-mkdir agent-code-toolkit/install
-cat > agent-code-toolkit/install/install.sh <<'MOCK'
+cp "$root/lab/cloud-runtime.sh" agent-code-toolkit/lab/
+cp "$root/lab/maintain-codex-cloud.sh" agent-code-toolkit/lab/
+cat > bin/docker <<'MOCK'
 #!/bin/sh
 set -eu
 test -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}"
-test "$CODEX_HOME" = "$HOME/.codex"
-test "$HOME" = "${EVENTS%/*}/.agent-code-toolkit-cloud/home"
-echo "$1" >> "$EVENTS.steps"
-if [ "${FAIL-}" = "$1" ]; then exit 12; fi
+case "$*" in
+    *fixture*) exit 10 ;;
+    *" build "*) step=build ;;
+    *" up "*) step=start ;;
+    *" exec "*toolkit-doctor*) step=doctor ;;
+    *" exec "*lab-validate*) step=validate ;;
+    *" info "*) step=info ;;
+    *) exit 11 ;;
+esac
+echo "$step" >> "$EVENTS.steps"
+if [ "${FAIL-}" = "$step" ]; then exit 12; fi
 MOCK
-cp agent-code-toolkit/install/install.sh bin/uv
-chmod +x bin/uv
+chmod +x bin/docker
+unset CODEX_PROXY_CERT
 export AGENT_CODE_TOOLKIT_PAT=fixtureToolkit ANEETY_FRAMEY_PAT=fixtureFramey
 export GITHUB_PAT=fixtureLegacy GH_TOKEN=fixtureOther GITHUB_TOKEN=fixtureOther
 unset RESPONSE
@@ -63,11 +71,18 @@ check() {
 check 0 8
 test ! -s "$EVENTS.steps"
 check 0 8 ''
-test "$(paste -sd, "$EVENTS.steps")" = check,install,venv,pip,sync,doctor
-FAIL=install check 12 8 ''
-test "$(paste -sd, "$EVENTS.steps")" = check,install
-FAIL=sync check 12 8 ''
-test "$(paste -sd, "$EVENTS.steps")" = check,install,venv,pip,sync
+test "$(paste -sd, "$EVENTS.steps")" = info,build,start,doctor
+FAIL=build check 12 8 ''
+test "$(paste -sd, "$EVENTS.steps")" = info,build
+FAIL=start check 12 8 ''
+test "$(paste -sd, "$EVENTS.steps")" = info,build,start
+FAIL=doctor check 12 8 ''
+AGENT_CODE_TOOLKIT_PAT='' ANEETY_FRAMEY_PAT='' check 0 0 ''
+test "$(paste -sd, "$EVENTS.steps")" = info,build,start,doctor
+AGENT_CODE_TOOLKIT_PAT='' ANEETY_FRAMEY_PAT='' check 2 0
+ANEETY_FRAMEY_PAT='' check 2 0 ''
+sh agent-code-toolkit/lab/maintain-codex-cloud.sh >result 2>&1
+test "$(paste -sd, "$EVENTS.steps")" = info,build,start,doctor
 RESPONSE='200 app' check 0 8
 grep -q OAuth result
 AGENT_CODE_TOOLKIT_PAT='' check 2 0
@@ -82,4 +97,5 @@ git -C framey config --unset remote.origin.pushurl
 git -C framey remote set-url origin https://github.com/Malnati/framey.git
 check 2 0
 mv framey missing
+AGENT_CODE_TOOLKIT_PAT='' ANEETY_FRAMEY_PAT='' check 2 0 ''
 check 2 0

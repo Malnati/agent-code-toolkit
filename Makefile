@@ -6,14 +6,26 @@ ARCH := linux-$(shell dpkg --print-architecture)
 pin = jq -er --arg arch "$(ARCH)" '.pinned_third_party[] | select(.name=="codex") | $(1)' manifest/sources.lock
 export CODEX_SHA = $(shell $(call pin,.assets[$$arch]))
 
-.PHONY: cloud-setup lab-setup cloud-check cloud-test
+.PHONY: cloud-setup cloud-maintenance lab-setup cloud-check cloud-test cloud-exec cloud-down native-test
 cloud-setup lab-setup:
 	@sh lab/setup-codex-cloud.sh
+
+cloud-maintenance:
+	@sh lab/maintain-codex-cloud.sh
 
 cloud-check:
 	@sh lab/setup-codex-cloud.sh --check
 
 cloud-test:
+	@sh lab/cloud-runtime.sh test
+
+cloud-exec:
+	@sh lab/cloud-runtime.sh exec
+
+cloud-down:
+	@sh lab/cloud-runtime.sh down
+
+native-test:
 	@sh lab/test-codex-cloud.sh
 
 .PHONY: lab-docker-setup lab-build lab-test lab-unit

@@ -1,0 +1,41 @@
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS system
+RUN apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      bubblewrap ca-certificates curl git jq python3 ripgrep tar tmux unzip xz-utils util-linux && \
+    rm -rf /var/lib/apt/lists/* && \
+    usermod -G '' -l dev -d /home/dev -m ubuntu && groupmod -n dev ubuntu && \
+    install -d -o dev -g dev /srv/workspaces /home/dev/.codex /home/dev/.cache
+ENV HOME=/home/dev PATH=/home/dev/.local/agent-code-toolkit/bin:$PATH
+WORKDIR /srv/workspaces
+
+FROM system AS build
+# The proxy root belongs only to the disposable build stage.
+RUN --mount=type=secret,id=cloud_ca \
+    if test -s /run/secrets/cloud_ca; then \
+      cp /run/secrets/cloud_ca /usr/local/share/ca-certificates/build.crt && update-ca-certificates; \
+    fi
+ENV UV_SYSTEM_CERTS=true NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+WORKDIR /opt/source
+COPY manifest/sources.lock manifest/
+COPY install/lib/ install/lib/
+RUN chmod -R a+rX .
+USER dev
+RUN set -eu; . ./install/lib/common.sh; . ./install/lib/codex-vps.sh; \
+    REPO_ROOT=$PWD; deployment_prefix="$HOME/.local/agent-code-toolkit"; deployment_dry=0; \
+    deployment_release node node; deployment_release uv uv; deployment_release codex codex; \
+    UV_PYTHON_BIN_DIR="$deployment_prefix/bin" uv python install --no-config 3.13
+
+COPY --chown=1000:1000 . .
+RUN python3 scripts/build-inventory.py --check && sh distribution/provision.sh
+ENV PYTHON_SECURITY_TOOL_DIR=/home/dev/.local/agent-code-toolkit/bin OFFLINE_CACHE_DIR=/home/dev/trivy-cache
+ARG DATABASE_DAY
+RUN set -eu; sh scripts/setup-python-security-tools.sh; \
+    cd "$HOME"; toolkit-doctor; \
+    mkdir runtime; mv .local .codex .serena trivy-cache runtime/
+
+FROM system AS toolkit
+COPY --from=build --chown=1000:1000 /home/dev/runtime/ /home/dev/
+ENV CODEX_HOME=/home/dev/.codex UV_OFFLINE=1 UV_NO_PYTHON_DOWNLOADS=1 \
+    PYTHON_SECURITY_TOOL_DIR=/home/dev/.local/agent-code-toolkit/bin \
+    OFFLINE_CACHE_DIR=/home/dev/trivy-cache ALLOWED_WORKSPACE_DIR=/srv/workspaces
+USER dev
+CMD ["sleep", "infinity"]
