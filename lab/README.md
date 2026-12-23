@@ -54,7 +54,7 @@ Na raiz do toolkit, use os comandos abaixo.
 | `make cloud-setup` ou `make lab-setup` | Inicialização |
 | `make cloud-maintenance` | Reaplicação após restauração |
 | `make cloud-check` | Validação estrita de Git e GitHub com os dois PATs |
-| `make cloud-test` | Consultas ast-grep e Serena, ordem dos hooks e recusas MANTIS em projeto descartável |
+| `make cloud-test` | Análise Python e TypeScript offline, scanner Python, consultas ast-grep e Serena, ordem dos hooks e recusas MANTIS em projeto descartável |
 | `make cloud-exec < lab/diagnostic.json` | Execução de um plano estruturado pelo agente externo |
 | `make cloud-down` | Encerramento do projeto de testes |
 | `make native-test` | Suíte legada em um host que já tenha o prefixo e a venv nativos |

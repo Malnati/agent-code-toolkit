@@ -34,7 +34,7 @@ RUN set -eu; sh scripts/setup-python-security-tools.sh; \
 
 FROM system AS toolkit
 COPY --from=build --chown=1000:1000 /home/dev/runtime/ /home/dev/
-ENV CODEX_HOME=/home/dev/.codex UV_OFFLINE=1 UV_NO_PYTHON_DOWNLOADS=1 \
+ENV CODEX_HOME=/home/dev/.codex UV_OFFLINE=1 UV_NO_SYNC=1 UV_NO_PYTHON_DOWNLOADS=1 \
     PYTHON_SECURITY_TOOL_DIR=/home/dev/.local/agent-code-toolkit/bin \
     OFFLINE_CACHE_DIR=/home/dev/trivy-cache ALLOWED_WORKSPACE_DIR=/srv/workspaces
 USER dev

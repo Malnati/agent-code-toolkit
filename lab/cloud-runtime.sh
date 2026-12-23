@@ -25,7 +25,9 @@ case "${1-}" in
         engine build "$@" .
         compose up -d --no-build --pull never toolkit
         compose exec -T toolkit toolkit-doctor ;;
-    test) compose exec -T toolkit node lab/control.mjs lab-validate ;;
+    test)
+        compose exec -T toolkit sh lab/verify-runtime.sh
+        compose exec -T toolkit node lab/control.mjs lab-validate ;;
     exec) compose exec -T toolkit node lab/control.mjs lab-exec ;;
     down) compose down ;;
     *) exit 2 ;;
