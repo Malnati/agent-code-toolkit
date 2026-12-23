@@ -4,13 +4,12 @@ O agente gerenciado, o login do Cloud e o acesso ao GitHub ficam na sessão.
 O [Compose de testes](compose.test.yaml) executa a imagem de
 [distribuição](../distribution/README.md) em Ubuntu 24.04, com a conta
 `dev`, os hooks restritos e os MCPs. A validação funciona sem login no
-Codex interno. Os oito checkouts são montados somente para leitura. O
+Codex interno. O checkout do toolkit é montado somente para leitura. O
 serviço não tem rede, socket do motor ou acesso ao HOME do host.
 
 ## Inicialização e manutenção do Cloud
 
-Use uma revisão que contenha estes arquivos e mantenha os oito checkouts
-como irmãos em `/workspace`. O ambiente do Cloud fornece Git, curl 7.84+,
+Use uma revisão que contenha estes arquivos e mantenha o checkout `agent-code-toolkit` em `/workspace`. O ambiente do Cloud fornece Git, curl 7.84+,
 Docker rootless com BuildKit, Compose v2 e os certificados da sessão.
 O primeiro build baixa os artefatos e a base Trivy. Reserve espaço para a
 imagem, o cache do build e o sistema de arquivos do serviço.
@@ -37,13 +36,11 @@ uma nova configuração do ambiente Cloud.
 | Variável de execução | Repositórios com leitura de conteúdo |
 | --- | --- |
 | `AGENT_CODE_TOOLKIT_PAT` | `Malnati/agent-code-toolkit` |
-| `ANEETY_FRAMEY_PAT` | `framey`, `framey-agents`, `framey-backend`, `framey-devops`, `framey-qa`, `framey-sspa` e `framey-website` na organização Aneety |
 
-Configure os dois PATs no ambiente. Se ambos estiverem indisponíveis durante
-a preparação, a etapa local continua e registra um aviso. Uma variável
-isolada falha. O script exige `origin` HTTPS de leitura e escrita no formato
-`https://github.com/ORG/REPO.git`. Envia cada PAT pela entrada padrão do curl
-apenas para a leitura de main e retira os tokens antes do build. Um aviso de
+Configure o PAT para a leitura do GitHub. Se estiver indisponível durante
+a preparação, a etapa local continua e registra um aviso. O script exige `origin` HTTPS de leitura e escrita no formato
+`https://github.com/ORG/REPO.git`. Envia o PAT pela entrada padrão do curl
+apenas para a leitura de main e retira o token antes do build. Um aviso de
 OAuth significa que o acesso do Cloud foi intermediado e a leitura não
 comprova os escopos individuais.
 
@@ -53,7 +50,7 @@ Na raiz do toolkit, use os comandos abaixo.
 | --- | --- |
 | `make cloud-setup` ou `make lab-setup` | Inicialização |
 | `make cloud-maintenance` | Reaplicação após restauração |
-| `make cloud-check` | Validação estrita de Git e GitHub com os dois PATs |
+| `make cloud-check` | Validação estrita de Git e GitHub com o PAT do toolkit |
 | `make cloud-test` | Análise Python e TypeScript offline, scanner Python, consultas ast-grep e Serena, ordem dos hooks e recusas MANTIS em projeto descartável |
 | `make cloud-exec < lab/diagnostic.json` | Execução de um plano estruturado pelo agente externo |
 | `make cloud-down` | Encerramento do projeto de testes |
@@ -65,7 +62,7 @@ reproduzir o kernel da VPS ou emitir um status de publicação do Ubuntu.
 
 ## Laboratório opcional em Ubuntu 24.04 com Docker
 
-O serviço `codex` monta os oito checkouts **reais**, incluindo seus diretórios
+O serviço `codex` monta o checkout **real**, incluindo seu diretório
 `.git`, com leitura e escrita. Uma edição, troca de branch ou commit no
 container afeta imediatamente o Cloud. Parar ou recriar o serviço preserva
 essas mudanças. Use uma branch de teste e confira `make lab-diff` antes de
@@ -75,9 +72,7 @@ trocar de branch. Não execute comandos destrutivos para limpar o laboratório.
 
 Na raiz de `agent-code-toolkit`, use Linux com Docker rootless e BuildKit,
 Compose v2.24.4 ou superior, GNU Make, dpkg, jq, curl, Python 3, Node.js 22.18+, Git, tar e
-sha256sum. O Cloud deve colocar como irmãos do toolkit os diretórios
-`framey`, `framey-agents`, `framey-backend`, `framey-devops`, `framey-qa`,
-`framey-sspa` e `framey-website`. Não se cria um diretório ausente.
+sha256sum. O Compose monta apenas o checkout do toolkit.
 O UID 1000 de dentro do container precisa ter acesso aos checkouts e ao Git.
 Este Cloud mapeia o UID 1000 para o mesmo UID no host. Confira o mapeamento
 antes de usar outra máquina. Não use chmod recursivo ou safe.directory global.
@@ -102,7 +97,7 @@ make lab-shell
 - `lab-default` repete a prova com o seccomp padrão do Docker. Neste Cloud
   espera-se código diferente de zero por bloqueio dos namespaces.
 - `lab-up` inicia o container e chama `lab-check` para validar UID,
-  privilégios e os oito repositórios. `lab-integration` repete a prova no
+  privilégios e o repositório do toolkit. `lab-integration` repete a prova no
   serviço e verifica no host uma gravação temporária do Codex em
   `lab/.tmp`. Não há clone, sincronização, token GitHub ou montagem do
   diretório pessoal do host. Para operações remotas autenticadas, use o Git
@@ -166,7 +161,7 @@ make lab-exec <<'JSON'
 JSON
 ```
 
-Selecione um dos oito checkouts pelo nome e inclua de 1 a 12 operações.
+Selecione `agent-code-toolkit` e inclua de 1 a 12 operações.
 O executor começa com `toolkit-doctor`. A operação `head` consulta a revisão Git.
 `find` usa `ast-grep.find_code` e devolve até 20 linhas de início, contando
 a partir de 1. `symbols` usa o LSP do Serena para listar símbolos ou consultar
@@ -215,7 +210,7 @@ MCPs esperados. Omitir a variável não desfaz uma substituição anterior no
 mesmo container. `LAB_MODEL` seleciona o modelo ao iniciar o serviço.
 `make lab-run` envia o prompt de diagnóstico de `lab/smoke.md` ou o arquivo
 indicado por `LAB_PROMPT`. Revise o prompt antes de executar. O workspace
-gravável contém os oito repositórios.
+gravável contém o repositório do toolkit.
 
 ## Limites da prova
 
@@ -263,8 +258,8 @@ O executor exige o checkout limpo na raiz, origin HTTPS de
 O único PAT lido é `AGENT_CODE_TOOLKIT_PAT`. Restrinja-o a este repositório
 com leitura de conteúdo e pull requests e escrita em **Commit statuses**.
 Para criar a regra dedicada, também é necessária escrita em **Administration**.
-O publicador ignora `ANEETY_FRAMEY_PAT`, reservado ao Framey, e credenciais genéricas.
-Nunca passe os tokens ao Compose, ao serviço de desenvolvimento ou aos testes.
+O publicador ignora credenciais de outros projetos.
+Nunca passe o token ao Compose, ao serviço de desenvolvimento ou aos testes.
 
 ### Diagnóstico da rede e acesso pelo container
 
@@ -322,3 +317,13 @@ regras são mantidas. A regra por contexto não restringe a escrita a um
 login individual. Limite quem pode publicar status no repositório.
 Se houver recusa, confira a permissão indicada e mantenha o PR em rascunho.
 Confira novamente os checks antes do merge. O publicador não faz merge.
+
+## Checkouts opcionais
+
+Em um arquivo Compose adicional mantido pelo consumidor, monte cada clone
+em `/srv/workspaces/<nome>` com `read_only: true` e `create_host_path: false`.
+No serviço `toolkit`, defina `TOOLKIT_READONLY_REPOS` com esses nomes
+separados por espaços. O controle de planos exige nomes simples e recusa
+caminhos. A variável só permite selecionar os nomes informados no plano.
+Os mounts do Compose controlam o acesso real aos arquivos. O setup padrão
+confere apenas o remoto do toolkit.

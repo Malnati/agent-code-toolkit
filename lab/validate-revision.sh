@@ -2,7 +2,11 @@
 # Run from a reviewed driver. Never bind a developer checkout or pass tokens.
 set -eu
 umask 077
-unset GITHUB_PAT GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+unset GITHUB_PAT GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT
+# Strip any project-specific PAT before invoking tools.
+for pat_name in $(/usr/bin/awk 'BEGIN {for (k in ENVIRON) if (k ~ /^[a-zA-Z_][a-zA-Z0-9_]*_PAT$/) print k}'); do
+    unset "$pat_name"
+done
 export GIT_NO_REPLACE_OBJECTS=1 GIT_ALLOW_PROTOCOL=file
 : "${TOOLKIT_EXPECT_COMMIT:?informe o SHA completo revisado}"
 : "${OFFLINE_CACHE_DIR:?prepare a base Trivy}"

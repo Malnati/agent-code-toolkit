@@ -1,7 +1,6 @@
 # Automação local com Git hooks e desenvolvimento na VPS
 
-Plano e critérios de aceite para Malnati/agent-code-toolkit e os sete clones
-do Framey. Revisão de referência `8ea627bf139f76d28d9999a78944c57ed1b703b5`
+Plano e critérios de aceite para Malnati/agent-code-toolkit. Revisão de referência `8ea627bf139f76d28d9999a78944c57ed1b703b5`
 (PR #33). A política de desenvolvimento já existe nessa revisão. Os três
 hooks do Codex continuam restritos. A instalação de um perfil por si só não
 comprova edição, execução de testes ou publicação na VPS.
@@ -23,8 +22,6 @@ se a proteção da branch exige algum contexto obsoleto.
 | P0.2 | Executor Python e Git hooks no toolkit | Paridade por etapa e sistema, resultados reprodutíveis e política de merge exercitada |
 | P0.3 | Permissões de desenvolvimento por projeto | Edição e testes reais, isolamento, diagnóstico, reinício e reversão comprovados |
 | P0.4 | Retirada do GitHub Actions | Proteção da main preservada, templates migrados, nenhuma execução do escopo em instalação, upgrade, PR e merge |
-| P1.1 | Adoção no Framey | Diagnóstico, correções MANTIS e migração aprovada por checkout |
-| P1.2 | Deploy em /opt/Framey | Validação pública, login, restauração e rollback comprovados |
 
 Trabalhar em paralelo quando não houver dependência entre operações.
 Não introduzir monitoramento contínuo, agendadores, polling ou esperas
@@ -165,12 +162,7 @@ explícita por usuário e oferecer reversão testada.
   comando único com caminhos absolutos, umask 077 e log exclusivo privado,
   verificar código de saída e evidência sanitizada. Nunca solicitar root para o agente.
 
-### Credenciais locais de orca
-
-| Identidade e checkout | Arquivo privado | Chave |
-| --- | --- | --- |
-| Malnati/agent-code-toolkit em `/opt/agent-code-toolkit` | `/opt/agent-code-toolkit/.env` | `AGENT_CODE_TOOLKIT_PAT` |
-| Sete slugs Aneety da seção Framey em `/opt/Framey/workspaces` | `/opt/Framey/.env` | `ANEETY_FRAMEY_PAT` |
+### Credenciais por projeto
 
 Documentar o mapeamento aplicável nas instruções locais de cada raiz. Nunca
 distribuir credenciais ou impor caminhos pessoais aos outros usuários.
@@ -278,92 +270,7 @@ Preservar códigos de retorno e stdout de protocolos JSON, Git e MCP.
 
 Testar falhas de inicialização, ANSI, Unicode, multilinha, sinais, timeout e
 falha do próprio relatório. Produzir Markdown e JSON privados, por execução,
-em `.report/validation/` e consolidar evidências operacionais em
-`/opt/Framey/reports/`. Incluir data UTC, repositório, base, SHA, política,
+em `.report/validation/` e consolidar evidências em uma pasta privada. Incluir data UTC, repositório, base, SHA, política,
 ferramentas, versões, plataforma, duração, modo de rede, resultado por ID,
 contagens, exceções cobertas, omissões, próxima ação e prova de recuperação.
 Não armazenar traces completos. Impedir colisões, links e escrita fora da raiz.
-
-## Framey
-
-Trabalhar como orca em `/opt/Framey/workspaces`. Os únicos repositórios
-autorizados para o PAT do Framey são Aneety/framey, Aneety/framey-agents,
-Aneety/framey-backend, Aneety/framey-devops, Aneety/framey-qa,
-Aneety/framey-sspa e Aneety/framey-website.
-
-- Confirmar identidade, alterações e branch de cada clone. Fazer fetch com
-  prune e pull por avanço rápido da main em paralelo nos clones aptos antes
-  de desenvolver. Preservar trabalho local e os clones em /srv/workspaces.
-- Atualizar caminhos antigos nas configurações de Codex, Serena, ast-grep,
-  toolkit, MANTIS, similaridade e hooks pelo instalador. Conferir os slugs,
-  diagnósticos e edição por checkout, inclusive recusas fora do escopo.
-- Revalidar os E501 em framey-backend/scripts, abrangendo contracts, db,
-  framey_core, logto, pilot, single_uid, stack, test_openapi e test_stack.
-  Preservar semântica de textos, SQL e URLs. Repetir diagnósticos de scripts,
-  pilot e e2e nos clones correspondentes.
-- Versionar em framey-devops os contêineres dedicados Podman rootless para
-  Caddy, Kong, frontend Single-SPA, BFF, APIs, Logto, PostgreSQL, RabbitMQ e
-  workers. Separar redes, dados, credenciais e administração. Não instalar
-  Docker ou Caddy no host nem usar NGINX independente.
-- Usar exclusivamente https://framey.aneety.com.br. Caddy termina TLS e
-  persiste certificados. Kong roteia contextos. Validar DNS, portas 80 e
-  443, firewall, limites rootless e persistência da conta. Registrar qualquer
-  intervenção de sistema indispensável com comando reversível e usuário.
-
-| Caminho | Aceite público |
-| --- | --- |
-| / | Shell Single-SPA, recursos, atualização direta de rota e 404 |
-| /auth e /auth/login | Início do login Logto no domínio único |
-| /auth/callback | Estado, código e retorno permitido antes de abrir sessão |
-| /auth/session e /auth/logout | Cookies protegidos, expiração e encerramento |
-| /oidc/ | Descoberta, issuer, chaves e recursos de interface sob os prefixos reais |
-| /api/v1/ | Contratos, autorização e isolamento entre usuários |
-| /openapi/ | Documentação coerente com as operações vigentes |
-| /health/ | Saúde mínima sem divulgar segredos nem topologia |
-
-Validar precedência, barras finais, headers de proxy e redirecionamentos.
-Preparar usuário Logto de privilégio mínimo para login real com navegador
-limpo. Manter a credencial aleatória somente em
-`/opt/Framey/shared/credentials/logto-test.env`, modo 0600 para orca.
-Documentar rotação e revogação. Conferir interfaces, idiomas e operações
-pelo inventário vigente. Endereços usam modo local por padrão e provedor
-HTTPS compatível com Nominatim quando configurado. Registrar pendência
-online se faltar provedor.
-
-Em /opt/Framey implementar pré-verificação, build, deploy, consulta pontual,
-testes, backup, recuperação e rollback. Usar releases/ para versões imutáveis
-com SHAs e digests, shared/ para estado, backups/ para cópias privadas e
-reports/ para evidências. Excluir PATs. Salvar dados, configurações e versão
-de esquema antes de migrar. Restaurar em área isolada, comparar integridade,
-medir tempo de recuperação e janela de perda de dados. Impedir reversão
-destrutiva em esquema incompatível. Ensaiar a release anterior.
-
-| ID | Sucesso por serviço, rota ou comando | Exceção A | Exceção B |
-| --- | --- | --- | --- |
-| F01 | Deploy repetível | Imagem divergente | Falha de migração |
-| F02 | TLS válido | Certificado inválido | Porta indisponível |
-| F03 | Kong encaminha contexto | Prefixo semelhante | Upstream indisponível |
-| F04 | Login e callback | Estado inválido | Código reutilizado |
-| F05 | Sessão e logout | Cookie adulterado | Sessão expirada |
-| F06 | Descoberta OIDC | Issuer divergente | Chave desconhecida |
-| F07 | Operação de API | Entrada inválida | Acesso de outro usuário |
-| F08 | Persistência transacional | Conflito de integridade | Banco indisponível |
-| F09 | Entrega idempotente | Mensagem duplicada | Broker indisponível |
-| F10 | Navegação Single-SPA | Recurso ausente | Falha de aplicação |
-| F11 | Busca de endereço | Timeout | Resposta malformada |
-| F12 | Operação offline | Saída externa tentada | Dado local ausente |
-| F13 | Backup consistente | Espaço insuficiente | Exportação incompleta |
-| F14 | Restauração isolada | Cópia corrompida | Destino de produção indevido |
-| F15 | Rollback | Esquema incompatível | Release ausente |
-| F16 | Conta de teste | Papel excessivo | Arquivo com permissão aberta |
-| F17 | Saúde e smoke públicos | Serviço degradado | Resposta com dados internos |
-
-## Encerramento
-
-Distinguir planejamento, implementação, validação, reprovação, bloqueio,
-aprovação, integração e conclusão. Cada entrega registra mudanças, testes
-positivos e negativos, comandos reproduzíveis, ambiente, evidências, pendências
-e responsável. Uma parcela pode ser integrada quando cumprir seus próprios
-aceites sem depender de trabalho incompleto. O encerramento integral exige
-a validação operacional do toolkit, de cada consumidor e do domínio público,
-com recuperação comprovada.

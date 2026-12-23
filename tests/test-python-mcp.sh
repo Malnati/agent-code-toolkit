@@ -29,7 +29,7 @@ cases() (
     cat > "$tmp/codex" <<'STUB'
 #!/bin/sh
 set -eu
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}" ]
 [ "$CODEX_HOME" = "$HOME/.codex" ]
 echo 'PRIVATE_FIXTURE' >&2
 case "$*" in
@@ -45,7 +45,7 @@ STUB
     cat > "$tmp/uv" <<'STUB'
 #!/bin/sh
 set -eu
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}" ]
 case "$*" in 'sync --locked --no-dev --no-editable --python 3.12 --project '*) ;; *) exit 73 ;; esac
 echo sync >> "$HOME/events"
 if [ -e "$HOME/offline" ]; then echo PRIVATE_FIXTURE >&2; exit 74; fi
@@ -55,7 +55,7 @@ STUB
     cat > "$tmp/scanner" <<'STUB'
 #!/bin/sh
 set -eu
-[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}" ]
+[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}" ]
 [ -x "$PYTHON_SECURITY_TOOL_DIR/ast-grep" ] && [ -d "$ALLOWED_WORKSPACE_DIR" ] || exit 75
 echo 'Traceback PRIVATE_FIXTURE' >&2
 echo '{"status":"PASS"}'
@@ -83,7 +83,7 @@ STUB
         esac
         cp "$HOME/list" "$HOME/original"
         rc=0
-        GH_TOKEN=synthetic GITHUB_TOKEN=synthetic ANEETY_FRAMEY_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
+        GH_TOKEN=synthetic GITHUB_TOKEN=synthetic EXAMPLE_TEAM_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
             sh "$gate" "$mode" > "$tmp/log" 2>&1 || rc=$?
         test "$(wc -l < "$tmp/log")" -eq 1
         grep -Eq '^\[(LOG|ERRO)\] .+Próximo passo: ' "$tmp/log"

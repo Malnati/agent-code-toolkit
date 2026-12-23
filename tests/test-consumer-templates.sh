@@ -43,7 +43,7 @@ test ! -e "$work/unknown/AGENTS.md"
 # The mock checker and file-only remote keep the push test offline.
 (
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT
-    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT EXAMPLE_TEAM_PAT
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
     export HOME="$work/home"
     GIT_CEILING_DIRECTORIES=$(CDPATH='' cd "$work" && pwd -P)
@@ -191,7 +191,7 @@ PREVIOUS
 # No GitHub, package installation, real credentials or network transport.
 (
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT
-    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+    unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT EXAMPLE_TEAM_PAT
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file
     export HOME="$work/push-home"
     fixture="$work/push with spaces"
@@ -236,7 +236,7 @@ cd "$1" || exit 82
 value=$(cat revision.txt)
 printf '%s\n' "$value" >> "$tools/events"
 [ ! -e .env.local ] && [ ! -e untracked.txt ] || exit 84
-[ -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${ANEETY_FRAMEY_PAT-}${AGENT_CODE_TOOLKIT_PAT-}" ] || exit 85
+[ -z "${GITHUB_PAT-}${GH_TOKEN-}${GITHUB_TOKEN-}${EXAMPLE_TEAM_PAT-}${AGENT_CODE_TOOLKIT_PAT-}" ] || exit 85
 if [ "$value" = reject ]; then
     printf 'Traceback PRIVATE_FIXTURE\n' >&2
     exit "$(cat "$tools/reject-code")"
@@ -247,7 +247,7 @@ STUB
     export PATH="$tools:$PATH"
     : > "$tools/events"
     # Both commits differ from the checked-out branch. Order is immaterial.
-    GITHUB_PAT=synthetic GH_TOKEN=synthetic GITHUB_TOKEN=synthetic ANEETY_FRAMEY_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
+    GITHUB_PAT=synthetic GH_TOKEN=synthetic GITHUB_TOKEN=synthetic EXAMPLE_TEAM_PAT=synthetic AGENT_CODE_TOOLKIT_PAT=synthetic \
         git push -q origin refs/heads/alpha:refs/heads/one refs/heads/beta:refs/heads/two \
         > "$work/push" 2>&1 || {
             # Distinguish the actual checkout regression from a setup failure.

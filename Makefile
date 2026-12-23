@@ -111,7 +111,7 @@ lab-check:
 	  id; test "$$(id -u)" = 1000; test ! -S /var/run/docker.sock; \
 	  grep -Eq "^NoNewPrivs:[[:space:]]+1$$" /proc/self/status; \
 	  grep -Eq "^CapEff:[[:space:]]+0+$$" /proc/self/status; \
-	  for repo in agent-code-toolkit framey framey-agents framey-backend framey-devops framey-qa framey-sspa framey-website; do \
+	  for repo in agent-code-toolkit; do \
 	    echo "$$repo"; test -w "$$repo" && test -w "$$repo/.git" || exit 1; \
 	    test "$$(git -C "$$repo" rev-parse --show-toplevel)" = "$$PWD/$$repo"; \
 	    git -C "$$repo" rev-parse --short HEAD; \

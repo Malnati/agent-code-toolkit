@@ -1,12 +1,15 @@
 #!/bin/sh
-# Run in the toolkit checkout, alongside the seven existing Framey checkouts.
+# Run in the toolkit checkout.
 set +x
 set -eu
 umask 077
-unset pat toolkit_pat framey_pat GH_TOKEN GITHUB_TOKEN GITHUB_PAT
+unset pat toolkit_pat GH_TOKEN GITHUB_TOKEN GITHUB_PAT
 toolkit_pat=${AGENT_CODE_TOOLKIT_PAT-}
-framey_pat=${ANEETY_FRAMEY_PAT-}
-unset AGENT_CODE_TOOLKIT_PAT ANEETY_FRAMEY_PAT
+unset AGENT_CODE_TOOLKIT_PAT
+# Strip any project-specific PAT before invoking tools.
+for pat_name in $(/usr/bin/awk 'BEGIN {for (k in ENVIRON) if (k ~ /^[a-zA-Z_][a-zA-Z0-9_]*_PAT$/) print k}'); do
+    unset "$pat_name"
+done
 
 fail() {
     printf '[ERRO] %s. Próximo passo: %s.\n' "$1" "$2" >&2
@@ -20,7 +23,7 @@ case "${1-}" in
 esac
 [ "$#" -le 1 ] || fail 'Argumentos em excesso' 'confira a chamada'
 workspace=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd -P)
-repos='Malnati/agent-code-toolkit Aneety/framey Aneety/framey-agents Aneety/framey-backend Aneety/framey-devops Aneety/framey-qa Aneety/framey-sspa Aneety/framey-website'
+repos='Malnati/agent-code-toolkit'
 # Check every destination before sending any authorization header.
 for slug in $repos; do
     dir="$workspace/${slug#*/}"
@@ -32,19 +35,15 @@ for slug in $repos; do
         fail "Checkout inválido para $slug" 'confira a raiz, o HEAD e o origin HTTPS'
 done
 
-# Environment preparation can precede runtime injection of both PATs.
-if [ "$check_only" = no ] && [ -z "$toolkit_pat$framey_pat" ]; then
+# Environment preparation can precede runtime injection of the PAT.
+if [ "$check_only" = no ] && [ -z "$toolkit_pat" ]; then
     printf "%s\n" "[AVISO] Preparação local sem PATs. Use make cloud-check na sessão para confirmar o GitHub." >&2
     exec sh "$workspace/agent-code-toolkit/lab/cloud-runtime.sh" start
 fi
 case "$toolkit_pat" in ''|*[!a-zA-Z0-9_]*) fail 'AGENT_CODE_TOOLKIT_PAT ausente ou inválido' 'confira a variável do Cloud' ;; esac
-case "$framey_pat" in ''|*[!a-zA-Z0-9_]*) fail 'ANEETY_FRAMEY_PAT ausente ou inválido' 'confira a variável do Cloud' ;; esac
 oauth=no
 for slug in $repos; do
-    case "$slug" in
-        Malnati/agent-code-toolkit) pat=$toolkit_pat ;;
-        Aneety/*) pat=$framey_pat ;;
-    esac
+    pat=$toolkit_pat
     # No curlrc, redirects, secrets in argv or response bodies on the terminal.
     result=$(printf 'Authorization: Bearer %s\n' "$pat" |
         curl -q -sS --max-time 30 --header @- --output /dev/null \
@@ -58,7 +57,7 @@ for slug in $repos; do
     esac
     printf '[LOG] Leitura de main confirmada para %s.\n' "$slug"
 done
-unset pat toolkit_pat framey_pat result
+unset pat toolkit_pat result
 if [ "$oauth" = yes ]; then
     printf '%s\n' '[AVISO] GitHub indicou um aplicativo OAuth. A leitura não comprova os escopos dos PATs.' >&2
 fi

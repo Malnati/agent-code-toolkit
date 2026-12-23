@@ -13,7 +13,7 @@ done
 unset TOOLKIT_WORKSPACE
 if docker compose -f compose.yaml config -q 2>/dev/null; then exit 1; fi
 docker compose -f lab/compose.test.yaml config --format json | jq -e '
-    .services.toolkit | .network_mode == "none" and (.volumes | length == 8 and all(.read_only))' >/dev/null
+    .services.toolkit | .network_mode == "none" and (.volumes | length == 1 and all(.read_only and .target == "/srv/workspaces/agent-code-toolkit"))' >/dev/null
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -21,7 +21,7 @@ export PATH="$work:$PATH" EVENTS="$work/events"
 cat > "$work/podman" <<'MOCK'
 #!/bin/sh
 set -eu
-test -z "${GITHUB_PAT-}${AGENT_CODE_TOOLKIT_PAT-}${ANEETY_FRAMEY_PAT-}"
+test -z "${GITHUB_PAT-}${AGENT_CODE_TOOLKIT_PAT-}${EXAMPLE_TEAM_PAT-}"
 case "$*" in
     "compose version") step=provider ;;
     "compose "*build*) case "$*" in *" up "*) step=start ;; *) step=build ;; esac ;;

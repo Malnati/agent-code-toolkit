@@ -187,7 +187,7 @@ comandos no shell do Codex.
 O hook local `commit-msg` é opcional por clone e opera no Git do desenvolvedor.
 O arquivo `.pre-commit-config.yaml` registra a etapa no executor Python
 pre-commit. A verificação de segurança Python anterior mantém seu filtro de
-arquivos. Não há alteração automática dos sete clones Framey, da autenticação
+arquivos. Não há alteração automática de outros clones, da autenticação
 ou dos hooks do Codex.
 
 No Ubuntu com Git, Python 3.12, uv, coreutils e iconv, prepare a ferramenta

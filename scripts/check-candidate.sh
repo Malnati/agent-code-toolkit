@@ -2,7 +2,11 @@
 # Manual pre-commit stages for a trusted checkout or a disposable Ubuntu runner.
 set -eu
 umask 077
-unset GH_TOKEN GITHUB_TOKEN GITHUB_PAT ANEETY_FRAMEY_PAT AGENT_CODE_TOOLKIT_PAT
+unset GH_TOKEN GITHUB_TOKEN GITHUB_PAT AGENT_CODE_TOOLKIT_PAT
+# Strip any project-specific PAT before invoking tools.
+for pat_name in $(/usr/bin/awk 'BEGIN {for (k in ENVIRON) if (k ~ /^[a-zA-Z_][a-zA-Z0-9_]*_PAT$/) print k}'); do
+    unset "$pat_name"
+done
 candidate=${TOOLKIT_EXPECT_COMMIT:-}
 stage=preparação
 label=Validação
@@ -73,7 +77,7 @@ validate() {
                 for item in $(grep -oE '[a-zA-Z0-9-]+\([0-9]{1,3}\)' "$work/result" | head -n 32); do
                     name=${item%(*}
                     case "$name" in
-                        sintaxe|similaridade-do-repositorio|ci-do-projeto|politica-nativa|scanner-opcional|pacotes|pre-commit|commit-msg|lint-shell|MANTIS|templates-consumidores|toolkit|instalador-MCP|hooks-MCP|codex-doctor|codex-deployment|workspace-Codex|perfil-restrito|migracao-Framey|gates-Python)
+                        sintaxe|similaridade-do-repositorio|ci-do-projeto|politica-nativa|scanner-opcional|pacotes|pre-commit|commit-msg|lint-shell|MANTIS|templates-consumidores|toolkit|instalador-MCP|hooks-MCP|codex-doctor|codex-deployment|workspace-Codex|perfil-restrito|gates-Python)
                             failed="$failed $item" ;;
                     esac
                 done

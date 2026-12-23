@@ -7,8 +7,9 @@ import { prefix, withServer } from './stdio.mjs';
 
 const doctor = prefix + '/bin/toolkit-doctor';
 const phases = { PreToolUse: 'pre', PostToolUse: 'post', Stop: 'stop' };
-const repos = ['agent-code-toolkit', 'framey', 'framey-agents', 'framey-backend',
-  'framey-devops', 'framey-qa', 'framey-sspa', 'framey-website'];
+const repos = ['agent-code-toolkit', ...(process.env.TOOLKIT_READONLY_REPOS || '')
+  .split(' ').filter(name => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(name))];
+
 
 export function parsePlan(plan) {
   if (!repos.includes(plan.repo) || Object.keys(plan).length !== 2 ||

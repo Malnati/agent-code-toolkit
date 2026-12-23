@@ -2,7 +2,11 @@
 # Opt-in registration on the operator's own Ubuntu account.
 set -eu
 umask 077
-unset GH_TOKEN GITHUB_TOKEN ANEETY_FRAMEY_PAT AGENT_CODE_TOOLKIT_PAT
+unset GH_TOKEN GITHUB_TOKEN AGENT_CODE_TOOLKIT_PAT
+# Strip any project-specific PAT before invoking tools.
+for pat_name in $(/usr/bin/awk 'BEGIN {for (k in ENVIRON) if (k ~ /^[a-zA-Z_][a-zA-Z0-9_]*_PAT$/) print k}'); do
+    unset "$pat_name"
+done
 export PATH=/usr/bin:/bin
 stage=conta
 
