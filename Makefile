@@ -6,8 +6,18 @@ ARCH := linux-$(shell dpkg --print-architecture)
 pin = jq -er --arg arch "$(ARCH)" '.pinned_third_party[] | select(.name=="codex") | $(1)' manifest/sources.lock
 export CODEX_SHA = $(shell $(call pin,.assets[$$arch]))
 
-.PHONY: lab-setup lab-build lab-test lab-unit
-lab-setup:
+.PHONY: cloud-setup lab-setup cloud-check cloud-test
+cloud-setup lab-setup:
+	@sh lab/setup-codex-cloud.sh
+
+cloud-check:
+	@sh lab/setup-codex-cloud.sh --check
+
+cloud-test:
+	@sh lab/test-codex-cloud.sh
+
+.PHONY: lab-docker-setup lab-build lab-test lab-unit
+lab-docker-setup:
 	@docker info --format '{{json .SecurityOptions}}' | jq -e 'index("name=rootless") != null'
 	docker compose version
 	mkdir -p $(LAB)
@@ -24,10 +34,11 @@ lab-setup:
 	fi; echo "$$CODEX_SHA  $(LAB)/codex.tgz" | sha256sum -c -
 	$(COMPOSE) config --quiet
 
-lab-build: lab-setup
+lab-build: lab-docker-setup
 	$(COMPOSE) build probe
 
 lab-unit:
+	sh tests/test-cloud-setup.sh
 	python3 -m unittest discover -s lab
 	node --test lab/external.test.mjs
 
@@ -120,7 +131,7 @@ lab-verify-chatgpt: lab-check
 	  echo "ChatGPT PASS (dev): $$a x $$b = $$((a*b))"'
 
 .PHONY: lab-revision
-lab-revision: lab-setup
+lab-revision: lab-docker-setup
 	docker build -t agent-code-toolkit-lab:checks lab/revision
 	sh lab/validate-revision.sh
 

@@ -7,7 +7,7 @@ services:
     build:
       context: .
       args:
-        CODEX_SHA: ${CODEX_SHA:?use make lab-setup}
+        CODEX_SHA: ${CODEX_SHA:?use make lab-docker-setup}
     init: true
     network_mode: none
     cap_drop: [ALL]
