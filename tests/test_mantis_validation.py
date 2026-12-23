@@ -210,17 +210,13 @@ class PrePushTests(unittest.TestCase):
         self.assertNotEqual(self.init(check=False).returncode, 0)
         self.assertFalse((self.home / "outside").exists())
 
-    def test_optional_ci_is_created_only_on_request_and_never_replaced(self):
+    def test_retired_flag_never_generates_a_workflow(self):
         workflow = self.repo / ".github/workflows/mantis.yml"
-        self.init()
+        for option in ("--dry-run", "--force"):
+            self.assertNotEqual(self.init("--github-actions", option, check=False).returncode, 0)
+            self.assertFalse(workflow.exists())
+        self.init("--profile", "adapt-existing")
         self.assertFalse(workflow.exists())
-        self.init("--github-actions", "--dry-run")
-        self.assertFalse(workflow.exists())
-        self.init("--github-actions", "--profile", "adapt-existing")
-        self.assertIn("code-check .", workflow.read_text(encoding="utf-8"))
-        workflow.write_bytes(b"custom\n")
-        self.init("--github-actions", "--force")
-        self.assertEqual(workflow.read_bytes(), b"custom\n")
 
     def test_refuses_symlinked_workflow_directory(self):
         (self.repo / ".github").symlink_to(self.home, target_is_directory=True)
@@ -269,8 +265,11 @@ class PrePushTests(unittest.TestCase):
         lint.write_text("#!/bin/sh\n[ ! -f invalid ]\n", encoding="utf-8")
         lint.chmod(0o700)
         (clone / "invalid").touch()
-        blocked("ls-lint")
+        git("-C", "clone", "add", "invalid")
+        git("-C", "clone", "commit", "-qm", "invalid candidate")
         (clone / "invalid").unlink()
+        blocked("ls-lint")
+        git("-C", "clone", "commit", "-qam", "fix candidate")
         checker.unlink()
         blocked("code-check")
         checker.symlink_to(ROOT / "bin/code-check")

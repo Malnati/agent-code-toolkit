@@ -5,8 +5,7 @@ bundle=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 ci_temp=$(mktemp -d)
 trap 'rm -rf "$ci_temp"' EXIT
 mkdir "$ci_temp/source"
-git -C "$bundle/.." ls-files --cached -z -- . ':(exclude).agent-code-toolkit' \
-    ':(exclude).github/workflows/agent-code-toolkit-v*.yml' > "$ci_temp/files"
+git -C "$bundle/.." ls-files --cached -z -- . ':(exclude).agent-code-toolkit' > "$ci_temp/files"
 git -C "$bundle/.." checkout-index --prefix="$ci_temp/source/" --stdin -z < "$ci_temp/files"
 PREFIX="$ci_temp/tools"
 export DRY_RUN=0

@@ -365,14 +365,19 @@ O comando preserva a configuração Git e os arquivos versionados. Ele não
 executa a geração de templates, não cria workflows e não migra nem desativa
 os que já existirem. A adesão convencional por `--repo` continua separada.
 
-O destino é `.git/hooks/pre-push`. Um segundo link físico para o mesmo
-arquivo em `.git/hooks/.agent-code-toolkit-pre-push` identifica a instalação.
-O status exige que ambos sejam arquivos regulares, executáveis, com a mesma
-identidade e conteúdo igual ao modelo distribuído. O modo local recusa
-hooks sem registro, links simbólicos, diretório Git indireto, repositório
-bare, worktrees compartilhadas, variáveis que redirecionam o repositório
-e qualquer configuração de `core.hooksPath`. Preserve configurações e hooks
-personalizados. Nesses casos, revise manualmente a integração.
+O instalador mantém o executável anterior em `.git/hooks/.agent-code-toolkit-previous`
+antes de ativar o pre-push Python. O toolkit roda primeiro. Se todos os
+commits passarem, ele executa o hook anterior uma vez, no mesmo diretório,
+com os argumentos do Git e uma cópia integral da entrada padrão. O nome
+do arquivo executado muda. Revise hooks que usam o próprio nome. Qualquer
+recusa bloqueia o envio. A reinstalação íntegra não duplica chamadas.
+A remoção restaura o arquivo anterior com suas permissões originais.
+
+Os registros locais usam links físicos em `.git/hooks`. O instalador
+recusa registros divergentes, modelos idênticos sem registro, arquivos
+não executáveis, links simbólicos, diretórios Git indiretos, repositórios
+bare, worktrees compartilhadas e `core.hooksPath` personalizado.
+Nesses casos, revise a integração manualmente.
 
 Para desfazer uma instalação íntegra, execute
 
@@ -384,12 +389,15 @@ A remoção pode ser repetida. Remova a cópia com a versão que a instalou
 antes de substituir o modelo por outra versão. Se o conteúdo divergir,
 preserve ambos os arquivos e investigue a alteração antes de prosseguir.
 
-O hook chama `code-check .` no diretório de trabalho e propaga a falha ao
-Git. Regras ausentes podem deixar etapas sem cobertura. Confirme a política
-do projeto e execute `code-check .` na raiz antes do primeiro push. O hook
-não certifica o SHA enviado, não se aplica a alterações pela API e não
-substitui as validações integrais de merge. Use um ambiente sem segredos
-para os hooks e limite credenciais ao helper de autenticação.
+O hook lê as referências do Git e extrai os arquivos regulares de cada
+commit distinto em um diretório temporário, sem filtros de checkout.
+Tags são resolvidas até o commit. Exclusões seguem para o hook anterior.
+Links, submódulos, arquivos .env privados e referências inválidas bloqueiam
+o envio. O hook executa o `code-check .` instalado fora do clone. Para
+projetos com uv.lock, um cache previamente preparado em `.git/toolkit-uv-cache`
+permite sincronizar dependências offline, sem builds nem instalação local.
+Disponibilize os linters no PATH. Confirme que o projeto tem regras aplicáveis.
+Use apenas clones confiáveis e forneça credenciais pelo helper do Git.
 
 ### Preparação pelo mantenedor
 
@@ -404,65 +412,15 @@ git add --chmod=+x -- .githooks/pre-push
 git ls-files --stage -- .githooks/pre-push
 ```
 
-Confira o modo `100755`, revise as alterações e publique o hook junto com as
-configurações do projeto. O gerador preserva o hook e o arquivo `mantis.yml`
-mesmo com `--force`. Se houver um hook próprio, integre `code-check .` nele e
-propague qualquer falha. O gerador não altera a configuração do Git.
-Em projetos com regras de nomes para diretórios, inclua `.githooks` e, se
-necessário, `.github` na lista `ignore` da política `.ls-lint.yml`.
-Se o projeto já usa Ruff ou Prettier, exclua o diretório gerado
-`.agent-code-toolkit` em `extend-exclude` do Ruff ou em `.prettierignore`.
+Confira o modo `100755` e revise as configurações. A cópia versionada
+em `.githooks` serve de modelo. Use o modo local em cada novo clone.
+A instalação GitHub com `--repo` já ativa o hook no clone de destino.
+Não redirecione `core.hooksPath` para a cópia versionada, pois isso
+desativa a cadeia local e pode ativar outros hooks do checkout.
 
-### Ativação para quem desenvolve
-
-Use apenas em projetos confiáveis. O Git pode executar qualquer hook
-presente em `.githooks`, inclusive durante o checkout. Esse diretório substitui
-o diretório padrão `.git/hooks` e prevalece sobre um `core.hooksPath` global.
-Se já usa hooks locais ou globais, confira o caminho efetivo com
-`git rev-parse --git-path hooks` e integre as verificações antes de trocar.
-
-Para um clone novo, passe `-c` **depois** de `clone` para persistir a opção.
-
-```sh
-git clone -c core.hooksPath=.githooks https://github.com/organizacao/projeto.git
-```
-
-Para um clone existente, após revisar os hooks, execute na raiz do projeto
-
-```sh
-git config --local core.hooksPath .githooks
-git config --local --get core.hooksPath
-test -x .githooks/pre-push && .githooks/pre-push
-```
-
-Para desfazer, restaure o valor local anterior ou, se não havia um,
-execute `git config --local --unset core.hooksPath`.
-
-O clone não instala dependências. Disponibilize Python 3.12+ e o diretório
-`bin` do perfil `minimal` no `PATH` do terminal ou cliente Git. Para TypeScript,
-execute `npm ci` com o lockfile do projeto. O hook procura ESLint e Prettier
-também em `node_modules/.bin`. Não baixa ferramentas.
-
-A cada push, `code-check .` examina a árvore de trabalho atual, inclusive
-alterações locais, conforme a configuração de ls-lint, Ruff, BasedPyright,
-Prettier, ESLint e ast-grep. Uma falha ou ferramenta ausente bloqueia o envio.
-Para ver os detalhes, execute o comando indicado no diretório do projeto.
-Se enviar outra branch ou tag, o conteúdo enviado pode diferir do checkout.
-
-### Verificação obrigatória no GitHub
-
-O [workflow de qualidade por perfil](#ci-nos-projetos-github) continua ativo
-nos projetos GitHub. Para gerar também `.github/workflows/mantis.yml` nos
-templates `python` e `typescript`, acrescente `--github-actions` ao
-`mantis-init` e versione o arquivo. O workflow executa `code-check .` em
-pull requests e na fila de merge. Usa uma revisão fixa do toolkit, instala
-as dependências com `uv sync --locked` quando há `uv.lock` e usa `npm ci`
-quando há `package.json`. Adapte esses passos se usar outro gerenciador.
-
-Depois da primeira execução, marque **MANTIS code-check** como obrigatório
-nas regras de proteção da branch de destino e exija pull requests. Essa
-configuração é feita no GitHub de cada projeto. O hook local pode ser
-ignorado com `git push --no-verify` ou ficar inativo em clones comuns.
+Um envio por API ou feito em outro clone pode ignorar essa verificação.
+Antes do merge valide a revisão em ambiente descartável, registre o SHA
+e confira a proteção da branch no GitHub.
 
 ## Instalação portátil em Linux
 
@@ -531,34 +489,20 @@ por componente, inclusive quando há diversas aplicações Django.
 | SSPA | Identificação de single-spa ou adaptador pelo manifesto, política de nomes para microfrontends e checks do pacote. |
 | Documentação e runbooks | Política MANTIS de nomes com ls-lint. |
 
-Versione `.agent-code-toolkit/`, o workflow e as configurações MANTIS geradas.
-O GitHub Actions roda em cada push e pull request com permissão de leitura.
-O comando `sh .agent-code-toolkit/check.sh` reproduz a etapa em Ubuntu com Git,
-Python 3.12, Node.js e uv. Usa um snapshot dos arquivos no índice Git, instala
-as ferramentas em um diretório temporário e prepara os pacotes npm com o
-lockfile aplicável. A auditoria de dependências provisiona o banco do Trivy
-antes da análise. Um check selecionado que não puder ser executado falha.
+Versione `.agent-code-toolkit/` e as configurações MANTIS geradas.
+Para executar todos os checks por perfil, rode `sh .agent-code-toolkit/check.sh`
+em Ubuntu descartável com Git, Python 3.12, Node.js e uv. O comando prepara
+ferramentas e dependências e executa `run-checks.py` sobre o índice.
+Essa etapa é separada do pre-push e pode precisar de rede.
 
-### Atualização do workflow
+### Migração de workflows
 
-Os originais distribuídos em `install/ci/workflows/` são imutáveis. Para lançar
-uma alteração de YAML, acrescente um arquivo com a próxima versão estável
-`agent-code-toolkit-vMAJOR.MINOR.PATCH.yml` e conserve os anteriores. A seleção
-compara os três números. Uma mudança de perfil atualiza o bundle mesmo se o YAML
-for idêntico.
-
-O instalador compara os bytes do workflow existente com o original **daquela
-versão**. Uma cópia intacta antiga dá lugar à mais recente. Uma cópia editada
-é preservada como `agent-code-toolkit-vX.Y.Z-custom.yml`. Se esse nome já
-contiver outra edição, as seguintes recebem `-custom-2.yml`, `-custom-3.yml`
-e assim por diante. Um workflow legado sem versão ou com versão antiga
-desconhecida também é preservado. Uma versão instalada superior suspende a
-atualização de CI até o toolkit alcançar essa versão.
-
-O GitHub também executa os workflows `-custom.yml` conforme seus gatilhos.
-O inventário `.agent-code-toolkit/managed.json` identifica os arquivos do
-bundle. Ao encontrar edição local conflitante em um deles, o instalador indica
-o caminho antes de substituir o workflow.
+A instalação e o upgrade com `--repo` comparam os arquivos legados
+`.yml` e `.yaml` com os hashes de `install/ci/retired.json`. Antes de
+retirar uma cópia oficial intacta, guardam backup em `.git/toolkit-retired`.
+Revise o plano e o diff. Versões desconhecidas e edições em nomes
+reservados bloqueiam a migração. Workflows independentes são preservados.
+A instalação isolada por clone deixa todos os workflows intactos.
 
 ## Instalação só de MCP
 

@@ -54,10 +54,9 @@ com suporte a Codex Cloud, checkouts autorizados e conector GitHub. Esse perfil
 mantém os hooks restritos de `codex-vps`. Veja como
 [instalar e atualizar a VPS](docs/install.md#codex-em-servidor-ubuntu-vps).
 
-Para instalar a CI em um projeto GitHub, use `install --repo DIR` e simule com
-`--dry-run`. O toolkit identifica os componentes Python, Django, TypeScript e
-single-spa e gera um workflow versionado para pushes e pull requests.
-`upgrade --repo DIR` recalcula os checks e preserva workflows editados.
+Use `install --repo DIR --dry-run` para conferir os componentes detectados.
+A instalação e o upgrade com `--repo DIR` preparam as verificações locais
+e instalam o hook no clone GitHub. Só migram workflows oficiais intactos.
 [Instalação e regras de atualização](docs/install.md#ci-nos-projetos-github)
 
 ## Uso diário
@@ -83,21 +82,11 @@ code-check .
 Para um clone confiável independente, `mantis-init --local-pre-push plan .`
 simula a instalação do pre-push Python sem gerar workflows nem alterar
 o Git global. Veja [instalação, diagnóstico e remoção por clone](docs/install.md#instalação-local-isolada-por-clone).
-O modo local mantém os workflows existentes e valida a árvore de trabalho.
-
-O `mantis-init` cria `.githooks/pre-push` nos templates `python` e `typescript`.
-Depois que o projeto versionar o executável, use o comando abaixo **somente
-para repositórios confiáveis**. Ele ativa todos os hooks de `.githooks`
-nesse clone.
-
-```sh
-git clone -c core.hooksPath=.githooks https://github.com/organizacao/projeto.git
-```
-
-O Git comum não ativa hooks versionados ao clonar. O comando acima configura
-o Git localmente. Instale o perfil `minimal` e as dependências do projeto antes
-do primeiro push. O hook executa `code-check .` e bloqueia o envio se alguma
-verificação falhar ou faltar uma ferramenta necessária.
+Ative com `mantis-init --local-pre-push install .`. O modo local preserva os
+workflows do projeto. A cada push, o toolkit executa `code-check .` para
+cada commit de destino distinto. Se aprovar, repassa os argumentos e as
+referências ao pre-push anterior. Qualquer recusa bloqueia o envio.
+Use `mantis-init --local-pre-push remove .` para restaurar o anterior.
 
 Consulte [a preparação do projeto, os clones existentes e a CI](docs/install.md#pre-push-do-projeto).
 
@@ -148,8 +137,8 @@ sh tests/run.sh
 sh install/verify.sh
 ```
 
-Durante a migração para Git hooks, a suíte roda em `ubuntu-latest` com
-`RUN_SIMILARITY=1`. O teste do instalador usa Ubuntu 24.04 descartável.
+Para validar uma revisão em Ubuntu, siga o [laboratório](lab/README.md).
+Execute `make lab-revision` e `make lab-vps` com o SHA completo revisado.
 Provisione ShellCheck antes de rodar `sh .github/scripts/lint-shell.sh`.
 
 ## Gate offline de releases TypeScript
@@ -160,7 +149,7 @@ triagem por stdio, scanners em Podman isolado e decisão de promoção separada.
 ## Segurança Python offline
 
 Use `scan_python_snippet` antes de gravar Python e `scan_python_file` após editar.
-A CI e o hook local usam `sh scripts/check-python-security.sh`. Em Linux
+O laboratório e o hook de pre-commit usam `sh scripts/check-python-security.sh`. Em Linux
 preparado, use `sh scripts/check-python-security.sh --offline-ci` para
 executar ShellCheck, pytest e a auditoria Python do HEAD sem rede.
 Acrescente `--expect-commit "$SHA_CANDIDATO"` para exigir a revisão selecionada.
@@ -179,6 +168,4 @@ extensões dos fontes: Django, React/TSX, Python com JavaScript, automação Pyt
 com shell, Python, TypeScript, runbooks RB e documentação, nessa ordem. Um alvo
 indeterminado exige `--template NOME`. Para conferir a seleção antes de aplicar,
 use `mantis-init CAMINHO --template auto --profile adapt-existing --dry-run`.
-A reaplicação preserva políticas locais. Em GitHub Actions Linux x64, use
-`.github/actions/mantis` desta distribuição fixada por SHA, após preparar no
-PATH os linters declarados pelo consumidor.
+A reaplicação preserva políticas locais. Disponibilize os linters do projeto no PATH.

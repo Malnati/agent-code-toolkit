@@ -2,7 +2,7 @@
 # Manual pre-commit stages for a trusted checkout or a disposable Ubuntu runner.
 set -eu
 umask 077
-unset GH_TOKEN GITHUB_TOKEN ANEETY_FRAMEY_PAT AGENT_CODE_TOOLKIT_PAT
+unset GH_TOKEN GITHUB_TOKEN GITHUB_PAT ANEETY_FRAMEY_PAT AGENT_CODE_TOOLKIT_PAT
 candidate=${TOOLKIT_EXPECT_COMMIT:-}
 stage=preparação
 label=Validação
@@ -17,6 +17,12 @@ revision_git() {
 run_stage() {
     stage=$1
     shift
+    # The Cloud lab supplies a numeric proxy without embedded credentials.
+    if [ -n "${LAB_PROXY:-}" ]; then
+        printf '%s' "$LAB_PROXY" | grep -Exq 'http://[0-9]+(\.[0-9]+){3}:8080' || return 2
+        set -- env HTTPS_PROXY="$LAB_PROXY" https_proxy="$LAB_PROXY" UV_SYSTEM_CERTS=true \
+            NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt "$@"
+    fi
     env -i HOME="$home" PATH="$runtime" TMPDIR="$work" LANG=C.UTF-8 \
         UV_CACHE_DIR="$home/uv-cache" timeout -k 10 600 "$@"
 }

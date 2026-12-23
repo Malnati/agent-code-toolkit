@@ -19,7 +19,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES_ROOT = REPO_ROOT / "templates"
 TEMPLATE_DIRS = {name: f"mantis-{name}" for name in ("python", "typescript", "docs", "react", "sspa", "django", "mixed", "automation", "runbooks")}
 PRE_PUSH = Path(".githooks/pre-push")
-GITHUB_WORKFLOW = Path(".github/workflows/mantis.yml")
 GUIDANCE = REPO_ROOT.parent / "agent-rules/mantis-codex.section.md"
 BEGIN = "<!-- BEGIN MANTIS-CODEX -->"
 END = "<!-- END MANTIS-CODEX -->"
@@ -53,11 +52,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=("auto", *TEMPLATE_DIRS),
         help="Template MANTIS a aplicar (auto em checkouts GitHub; python em outros destinos).",
     )
-    parser.add_argument("--github-actions", action="store_true",
-                        help="Inclui o workflow adicional de pre-push para Python ou TypeScript.")
     parser.add_argument("--dry-run", action="store_true", help="Apenas lista o que seria criado.")
     parser.add_argument("--force", action="store_true",
-                        help="Sobrescreve arquivos do template, exceto hooks e workflows existentes.")
+                        help="Sobrescreve arquivos do template, exceto hooks existentes.")
     return parser.parse_args(argv)
 
 
@@ -178,10 +175,6 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     shared = [PRE_PUSH] if selected in {"python", "typescript"} else []
-    if args.github_actions:
-        if not shared:
-            raise ValueError("--github-actions requer o template python ou typescript")
-        shared.append(GITHUB_WORKFLOW)
     for rel in shared:
         # Check each parent before descending into an existing checkout.
         parent = target

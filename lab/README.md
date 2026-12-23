@@ -161,3 +161,25 @@ syscalls e mantém as verificações de permissão do kernel. Use somente
 código confiável. O bubblewrap reutiliza /proc do container. Montar uma
 nova instância de procfs falhou neste ambiente. A prova avalia escrita
 no filesystem. Não certifica isolamento de processos ou de rede.
+
+## Revisão Ubuntu e instalação descartável
+
+Em um checkout revisado, com Docker rootless e a imagem instalada do
+laboratório, prepare [as ferramentas de segurança e o banco offline](../docs/python-security.md).
+Defina `PYTHON_SECURITY_TOOL_DIR` e `OFFLINE_CACHE_DIR` com caminhos absolutos.
+Use uma revisão confiável sem credenciais no ambiente.
+
+```sh
+export TOOLKIT_EXPECT_COMMIT="$(git rev-parse HEAD)"
+make lab-revision
+make lab-vps
+```
+
+O primeiro comando de validação envia os objetos Git da revisão ao container,
+confere a segurança Python sem rede e executa política, suíte, pacotes,
+instalação e testes do controle externo. O segundo usa um arquivo tar do
+commit para ensaiar o deployment em Ubuntu descartável. No Codex Cloud,
+o ensaio VPS adapta os ambientes limpos na cópia temporária para usar
+o proxy de saída e regenera o inventário dessa cópia. Confira a revisão
+do PR e a base antes de registrar os resultados. Os comandos não publicam
+status nem alteram a VPS real.

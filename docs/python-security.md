@@ -118,8 +118,7 @@ sh scripts/check-python-security.sh
 O hook local `python-security` mantém a chamada sem argumentos. Caso use
 pre-commit, prepare-o previamente e rode `pre-commit run python-security --all-files`.
 O gate falha para achados HIGH/CRITICAL e para verificações incompletas.
-Na transição, o job existente provisiona ferramentas e dados e chama a
-mesma validação de commit disponível no clone Linux.
+O laboratório usa essa validação no clone Linux descartável.
 
 ### Validação local do commit no Linux
 
@@ -198,10 +197,9 @@ Adotamos o instante de `NextUpdate` como limite exclusivo para aprovação.
    ser consultado, recusa o resultado. Confirme a revisão e repita o comando.
    Essa conferência não bloqueia mudanças posteriores na branch.
 
-O job `offline-security` usa `GITHUB_SHA` como revisão esperada e o checkout
-não persiste a credencial. A seleção de eventos durante a transição permanece
-inalterada. Apenas no executor descartável, o job acrescenta `--sudo-net`
-após `--expect-commit SHA`. Essa opção exige a revisão completa e uma conta
+O laboratório usa `TOOLKIT_EXPECT_COMMIT` como revisão esperada.
+Em ambientes descartáveis que exigem elevação, o script também aceita
+`--sudo-net` após `--expect-commit SHA`. Essa opção exige a revisão completa e uma conta
 com UID e GID diferentes de zero. O executor usa `sudo -n` para criar o
 namespace com `/usr/bin/unshare`, que volta ao UID e GID da conta antes
 de executar `env` e o shell. A validação confere ambos os IDs e a troca
@@ -218,5 +216,4 @@ ambiente. Para código externo, use um executor descartável sem credenciais.
 
 O comando sem argumentos conserva a saída JSON do scanner e o escopo do
 checkout para o pre-commit. A validação do HEAD é explícita, pois executar
-essa modalidade antes do commit examinaria a revisão anterior. Ainda não há
-publicação automática de status ou remoção do workflow existente.
+essa modalidade antes do commit examinaria a revisão anterior. O executor não recebe credenciais para publicar status.

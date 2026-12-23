@@ -1,23 +1,154 @@
 #!/usr/bin/env python3
-"""Run the project's configured checks once per push."""
+"""Validate each distinct commit being pushed in a private, filter-free snapshot."""
+import hashlib
+import json
 import os
+import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
-path = [entry for entry in os.get_exec_path() if Path(entry).is_absolute()]
-checker = shutil.which("code-check", path=os.pathsep.join(path))
-if not checker:
-    sys.exit("[ERRO] code-check ausente. Próximo passo: instale o agent-code-toolkit "
-             "(perfil minimal) e inclua o diretório bin no PATH.")
+GIT = "/usr/bin/git"
 
-# npm installs ESLint and Prettier locally. Keep the toolkit first on PATH.
-local_bin = Path.cwd() / "node_modules/.bin"
-if local_bin.is_dir():
-    os.environ["PATH"] = os.pathsep.join([*path, str(local_bin)])
 
-# Git supplies the remote and refs. code-check takes only the checkout root.
-try:
-    os.execv(checker, [checker, "."])
-except OSError:
-    sys.exit("[ERRO] Falha ao executar code-check. Próximo passo: confira a instalação do toolkit.")
+def git(*args):
+    return subprocess.run(
+        [GIT, *args], env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1",
+                          "GIT_NO_REPLACE_OBJECTS": "1", "GIT_ALLOW_PROTOCOL": "file"},
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        timeout=60, check=True,
+    ).stdout
+
+
+def candidates(records):
+    size = {b"sha1": 40, b"sha256": 64}[git("rev-parse", "--show-object-format").strip()]
+    zero = "0" * size
+    commits = {}
+    for line in records:
+        local, oid, remote, previous = line.rstrip("\n").split(" ")
+        for value in (oid, previous):
+            if len(value) != size or not re.fullmatch("[0-9a-f]+", value):
+                raise ValueError
+        if not remote.startswith("refs/"):
+            raise ValueError
+        git("check-ref-format", remote)
+        if oid == zero:
+            if local != "(delete)" or previous == zero:
+                raise ValueError
+            continue
+        if not local or local == "(delete)" or local.startswith("-"):
+            raise ValueError
+        if local.startswith("refs/"):
+            git("check-ref-format", local)
+        commit = git("rev-parse", "--verify", oid + "^{commit}").strip().decode("ascii")
+        commits[commit] = None
+    return commits
+
+
+def export(commit, root):
+    # checkout-index and archive can apply filters or export-ignore.
+    for record in git("ls-tree", "-rz", commit).split(b"\0"):
+        if not record:
+            continue
+        header, raw = record.split(b"\t", 1)
+        mode, kind, oid = header.split()
+        path = Path(os.fsdecode(raw))
+        if mode not in (b"100644", b"100755") or kind != b"blob" or path.is_absolute():
+            raise ValueError
+        if any(part in (".", "..", ".git", ".env") or
+               (part.startswith(".env.") and part != ".env.example") for part in path.parts):
+            raise ValueError
+        dest = root / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as out:
+            out.write(git("cat-file", "blob", oid.decode("ascii")))
+        if mode == b"100755":
+            dest.chmod(0o700)
+
+
+def verify_toolkit(root):
+    """Verify the toolkit's own distribution without importing the proposed revision."""
+    inventory = root / "manifest/inventory.json"
+    if not inventory.is_file():
+        return
+    data = json.loads(inventory.read_bytes())
+    if not isinstance(data, dict) or data.get("generated_by") != "scripts/build-inventory.py":
+        return
+    if (root / ".github/workflows").exists() or (root / ".github/actions").exists():
+        raise ValueError
+    files = data["files"]
+    if not files or len(files) != data["file_count"]:
+        raise ValueError
+    seen = set()
+    for row in files:
+        rel = Path(row["path"])
+        if rel.is_absolute() or ".." in rel.parts or rel in seen:
+            raise ValueError
+        seen.add(rel)
+        if hashlib.sha256((root / rel).read_bytes()).hexdigest() != row["sha256"]:
+            raise ValueError
+
+
+def validate(records):
+    commits = candidates(records)
+    if not commits:
+        return
+    bins = [entry for entry in os.get_exec_path() if Path(entry).is_absolute()
+            and not Path(entry).resolve().is_relative_to(Path.cwd())]
+    # A clone may pin a private installation outside its checkout.
+    fallback = Path(__file__).parent / ".agent-code-toolkit-bin"
+    if fallback.is_dir() and not fallback.resolve().is_relative_to(Path.cwd()):
+        bins.append(str(fallback.resolve()))
+    path = os.pathsep.join(bins)
+    checker = shutil.which("code-check", path=path)
+    if not checker:
+        raise ValueError
+    for commit in commits:
+        with tempfile.TemporaryDirectory(prefix="mantis-push-") as tmp:
+            root = Path(tmp) / "source"
+            root.mkdir()
+            export(commit, root)
+            verify_toolkit(root)
+            env = {"PATH": path, "HOME": tmp, "TMPDIR": tmp, "LANG": "C.UTF-8",
+                   "GIT_CONFIG_NOSYSTEM": "1"}
+            cache = Path.cwd() / ".git/toolkit-uv-cache"
+            if cache.is_dir() and (root / "uv.lock").is_file():
+                uv = shutil.which("uv", path=path)
+                if not uv or cache.is_symlink():
+                    raise ValueError
+                subprocess.run(
+                    [uv, "sync", "--locked", "--offline", "--no-install-local", "--no-build",
+                     "--no-config", "--no-python-downloads", "--link-mode", "copy"],
+                    cwd=root, env={**env, "UV_CACHE_DIR": str(cache)},
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    check=True, timeout=120,
+                )
+            subprocess.run(
+                [checker, "."], cwd=root, env=env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                check=True, timeout=600,
+            )
+
+
+if __name__ == "__main__":
+    try:
+        raw = sys.stdin.buffer.read()
+        validate(os.fsdecode(raw).splitlines())
+        hook = Path(__file__).absolute()
+        marker = hook.with_name(".agent-code-toolkit-pre-push.chain")
+        prior = hook.with_name(".agent-code-toolkit-previous")
+        if os.path.lexists(marker) or os.path.lexists(prior):
+            if (marker.is_symlink() or not marker.samefile(hook) or prior.is_symlink()
+                    or not prior.is_file() or prior.samefile(hook)):
+                raise ValueError
+            # Git streams the same ref list to both hooks, including delete-only pushes.
+            private = {"GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN", "AGENT_CODE_TOOLKIT_PAT",
+                       "ANEETY_FRAMEY_PAT", "OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
+            env = {k: v for k, v in os.environ.items() if k not in private}
+            result = subprocess.run([str(prior), *sys.argv[1:]], input=raw, env=env, check=False)
+            sys.exit(result.returncode if result.returncode >= 0 else 128 - result.returncode)
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+        sys.exit("[ERRO] Pre-push recusado. Próximo passo: confira referências, inventário, objetos, "
+                 "code-check e ls-lint para cada revisão enviada.")
