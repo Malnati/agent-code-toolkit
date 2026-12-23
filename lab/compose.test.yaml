@@ -1,0 +1,51 @@
+# Same runtime as production, no network and no host identity.
+services:
+  toolkit:
+    image: ${TOOLKIT_IMAGE:-localhost/agent-code-toolkit:cloud}
+    user: "1000:1000"
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    working_dir: /srv/workspaces/agent-code-toolkit
+    volumes:
+      - type: bind
+        source: ../../agent-code-toolkit
+        target: /srv/workspaces/agent-code-toolkit
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey
+        target: /srv/workspaces/framey
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-agents
+        target: /srv/workspaces/framey-agents
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-backend
+        target: /srv/workspaces/framey-backend
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-devops
+        target: /srv/workspaces/framey-devops
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-qa
+        target: /srv/workspaces/framey-qa
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-sspa
+        target: /srv/workspaces/framey-sspa
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ../../framey-website
+        target: /srv/workspaces/framey-website
+        read_only: true
+        bind: {create_host_path: false}

@@ -1,41 +1,67 @@
-# Codex Cloud e laboratório de integração
+# Codex Cloud e simulação da VPS
 
-## Codex Cloud sem container
+O agente gerenciado, o login do Cloud e o acesso ao GitHub ficam na sessão.
+O [Compose de testes](compose.test.yaml) executa a imagem de
+[distribuição](../distribution/README.md) em Ubuntu 24.04, com a conta
+`dev`, os hooks restritos e os MCPs. A validação funciona sem login no
+Codex interno. Os oito checkouts são montados somente para leitura. O
+serviço não tem rede, socket do motor ou acesso ao HOME do host.
 
-No Cloud Linux, mantenha os oito checkouts como irmãos em `/workspace`,
-com `origin` de leitura e escrita em `https://github.com/ORG/REPO.git`.
-Use as variáveis de execução do ambiente. Não salve valores no Git ou
-nos comandos de inicialização.
+## Inicialização e manutenção do Cloud
 
-| Variável | Repositórios com leitura de conteúdo |
-| --- | --- |
-| `AGENT_CODE_TOOLKIT_PAT` | `Malnati/agent-code-toolkit` |
-| `ANEETY_FRAMEY_PAT` | `Aneety/framey`, `framey-agents`, `framey-backend`, `framey-devops`, `framey-qa`, `framey-sspa` e `framey-website`, todos da Aneety |
+Use uma revisão que contenha estes arquivos e mantenha os oito checkouts
+como irmãos em `/workspace`. O ambiente do Cloud fornece Git, curl 7.84+,
+Docker rootless com BuildKit, Compose v2 e os certificados da sessão.
+O primeiro build baixa os artefatos e a base Trivy. Reserve espaço para a
+imagem, o cache do build e o sistema de arquivos do serviço.
 
-Use Git, Make, jq, curl 7.84+, tar, unzip, Python 3.12+, Node.js 22.18+,
-npm e uv. Execute o setup numa sessão com as duas variáveis disponíveis.
-Para manutenção, repita o mesmo comando após atualizar o checkout.
+Use este comando no script de inicialização do ambiente.
 
 ```sh
-make -C /workspace/agent-code-toolkit cloud-setup
-make -C /workspace/agent-code-toolkit cloud-test
+sh /workspace/agent-code-toolkit/lab/setup-codex-cloud.sh
 ```
 
-`lab-setup` também inicia o setup nativo. Para conferir apenas as raízes,
-os remotos e a leitura de `main`, use `make cloud-check`. O script envia
-o PAT correspondente pela entrada padrão do curl, sem redirecionamentos
-ou fallback. Se o GitHub identificar um aplicativo OAuth, a leitura
-comprova o acesso da sessão e os escopos individuais ficam sem confirmação.
-Nenhum comando sincroniza branches, faz push ou altera a autenticação global.
+Use este comando no script de manutenção após restaurar o ambiente.
 
-O setup aplica o perfil portátil `full` em
-`/workspace/.agent-code-toolkit-cloud/prefix`, com HOME e ambiente de testes
-próprios em `home` e `ci` sob a mesma raiz. O uv sincroniza o scanner em
-`packages/mcp-python-security/.venv` pelo lockfile. O registro dos MCPs e dos
-hooks fica no HOME de teste, sem alterar o perfil da sessão gerenciada.
-O teste confere o inventário, executa ShellCheck, a suíte com integração
-Git e os testes unitários do laboratório. A auditoria com base Trivy,
-as verificações de publicação e o ensaio de VPS têm requisitos próprios.
+```sh
+sh /workspace/agent-code-toolkit/lab/maintain-codex-cloud.sh
+```
+
+Os dois conferem origens e revisões locais, recompõem a imagem pelo cache
+do motor, atualizam a camada do Trivy por dia UTC e sobem o serviço no
+projeto `toolkit-cloud`. O diagnóstico verifica os hooks e os dois servidores
+estruturais em execução. A preparação não muda branches nem grava no perfil
+gerenciado do Codex. Alterar estes arquivos no Git não publica por si só
+uma nova configuração do ambiente Cloud.
+
+| Variável de execução | Repositórios com leitura de conteúdo |
+| --- | --- |
+| `AGENT_CODE_TOOLKIT_PAT` | `Malnati/agent-code-toolkit` |
+| `ANEETY_FRAMEY_PAT` | `framey`, `framey-agents`, `framey-backend`, `framey-devops`, `framey-qa`, `framey-sspa` e `framey-website` na organização Aneety |
+
+Configure os dois PATs no ambiente. Se ambos estiverem indisponíveis durante
+a preparação, a etapa local continua e registra um aviso. Uma variável
+isolada falha. O script exige `origin` HTTPS de leitura e escrita no formato
+`https://github.com/ORG/REPO.git`. Envia cada PAT pela entrada padrão do curl
+apenas para a leitura de main e retira os tokens antes do build. Um aviso de
+OAuth significa que o acesso do Cloud foi intermediado e a leitura não
+comprova os escopos individuais.
+
+Na raiz do toolkit, use os comandos abaixo.
+
+| Comando | Função |
+| --- | --- |
+| `make cloud-setup` ou `make lab-setup` | Inicialização |
+| `make cloud-maintenance` | Reaplicação após restauração |
+| `make cloud-check` | Validação estrita de Git e GitHub com os dois PATs |
+| `make cloud-test` | Análise Python e TypeScript offline, scanner Python, consultas ast-grep e Serena, ordem dos hooks e recusas MANTIS em projeto descartável |
+| `make cloud-exec < lab/diagnostic.json` | Execução de um plano estruturado pelo agente externo |
+| `make cloud-down` | Encerramento do projeto de testes |
+| `make native-test` | Suíte legada em um host que já tenha o prefixo e a venv nativos |
+
+Os comandos `cloud-test` e `cloud-exec` exercitam o controle externo descrito
+abaixo. A simulação valida a instalação e o comportamento do toolkit, sem
+reproduzir o kernel da VPS ou emitir um status de publicação do Ubuntu.
 
 ## Laboratório opcional em Ubuntu 24.04 com Docker
 

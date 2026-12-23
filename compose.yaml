@@ -1,0 +1,20 @@
+# Production deployment. Point TOOLKIT_WORKSPACE at a dedicated directory.
+services:
+  toolkit:
+    image: ${TOOLKIT_IMAGE:-localhost/agent-code-toolkit:local}
+    build:
+      context: .
+      dockerfile: distribution/Containerfile
+      target: toolkit
+      args:
+        DATABASE_DAY: ${DATABASE_DAY:-initial}
+    user: "1000:1000"
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    working_dir: /srv/workspaces
+    volumes:
+      - type: bind
+        source: ${TOOLKIT_WORKSPACE:?Set TOOLKIT_WORKSPACE to an existing directory}
+        target: /srv/workspaces
+        bind: {create_host_path: false}

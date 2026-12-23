@@ -19,8 +19,6 @@ case "${1-}" in
     *) fail 'Opção inválida' 'use --check ou omita os argumentos' ;;
 esac
 [ "$#" -le 1 ] || fail 'Argumentos em excesso' 'confira a chamada'
-case "$toolkit_pat" in ''|*[!a-zA-Z0-9_]*) fail 'AGENT_CODE_TOOLKIT_PAT ausente ou inválido' 'confira a variável do Cloud' ;; esac
-case "$framey_pat" in ''|*[!a-zA-Z0-9_]*) fail 'ANEETY_FRAMEY_PAT ausente ou inválido' 'confira a variável do Cloud' ;; esac
 workspace=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd -P)
 repos='Malnati/agent-code-toolkit Aneety/framey Aneety/framey-agents Aneety/framey-backend Aneety/framey-devops Aneety/framey-qa Aneety/framey-sspa Aneety/framey-website'
 # Check every destination before sending any authorization header.
@@ -34,6 +32,13 @@ for slug in $repos; do
         fail "Checkout inválido para $slug" 'confira a raiz, o HEAD e o origin HTTPS'
 done
 
+# Environment preparation can precede runtime injection of both PATs.
+if [ "$check_only" = no ] && [ -z "$toolkit_pat$framey_pat" ]; then
+    printf "%s\n" "[AVISO] Preparação local sem PATs. Use make cloud-check na sessão para confirmar o GitHub." >&2
+    exec sh "$workspace/agent-code-toolkit/lab/cloud-runtime.sh" start
+fi
+case "$toolkit_pat" in ''|*[!a-zA-Z0-9_]*) fail 'AGENT_CODE_TOOLKIT_PAT ausente ou inválido' 'confira a variável do Cloud' ;; esac
+case "$framey_pat" in ''|*[!a-zA-Z0-9_]*) fail 'ANEETY_FRAMEY_PAT ausente ou inválido' 'confira a variável do Cloud' ;; esac
 oauth=no
 for slug in $repos; do
     case "$slug" in
@@ -60,14 +65,4 @@ fi
 [ "$check_only" = no ] || exit 0
 
 cd "$workspace/agent-code-toolkit"
-state="$workspace/.agent-code-toolkit-cloud"
-[ ! -L "$state" ] || fail 'Diretório de instalação inválido' 'confira a raiz do Cloud'
-export HOME="$state/home" CODEX_HOME="$state/home/.codex" UV_SYSTEM_CERTS=true
-export NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-/etc/ssl/certs/ca-certificates.crt}"
-mkdir -p "$HOME"
-sh install/install.sh check --profile full
-sh install/install.sh install --profile full --agents codex --prefix "$state/prefix" --yes
-uv venv --allow-existing "$state/ci"
-uv pip install --python "$state/ci/bin/python" mcp==1.26.0 pre-commit==4.5.1 detect-secrets==1.5.0 shellcheck-py==0.11.0.1
-uv sync --locked --project packages/mcp-python-security
-sh install/install.sh doctor --profile full --prefix "$state/prefix"
+exec sh lab/cloud-runtime.sh start
