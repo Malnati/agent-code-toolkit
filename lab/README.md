@@ -183,3 +183,43 @@ o ensaio VPS adapta os ambientes limpos na cópia temporária para usar
 o proxy de saída e regenera o inventário dessa cópia. Confira a revisão
 do PR e a base antes de registrar os resultados. Os comandos não publicam
 status nem alteram a VPS real.
+
+## Publicar toolkit/ubuntu
+
+Use o publicador em um **executor confiável e exclusivo**, separado dos
+containers que testam a revisão. Antes de fornecer credenciais, revise a
+revisão e os comandos que rodam no host, incluindo o Makefile, o laboratório
+e os Dockerfiles. Rode uma cópia revisada de `publish_ubuntu.py` fora do
+checkout com Python isolado. Não use o publicador com código de origem
+desconhecida, no hook do desenvolvedor ou em uma máquina compartilhada.
+
+O executor exige o checkout limpo na raiz, origin HTTPS de
+`Malnati/agent-code-toolkit`, Git e gh em `/usr/bin`, o laboratório
+preparado como acima e `GITHUB_PAT` no ambiente do processo. Restrinja o
+PAT ao repositório com leitura de conteúdo e pull requests e escrita em
+**Commit statuses**. Para criar a regra dedicada, também é necessária
+escrita em **Administration**. Confira a identidade e as permissões
+efetivas quando um proxy gerenciado autenticar a conexão.
+
+Defina `PUBLICADOR` com o caminho absoluto revisado, `PR` com o número,
+`BASE` e `HEAD_PR` com os SHAs completos conferidos e `EMISSOR` com o
+login GitHub autorizado. Confira o plano sem gravações.
+
+```sh
+python3 -I "$PUBLICADOR" --pr "$PR" --base "$BASE" --head "$HEAD_PR" --login "$EMISSOR"
+```
+
+Acrescente `--publish` para executar `lab-revision` e `lab-vps` sem as
+variáveis de autenticação e publicar o sucesso no SHA testado. O processo
+confere a identidade, a regra de PR, os pais e a árvore do merge simulado.
+Exige que a árvore coincida com a validada. Atualize a branch e valide
+novamente se a base avançar. O publicador rejeita mudanças de revisão e
+não aceita relatórios gravados como prova de aprovação.
+
+Na adoção inicial, use `--publish --require-status` para criar a regra
+adicional `toolkit-ubuntu-main` apenas após confirmar o status publicado
+na API. Ela exige a branch atualizada e o contexto em `main`. As demais
+regras são mantidas. A regra por contexto não restringe a escrita a um
+login individual. Limite quem pode publicar status no repositório.
+Se houver recusa, confira a permissão indicada e mantenha o PR em rascunho.
+Confira novamente os checks antes do merge. O publicador não faz merge.

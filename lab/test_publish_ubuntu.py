@@ -1,0 +1,150 @@
+"""Ubuntu publication must fail closed on stale evidence and refused checks."""
+import json
+import os
+import subprocess
+import unittest
+from unittest.mock import patch
+
+import publish_ubuntu as p
+
+HEAD, BASE, TREE, MERGE = ("a" * 40, "b" * 40, "c" * 40, "d" * 40)
+
+
+class PublicationTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.pr = {
+            "state": "open", "mergeable": True, "merge_commit_sha": MERGE,
+            "base": {"ref": "main", "sha": BASE, "repo": {"full_name": p.REPO}},
+            "head": {"sha": HEAD, "repo": {"full_name": p.REPO}},
+        }
+        self.commit = {"parents": [{"sha": BASE}, {"sha": HEAD}], "tree": {"sha": TREE}}
+        self.rules = [{"type": "pull_request"}]
+        self.status = None
+
+    def api(self, path, payload=None):
+        self.calls.append((path, payload))
+        if path == "user":
+            return {"login": "Malnati"}
+        if path.startswith("user/"):
+            self.fail(path)
+        if path == "pulls/50":
+            return self.pr
+        if path == "git/commits/" + MERGE:
+            return self.commit
+        if path == "rules/branches/main":
+            return self.rules
+        if path == "statuses/" + HEAD:
+            self.status = dict(payload, id=10, creator={"login": "Malnati"})
+            return self.status
+        if path == "commits/" + HEAD + "/status":
+            return {"sha": HEAD, "statuses": [self.status] if self.status else []}
+        if path == "rulesets":
+            self.assertEqual(payload["conditions"]["ref_name"]["include"], ["refs/heads/main"])
+            self.rules.extend(payload["rules"])
+            return {"id": 123}
+        self.fail(path)
+
+    def execute(self, run=lambda: None, enforce=True):
+        with patch.object(p, "local_tree", return_value=TREE):
+            p.publish(50, BASE, HEAD, "Malnati", self.api, run, enforce)
+
+    def test_status_before_protection_and_idempotent_rule(self):
+        self.execute()
+        self.execute()
+        writes = [path for path, data in self.calls if data]
+        self.assertEqual(writes, ["statuses/" + HEAD, "rulesets", "statuses/" + HEAD])
+        self.assertEqual(self.status["context"], "toolkit/ubuntu")
+        self.assertEqual(self.status["state"], "success")
+        self.assertTrue(self.rules[-1]["parameters"]["strict_required_status_checks_policy"])
+
+    def test_failure_does_not_publish_success(self):
+        def fail():
+            raise subprocess.CalledProcessError(1, "checks")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.execute(fail)
+        self.assertIsNone(self.status)
+        self.assertEqual(len(self.rules), 1)
+
+    def test_change_during_validation(self):
+        for item, key, value in (
+            (self.pr["head"], "sha", BASE),
+            (self.pr["base"], "sha", HEAD),
+            (self.commit["tree"], "sha", BASE),
+            (self.commit, "parents", []),
+            (self.pr, "mergeable", None),
+            (self.pr["head"]["repo"], "full_name", "foreign/repo"),
+        ):
+            with self.subTest(key=key), patch.dict(item):
+                with self.assertRaises(ValueError):
+                    self.execute(lambda obj=item, k=key, v=value: obj.update({k: v}))
+                self.assertIsNone(self.status)
+
+    def test_wrong_identity_or_missing_pr_rule(self):
+        with self.assertRaises(ValueError):
+            p.publish(50, BASE, HEAD, "other", self.api, self.fail, False)
+        self.rules.clear()
+        with self.assertRaises(ValueError):
+            self.execute(self.fail)
+        self.assertIsNone(self.status)
+
+    def test_denial_no_rule(self):
+        api = self.api
+
+        def denied(path, payload=None):
+            if payload:
+                raise PermissionError("statuses=write")
+            return api(path, payload)
+
+        with patch.object(self, "api", denied), self.assertRaises(PermissionError):
+            self.execute()
+        self.assertEqual(len(self.rules), 1)
+
+    def test_no_protection_on_wrong_readback(self):
+        api = self.api
+
+        def stale(path, payload=None):
+            if path.endswith("/status"):
+                return {"sha": HEAD, "statuses": []}
+            return api(path, payload)
+
+        with patch.object(self, "api", stale), self.assertRaises(ValueError):
+            self.execute()
+        self.assertEqual(len(self.rules), 1)
+
+    def test_credential_boundary(self):
+        changes = {"GITHUB_PAT": "fixture", "GH_TOKEN": "other", "MAKEFLAGS": "unsafe", "GITHUB_TOKEN": "other"}
+        with patch.dict(os.environ, changes), patch.object(subprocess, "run") as command:
+            command.return_value.stdout = json.dumps({"login": "Malnati"})
+            command.return_value.returncode = 0
+            p.api("user")
+            self.assertEqual(command.call_args.kwargs["env"]["GH_TOKEN"], "fixture")
+            self.assertNotIn("fixture", str(command.call_args.args))
+            command.reset_mock()
+            p.validate(HEAD)
+            self.assertTrue(command.call_count)
+            for call in command.call_args_list:
+                env = call.kwargs["env"]
+                self.assertFalse({"GITHUB_PAT", "GH_TOKEN", "GITHUB_TOKEN", "MAKEFLAGS"} & env.keys())
+                self.assertEqual(env["TOOLKIT_EXPECT_COMMIT"], HEAD)
+
+    def test_unexpected_endpoint_or_write(self):
+        with patch.object(subprocess, "run") as command:
+            for path in ("user", "repos/other", "pulls/50", "statuses/HEAD"):
+                with self.assertRaises(ValueError):
+                    p.api(path, {"state": "success"})
+            command.assert_not_called()
+
+    def test_status_without_creating_rule(self):
+        self.execute(enforce=False)
+        self.assertEqual(self.status["state"], "success")
+        self.assertEqual(self.rules, [{"type": "pull_request"}])
+
+    def test_existing_loose_rule_requires_review(self):
+        self.rules.append({"type": "required_status_checks", "parameters": {
+            "strict_required_status_checks_policy": False,
+            "required_status_checks": [{"context": p.CONTEXT}],
+        }})
+        with self.assertRaises(ValueError):
+            self.execute(self.fail)
+        self.assertIsNone(self.status)
